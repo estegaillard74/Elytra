@@ -70,3 +70,60 @@ export interface Insect {
   alive: boolean;
   parents?: [string, string];
 }
+
+export type FoodId = 'pomme' | 'seve' | 'grillon' | 'mouche' | 'vitamine';
+
+export interface Dropping {
+  id: string;
+  x: number;
+  y: number;
+}
+
+export interface PlacedFood {
+  id: string;
+  food: FoodId;
+  x: number;
+  y: number;
+}
+
+export interface Offer {
+  id: string;
+  insect: Insect;
+  price: number;
+  mystery: boolean;
+}
+
+export interface VendorVisit {
+  arrivesDay: number;
+  leavesDay: number;
+  offers: Offer[];
+  gift?: Insect[];
+}
+
+export interface Codex {
+  seen: Record<FamilyId, { species: string[]; alleles: string[] }>;
+  ancestors: { name: string; family: FamilyId; species: string; diedDay: number }[];
+}
+
+export interface GameState {
+  version: 1;
+  seed: number;
+  rngState: number;
+  /** Jour de jeu, fractionnaire. */
+  day: number;
+  speed: 1 | 2 | 4;
+  money: number;
+  insects: Insect[];
+  foods: PlacedFood[];
+  droppings: Dropping[];
+  inventory: Record<string, number>;
+  mutationChance: Record<FamilyId, number>;
+  births: number;
+  microscope: boolean;
+  loupe: boolean;
+  mantisGiftDone: boolean;
+  vendor: VendorVisit | null;
+  codex: Codex;
+  lastSeenMs: number;
+  nextId: number;
+}

@@ -1,0 +1,51 @@
+import { advanceInsect, stage } from './lifecycle';
+import { FAMILIES } from './families';
+import { Rng } from './rng';
+import { nextId, randomSpot } from './state';
+import type { GameState } from './types';
+
+/** Durée réelle d'un jour de jeu à vitesse ×1. */
+export const DAY_MS = 120_000;
+/** Hors ligne, 30 minutes réelles = 1 jour de jeu. */
+export const OFFLINE_DAY_MS = 1_800_000;
+export const OFFLINE_CAP_MS = 12 * 3600_000;
+export const TEST_SPEED = 20;
+
+function clone(s: GameState): GameState {
+  return structuredClone(s);
+}
+
+/** Fait avancer la partie pendant qu'on joue. */
+export function tickOnline(s: GameState, realMs: number, testMode: boolean): GameState {
+  const out = clone(s);
+  if (realMs <= 0) return out;
+  const days = (realMs * out.speed * (testMode ? TEST_SPEED : 1)) / DAY_MS;
+  const before = out.day;
+  out.day += days;
+  const droppings = out.droppings.length;
+  out.insects = out.insects.map((i) => advanceInsect(i, days, { offline: false, droppings }));
+  const fullDays = Math.floor(out.day) - Math.floor(before);
+  if (fullDays > 0) {
+    const rng = Rng.fromState(out.rngState);
+    const adults = out.insects.filter((i) => i.alive && stage(i, FAMILIES[i.family]) === 'adulte');
+    for (let d = 0; d < fullDays; d++) {
+      for (let k = 0; k < adults.length; k++) out.droppings.push({ id: nextId(out, 'd'), ...randomSpot(rng) });
+    }
+    out.rngState = rng.state;
+  }
+  return out;
+}
+
+/** Applique le temps passé jeu fermé : rien ne meurt, aucun déchet. */
+export function applyOffline(s: GameState, nowMs: number): { state: GameState; days: number } {
+  const out = clone(s);
+  const elapsed = Math.max(0, Math.min(nowMs - out.lastSeenMs, OFFLINE_CAP_MS));
+  const days = elapsed / OFFLINE_DAY_MS;
+  out.lastSeenMs = Math.max(out.lastSeenMs, nowMs);
+  if (days > 0) {
+    out.day += days;
+    const droppings = out.droppings.length;
+    out.insects = out.insects.map((i) => advanceInsect(i, days, { offline: true, droppings }));
+  }
+  return { state: out, days };
+}

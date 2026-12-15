@@ -1,0 +1,124 @@
+import { FAMILIES } from './families';
+import { randomGenome } from './genetics';
+import { Rng } from './rng';
+import type { Codex, FamilyId, GameState, Insect, Sex } from './types';
+
+export const SAVE_KEY = 'elytra.save.v1';
+export const BROKEN_KEY = 'elytra.save.broken';
+export const START_MONEY = 500;
+
+/** Zone de l'habitat où l'on pose nourriture et déchets (coordonnées de l'écran 390×844). */
+export const HABITAT_AREA = { x: 40, y: 330, w: 310, h: 330 };
+
+export type SaveStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+export function emptyCodex(): Codex {
+  return {
+    seen: { scarabee: { species: [], alleles: [] }, mante: { species: [], alleles: [] } },
+    ancestors: [],
+  };
+}
+
+export function nextId(s: GameState, prefix: string): string {
+  return `${prefix}${s.nextId++}`;
+}
+
+export function randomSpot(rng: Rng): { x: number; y: number } {
+  return {
+    x: HABITAT_AREA.x + rng.int(0, HABITAT_AREA.w),
+    y: HABITAT_AREA.y + rng.int(0, HABITAT_AREA.h),
+  };
+}
+
+/** Insecte neuf avec un génome au hasard et des stats autour de la base de sa famille. */
+export function makeRandomInsect(
+  s: GameState,
+  rng: Rng,
+  family: FamilyId,
+  opts: { sex?: Sex; ageDays?: number; allowMutant?: boolean; statsHidden?: boolean } = {},
+): Insect {
+  const fam = FAMILIES[family];
+  const id = nextId(s, 'i');
+  return {
+    id,
+    name: `${fam.label} ${id.slice(1)}`,
+    family,
+    sex: opts.sex ?? (rng.chance(0.5) ? 'M' : 'F'),
+    genome: randomGenome(fam, rng, { allowMutant: opts.allowMutant }),
+    inherited: {
+      force: fam.baseStats.force + rng.int(-5, 5),
+      vitesse: fam.baseStats.vitesse + rng.int(-5, 5),
+      endurance: fam.baseStats.endurance + rng.int(-5, 5),
+      agilite: fam.baseStats.agilite + rng.int(-5, 5),
+    },
+    training: { force: 0, vitesse: 0, endurance: 0, agilite: 0 },
+    bornDay: s.day - (opts.ageDays ?? 5),
+    ageDays: opts.ageDays ?? 5,
+    needs: { faim: 80, bienEtre: 80, sante: 100 },
+    statsHidden: opts.statsHidden ?? false,
+    observedDays: 0,
+    exceptional: false,
+    restUntilDay: 0,
+    lastTrainingDay: -1,
+    trophies: 0,
+    alive: true,
+  };
+}
+
+export function newGame(seed: number, nowMs: number): GameState {
+  const s: GameState = {
+    version: 1,
+    seed,
+    rngState: seed,
+    day: 0,
+    speed: 1,
+    money: START_MONEY,
+    insects: [],
+    foods: [],
+    droppings: [],
+    inventory: {},
+    mutationChance: { scarabee: 0.05, mante: 0.05 },
+    births: 0,
+    microscope: false,
+    loupe: false,
+    mantisGiftDone: false,
+    vendor: null,
+    codex: emptyCodex(),
+    lastSeenMs: nowMs,
+    nextId: 1,
+  };
+  const rng = Rng.fromState(seed);
+  s.insects.push(makeRandomInsect(s, rng, 'scarabee', { sex: 'M' }));
+  s.insects.push(makeRandomInsect(s, rng, 'scarabee', { sex: 'F' }));
+  for (let k = 0; k < 2; k++) s.foods.push({ id: nextId(s, 'f'), food: 'pomme', ...randomSpot(rng) });
+  s.rngState = rng.state;
+  return s;
+}
+
+export function serialize(s: GameState): string {
+  return JSON.stringify(s);
+}
+
+export function deserialize(json: string): GameState | null {
+  try {
+    const data = JSON.parse(json) as Partial<GameState> | null;
+    if (!data || typeof data !== 'object' || data.version !== 1) return null;
+    if (!Array.isArray(data.insects) || typeof data.day !== 'number' || typeof data.money !== 'number') return null;
+    return data as GameState;
+  } catch {
+    return null;
+  }
+}
+
+export function saveGame(s: GameState, storage: SaveStorage): void {
+  storage.setItem(SAVE_KEY, serialize(s));
+}
+
+/** Lit la sauvegarde ; une sauvegarde illisible est copiée sous `elytra.save.broken` et l'on renvoie null. */
+export function loadGame(storage: SaveStorage): GameState | null {
+  const raw = storage.getItem(SAVE_KEY);
+  if (raw === null) return null;
+  const s = deserialize(raw);
+  if (!s) storage.setItem(BROKEN_KEY, raw);
+  return s;
+}

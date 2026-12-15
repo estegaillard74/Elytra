@@ -1,10 +1,10 @@
 import { FAMILIES } from './families';
 import { EGG_DAYS, adultAgeDays, clamp, expressed } from './genetics';
 import type { Rng } from './rng';
-import { STAT_KEYS, type Family, type Insect, type Needs, type StatKey, type Stats } from './types';
+import { STAT_KEYS, type Family, type FoodId, type Insect, type Needs, type StatKey, type Stats } from './types';
 
 export type Stage = 'oeuf' | 'larve' | 'adulte';
-export type FoodId = 'pomme' | 'seve' | 'grillon' | 'mouche' | 'vitamine';
+export type { FoodId } from './types';
 
 export const LIFESPAN_DAYS = 120;
 export const OFFLINE_MAX_AGE = 118;
