@@ -53,6 +53,7 @@ export class RaceScene extends Phaser.Scene {
     this.drawTrack();
     this.insects.forEach((insect, k) => {
       ensureInsectTexture(this, FAMILIES[insect.family], insect.genome, 'adulte', 64).then((key) => {
+        if (!this.sys.isActive()) return;
         const img = this.add.image(LANE_X[k], START_Y, key).setDepth(10);
         this.sprites[k] = img;
         this.placeSprites();

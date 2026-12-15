@@ -48,9 +48,11 @@ export class FightScene extends Phaser.Scene {
     label(this, 16, 14, `Combat · ${this.enemy.name}`, { serif: true, size: 22 });
     label(this, 16, 46, this.match.bet ? `Mise : ${this.match.bet}` : 'Sans mise', { size: 14, color: COLORS.muted });
     ensureInsectTexture(this, FAMILIES[foe.family], foe.genome, 'adulte', 110).then((key) => {
+      if (!this.sys.isActive()) return;
       this.sprites.enemy = this.add.image(GAME_WIDTH / 2, ENEMY_Y, key).setRotation(Math.PI);
     });
     ensureInsectTexture(this, FAMILIES[me.family], me.genome, 'adulte', 110).then((key) => {
+      if (!this.sys.isActive()) return;
       this.sprites.player = this.add.image(GAME_WIDTH / 2, PLAYER_Y, key);
     });
     this.draw();

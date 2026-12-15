@@ -78,3 +78,62 @@ test('une course et un combat se jouent jusqu\'au bout', async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
+
+type G = { __elytra: { registry: { get: (k: string) => { day: number; lastSeenMs: number; insects: unknown[] }; set: (k: string, v: unknown) => void }; scene: { getScene: (k: string) => { walkers: Map<string, { sprite: unknown }> } } } };
+
+test('au retour dans l\'onglet, le temps passé dehors compte', async ({ page }) => {
+  await page.goto('./?test=1');
+  await page.waitForTimeout(1500);
+  const setVisibility = (state: string) =>
+    page.evaluate((st) => {
+      Object.defineProperty(document, 'visibilityState', { value: st, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  await setVisibility('hidden');
+  const before = await page.evaluate(() => {
+    const g = (window as unknown as G).__elytra;
+    const s = g.registry.get('state');
+    s.lastSeenMs -= 2 * 3600_000; // deux heures dehors
+    return s.day;
+  });
+  await setVisibility('visible');
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => (window as unknown as G).__elytra.registry.get('state').day);
+  expect(after - before).toBeGreaterThanOrEqual(3.9);
+});
+
+test('changer d\'écran pendant un chargement ne fait pas disparaître les insectes', async ({ page }) => {
+  await page.goto('./?test=1');
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    const g = (window as unknown as { __elytra: any }).__elytra;
+    const sc = g.scene.getScene('Habitat');
+    const s = g.registry.get('state');
+    // un nouvel insecte au dessin jamais chargé, puis on quitte l'écran aussitôt
+    s.insects.push({ ...s.insects[0], id: 'i999', genome: { ...s.insects[0].genome, couleur: ['or', 'or'], motif: ['rayures', 'rayures'] } });
+    sc.syncWorld();
+    sc.scene.start('Market');
+  });
+  await page.waitForTimeout(500);
+  await page.mouse.click(NAV_X.Habitat, NAV_Y);
+  await page.waitForTimeout(2500);
+  const missing = await page.evaluate(() => {
+    const sc = (window as unknown as G).__elytra.scene.getScene('Habitat');
+    return [...sc.walkers.values()].filter((w) => !w.sprite).length;
+  });
+  expect(missing).toBe(0);
+});
+
+test('toucher deux fois « Acheter » n\'achète qu\'une fois', async ({ page }) => {
+  await page.goto('./?test=1');
+  await page.waitForTimeout(1500);
+  await page.mouse.click(NAV_X.Market, NAV_Y);
+  await page.waitForTimeout(800);
+  const count = () => page.evaluate(() => (window as unknown as G).__elytra.registry.get('state').insects.length);
+  const n = await count();
+  await page.mouse.click(322, 486);
+  await page.waitForTimeout(90);
+  await page.mouse.click(322, 486);
+  await page.waitForTimeout(600);
+  expect(await count()).toBe(n + 1);
+});

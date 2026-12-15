@@ -1,5 +1,8 @@
 import type Phaser from 'phaser';
+import { FAMILIES } from '../core/families';
+import { stage } from '../core/lifecycle';
 import { saveGame } from '../core/state';
+import { applyOffline } from '../core/time';
 import type { GameState } from '../core/types';
 
 export function getState(scene: Phaser.Scene): GameState {
@@ -35,3 +38,25 @@ export function act(scene: Phaser.Scene, f: (s: GameState) => GameState, onError
     return false;
   }
 }
+
+export interface Absence {
+  days: number;
+  hatched: number;
+  gift: boolean;
+}
+
+function eggCount(s: GameState): number {
+  return s.insects.filter((i) => i.alive && stage(i, FAMILIES[i.family]) === 'oeuf').length;
+}
+
+/** Applique le temps passé loin du jeu (appli fermée ou onglet en arrière-plan). */
+export function resume(s: GameState, nowMs: number): { state: GameState; absence: Absence | null } {
+  const { state, days } = applyOffline(s, nowMs);
+  if (days < 0.05) return { state, absence: null };
+  return {
+    state,
+    absence: { days, hatched: Math.max(0, eggCount(s) - eggCount(state)), gift: !s.mantisGiftDone && state.mantisGiftDone },
+  };
+}
+
+export const RESUMED_EVENT = 'elytra-resumed';

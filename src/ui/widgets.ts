@@ -6,6 +6,10 @@ import { ensureInsectTexture } from '../render/textures';
 import { COLORS, FONT, GAME_WIDTH, NAV, SERIF, TOP_BAR_HEIGHT } from './layout';
 import { getState, setState } from './store';
 
+/** Deux touchers plus rapprochés que ça comptent pour un seul (pas de double achat ni de sprint gâché). */
+export const TAP_LOCK_MS = 350;
+let lastTapAt = -Infinity;
+
 export interface ButtonOpts {
   w?: number;
   h?: number;
@@ -50,6 +54,9 @@ export function button(
     zone.on('pointerout', () => c.setScale(1));
     zone.on('pointerup', () => {
       c.setScale(1);
+      const now = performance.now();
+      if (now - lastTapAt < TAP_LOCK_MS) return;
+      lastTapAt = now;
       onTap();
     });
   }

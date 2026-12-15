@@ -1,6 +1,6 @@
 import { FAMILIES } from './families';
 import { expressed } from './genetics';
-import { effectiveStats } from './lifecycle';
+import { effectiveStats, stage } from './lifecycle';
 import { Rng } from './rng';
 import { makeRandomInsect, nextId } from './state';
 import { STAT_KEYS, type Family, type FamilyId, type GameState, type Insect, type Offer, type VendorVisit } from './types';
@@ -120,6 +120,8 @@ export function sell(s: GameState, insectId: string): GameState {
   const insect = out.insects.find((i) => i.id === insectId);
   if (!insect) throw new Error('Insecte introuvable');
   if (!insect.alive) throw new Error('On ne vend pas un insecte mort');
+  if (stage(insect, FAMILIES[insect.family]) !== 'adulte') throw new Error('Trop jeune pour être vendu');
+  if (insect.statsHidden) throw new Error('Révèle ses statistiques avant de le vendre');
   out.money += insectValue(insect, FAMILIES[insect.family]);
   out.insects = out.insects.filter((i) => i.id !== insectId);
   return out;

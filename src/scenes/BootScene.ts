@@ -1,10 +1,7 @@
 import Phaser from 'phaser';
-import { FAMILIES } from '../core/families';
-import { stage } from '../core/lifecycle';
 import { loadGame, newGame } from '../core/state';
-import { applyOffline } from '../core/time';
 import { COLORS, SERIF } from '../ui/layout';
-import { setState } from '../ui/store';
+import { resume, setState } from '../ui/store';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -22,12 +19,8 @@ export class BootScene extends Phaser.Scene {
       saved = null;
     }
     const start = saved ?? newGame((now ^ 0x9e3779b9) >>> 0, now);
-    const eggs = start.insects.filter((i) => i.alive && stage(i, FAMILIES[i.family]) === 'oeuf').length;
-    const { state, days } = applyOffline(start, now);
-    const eggsAfter = state.insects.filter((i) => i.alive && stage(i, FAMILIES[i.family]) === 'oeuf').length;
-    if (saved && days > 0) {
-      this.registry.set('absence', { days, hatched: Math.max(0, eggs - eggsAfter), gift: !start.mantisGiftDone && state.mantisGiftDone });
-    }
+    const { state, absence } = resume(start, now);
+    if (saved && absence) this.registry.set('absence', absence);
     setState(this, state);
     this.scene.start('Habitat');
   }

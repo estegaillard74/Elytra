@@ -141,3 +141,18 @@ describe('cadeau de mantes', () => {
     expect(s.vendor?.gift).toHaveLength(2);
   });
 });
+
+describe('revente sans abus', () => {
+  it('on ne vend pas un insecte aux statistiques cachées', () => {
+    const s = newGame(1, 0);
+    s.insects[0].statsHidden = true;
+    expect(() => sell(s, s.insects[0].id)).toThrow('Révèle ses statistiques avant de le vendre');
+  });
+  it('on ne vend ni œuf ni larve', () => {
+    const s = newGame(1, 0);
+    s.insects[0].ageDays = 0.2;
+    expect(() => sell(s, s.insects[0].id)).toThrow('Trop jeune pour être vendu');
+    s.insects[0].ageDays = 2;
+    expect(() => sell(s, s.insects[0].id)).toThrow('Trop jeune pour être vendu');
+  });
+});

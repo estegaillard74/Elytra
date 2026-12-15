@@ -11,7 +11,7 @@ import { tickOnline } from '../core/time';
 import { STAT_KEYS, STAT_LABELS, type FoodId, type GameState, type Insect, type StatKey } from '../core/types';
 import { ensureInsectTexture } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
-import { act, getState, isTestMode, persist, setState } from '../ui/store';
+import { act, getState, isTestMode, persist, RESUMED_EVENT, setState } from '../ui/store';
 import { button, formatMoney, gauge, label, panel, toast, topBar } from '../ui/widgets';
 
 const BOUNDS = { x1: 46, x2: 344, y1: 168, y2: 652 };
@@ -67,14 +67,14 @@ export class HabitatScene extends Phaser.Scene {
     tank.on('pointerup', (p: Phaser.Input.Pointer) => this.tapTank(p.x, p.y));
     tank.setDepth(1);
 
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') persist(getState(this));
+    const onResume = () => {
+      this.refreshBar();
+      this.syncWorld();
+      this.showAbsence();
     };
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', onHide);
+    this.game.events.on(RESUMED_EVENT, onResume);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', onHide);
+      this.game.events.off(RESUMED_EVENT, onResume);
       persist(getState(this));
     });
   }
@@ -395,7 +395,7 @@ export class HabitatScene extends Phaser.Scene {
     c.add(button(this, GAME_WIDTH - 62, top + 32, 'Fermer', () => this.closeSheet(), { w: 92, color: COLORS.panelLight, textColor: COLORS.text }));
 
     ensureInsectTexture(this, family, insect.genome, st, 120).then((key) => {
-      if (this.sheet === c) c.add(this.add.image(84, top + 84, key));
+      if (this.sheet === c && this.sys.isActive()) c.add(this.add.image(84, top + 84, key));
     });
     const sex = insect.sex === 'M' ? '♂ mâle' : '♀ femelle';
     c.add(label(this, 150, top + 62, insect.name, { serif: true, size: 21, width: 220 }));
@@ -460,11 +460,11 @@ export class HabitatScene extends Phaser.Scene {
     ];
     const row2: [string, () => void, boolean][] = [
       ['Croiser', () => this.openSheet(id, 'breed'), alive && st === 'adulte'],
-      [insect.statsHidden && s.loupe ? 'Loupe (15)' : 'Vendre', insect.statsHidden && s.loupe ? () => this.run((x) => reveal(x, id), id) : () => this.openSheet(id, 'sell'), alive],
+      [insect.statsHidden && s.loupe ? 'Loupe (15)' : 'Vendre', insect.statsHidden && s.loupe ? () => this.run((x) => reveal(x, id), id) : () => this.openSheet(id, 'sell'), alive && (insect.statsHidden ? s.loupe : st === 'adulte')],
     ];
     row1.forEach(([text, f, ok], k) => c.add(button(this, 70 + k * 125, by, text, f, { w: 114, disabled: !ok, fontSize: 14 })));
     row2.forEach(([text, f, ok], k) => c.add(button(this, 70 + k * 125, by + 56, text, f, { w: 114, disabled: !ok, fontSize: 14 })));
-    if (insect.statsHidden && s.loupe) c.add(button(this, 320, by + 56, 'Vendre', () => this.openSheet(id, 'sell'), { w: 114, fontSize: 14, disabled: !alive }));
+    if (insect.statsHidden && s.loupe) c.add(button(this, 320, by + 56, 'Vendre', () => this.openSheet(id, 'sell'), { w: 114, fontSize: 14, disabled: true }));
   }
 
   private run(f: (s: GameState) => GameState, reopen: string | null): void {
