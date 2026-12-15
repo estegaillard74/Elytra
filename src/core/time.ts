@@ -1,3 +1,4 @@
+import { economyTick } from './economy';
 import { advanceInsect, stage } from './lifecycle';
 import { FAMILIES } from './families';
 import { Rng } from './rng';
@@ -25,14 +26,15 @@ export function tickOnline(s: GameState, realMs: number, testMode: boolean): Gam
   const droppings = out.droppings.length;
   out.insects = out.insects.map((i) => advanceInsect(i, days, { offline: false, droppings }));
   const fullDays = Math.floor(out.day) - Math.floor(before);
+  const rng = Rng.fromState(out.rngState);
   if (fullDays > 0) {
-    const rng = Rng.fromState(out.rngState);
     const adults = out.insects.filter((i) => i.alive && stage(i, FAMILIES[i.family]) === 'adulte');
     for (let d = 0; d < fullDays; d++) {
       for (let k = 0; k < adults.length; k++) out.droppings.push({ id: nextId(out, 'd'), ...randomSpot(rng) });
     }
-    out.rngState = rng.state;
   }
+  economyTick(out, days, rng);
+  out.rngState = rng.state;
   return out;
 }
 
@@ -46,6 +48,9 @@ export function applyOffline(s: GameState, nowMs: number): { state: GameState; d
     out.day += days;
     const droppings = out.droppings.length;
     out.insects = out.insects.map((i) => advanceInsect(i, days, { offline: true, droppings }));
+    const rng = Rng.fromState(out.rngState);
+    economyTick(out, days, rng);
+    out.rngState = rng.state;
   }
   return { state: out, days };
 }
