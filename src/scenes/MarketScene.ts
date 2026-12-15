@@ -60,7 +60,11 @@ export class MarketScene extends Phaser.Scene {
       const owned = (key === 'loupe' && s.loupe) || (key === 'microscope' && s.microscope);
       const stock = s.inventory[key] ?? 0;
       const text = owned ? `${item.label} ✓` : `${item.label} · ${item.price}${stock && key !== 'loupe' && key !== 'microscope' ? `\n(${stock})` : ''}`;
-      c.add(button(this, 70 + (k % 3) * 125, y + 50 + Math.floor(k / 3) * 56, text, () => this.buy(key, `${item.label} acheté(e) !`), {
+      c.add(button(this, 70 + (k % 3) * 125, y + 50 + Math.floor(k / 3) * 56, text, () => this.buy(key, key === 'microscope'
+        ? 'Microscope acheté ! Ouvre la fiche d\'un insecte (touche-le dans le bocal) : ses gènes cachés s\'affichent.'
+        : key === 'loupe'
+          ? 'Loupe achetée ! Dans la fiche d\'un insecte mystère, touche « Loupe (15) ».'
+          : `${item.label} acheté(e) !`), {
         w: 116,
         h: 48,
         fontSize: 13,

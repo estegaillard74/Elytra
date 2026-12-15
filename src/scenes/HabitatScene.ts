@@ -442,13 +442,16 @@ export class HabitatScene extends Phaser.Scene {
       if (s.microscope) {
         const [x1, x2] = insect.genome[locus.id];
         const hidden = x1 === a.id ? x2 : x1;
-        if (hidden !== a.id) c.add(label(this, 230, y, `caché : ${findAllele(locus, hidden).label}`, { size: 13, color: COLORS.muted }).setFontStyle('italic'));
+        const text = hidden === a.id ? 'caché : même' : `caché : ${findAllele(locus, hidden).label}`;
+        c.add(label(this, 230, y, text, { size: 13, color: hidden === a.id ? COLORS.muted : COLORS.accentText }).setFontStyle('italic'));
       }
       y += 21;
     }
-    if (!s.microscope) {
-      c.add(label(this, 28, y + 2, 'Le microscope montrera les versions cachées.', { size: 12, color: COLORS.muted }));
-    }
+    c.add(
+      label(this, 28, y + 2, s.microscope
+        ? 'Microscope : à droite, la version cachée de chaque gène. Elle peut passer au bébé !'
+        : 'Microscope (Marché, après 3 naissances) : montrera ici les versions cachées.', { size: 12, color: COLORS.muted, width: 334 }),
+    );
 
     const by = GAME_HEIGHT - 132;
     const alive = insect.alive;
