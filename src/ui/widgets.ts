@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
-import type { GameState } from '../core/types';
+import { FAMILIES } from '../core/families';
+import { effectiveStats, stage } from '../core/lifecycle';
+import type { GameState, Insect } from '../core/types';
+import { ensureInsectTexture } from '../render/textures';
 import { COLORS, FONT, GAME_WIDTH, NAV, SERIF, TOP_BAR_HEIGHT } from './layout';
 import { getState, setState } from './store';
 
@@ -151,4 +154,29 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
   };
   refresh();
   return refresh;
+}
+
+/** Ajoute le dessin d'un insecte (chargé à la demande) dans un conteneur ; `silhouette` = forme noire. */
+export function insectPicture(
+  scene: Phaser.Scene,
+  into: Phaser.GameObjects.Container,
+  insect: Insect,
+  x: number,
+  y: number,
+  size: number,
+  silhouette = false,
+): void {
+  const family = FAMILIES[insect.family];
+  ensureInsectTexture(scene, family, insect.genome, stage(insect, family), size).then((key) => {
+    if (!into.active) return;
+    const img = scene.add.image(x, y, key);
+    if (silhouette) img.setTint(0x101210).setAlpha(0.95);
+    into.add(img);
+  });
+}
+
+export function statLine(insect: Insect): string {
+  if (insect.statsHidden) return 'Statistiques inconnues';
+  const st = effectiveStats(insect, FAMILIES[insect.family]);
+  return `Force ${st.force} · Vitesse ${st.vitesse}\nEndurance ${st.endurance} · Agilité ${st.agilite}`;
 }

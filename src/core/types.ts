@@ -69,6 +69,8 @@ export interface Insect {
   trophies: number;
   alive: boolean;
   parents?: [string, string];
+  /** Jour (entier) de sa dernière course ou de son dernier combat. */
+  lastMatchDay?: number;
 }
 
 export type FoodId = 'pomme' | 'seve' | 'grillon' | 'mouche' | 'vitamine';

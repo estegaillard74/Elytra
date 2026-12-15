@@ -1,6 +1,6 @@
 import { recordInsect } from './codex';
 import { FAMILIES } from './families';
-import { randomGenome } from './genetics';
+import { adultAgeDays, randomGenome } from './genetics';
 import { Rng } from './rng';
 import type { Codex, FamilyId, GameState, Insect, Sex } from './types';
 
@@ -40,12 +40,15 @@ export function makeRandomInsect(
 ): Insect {
   const fam = FAMILIES[family];
   const id = nextId(s, 'i');
+  const genome = randomGenome(fam, rng, { allowMutant: opts.allowMutant });
+  // un insecte acheté ou offert est toujours adulte, même une espèce rare qui grandit lentement
+  const ageDays = Math.max(opts.ageDays ?? 5, adultAgeDays(fam, genome) + 2);
   return {
     id,
     name: `${fam.label.slice(0, -1)} ${id.slice(1)}`,
     family,
     sex: opts.sex ?? (rng.chance(0.5) ? 'M' : 'F'),
-    genome: randomGenome(fam, rng, { allowMutant: opts.allowMutant }),
+    genome,
     inherited: {
       force: fam.baseStats.force + rng.int(-5, 5),
       vitesse: fam.baseStats.vitesse + rng.int(-5, 5),
@@ -53,8 +56,8 @@ export function makeRandomInsect(
       agilite: fam.baseStats.agilite + rng.int(-5, 5),
     },
     training: { force: 0, vitesse: 0, endurance: 0, agilite: 0 },
-    bornDay: s.day - (opts.ageDays ?? 5),
-    ageDays: opts.ageDays ?? 5,
+    bornDay: s.day - ageDays,
+    ageDays,
     needs: { faim: 80, bienEtre: 80, sante: 100 },
     statsHidden: opts.statsHidden ?? false,
     observedDays: 0,

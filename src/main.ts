@@ -1,6 +1,11 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
+import { ArenaScene } from './scenes/ArenaScene';
+import { CodexScene } from './scenes/CodexScene';
+import { FightScene } from './scenes/FightScene';
 import { HabitatScene } from './scenes/HabitatScene';
+import { MarketScene } from './scenes/MarketScene';
+import { RaceScene } from './scenes/RaceScene';
 import { GAME_HEIGHT, GAME_WIDTH } from './ui/layout';
 import { isTestMode } from './ui/store';
 
@@ -14,7 +19,7 @@ const game = new Phaser.Game({
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
   },
-  scene: [BootScene, HabitatScene],
+  scene: [BootScene, HabitatScene, MarketScene, ArenaScene, RaceScene, FightScene, CodexScene],
 });
 
 if (isTestMode()) (window as unknown as { __elytra: Phaser.Game }).__elytra = game;

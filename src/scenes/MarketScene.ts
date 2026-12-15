@@ -1,0 +1,120 @@
+import Phaser from 'phaser';
+import { doBuy, doClaimGift } from '../core/actions';
+import { SHOP_ITEMS, shopInsects } from '../core/economy';
+import { FAMILIES } from '../core/families';
+import { speciesName } from '../core/genetics';
+import type { Insect, Offer } from '../core/types';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
+import { act, getState } from '../ui/store';
+import { button, insectPicture, label, panel, statLine, toast, topBar } from '../ui/widgets';
+
+type Tab = 'boutique' | 'vendeur';
+
+export class MarketScene extends Phaser.Scene {
+  private tab: Tab = 'boutique';
+  private layer: Phaser.GameObjects.Container | null = null;
+  private refreshBar: () => void = () => {};
+
+  constructor() {
+    super('Market');
+  }
+
+  create(): void {
+    this.layer = null;
+    this.refreshBar = topBar(this, 'Market');
+    const s = getState(this);
+    if (s.vendor?.gift?.length) this.tab = 'vendeur';
+    this.draw();
+  }
+
+  private draw(): void {
+    this.layer?.destroy();
+    const c = this.add.container(0, 0);
+    this.layer = c;
+    const y0 = TOP_BAR_HEIGHT + 34;
+    (['boutique', 'vendeur'] as Tab[]).forEach((tab, k) => {
+      const active = tab === this.tab;
+      c.add(button(this, 100 + k * 190, y0, tab === 'boutique' ? 'Boutique' : 'Vendeur de passage', () => {
+        this.tab = tab;
+        this.draw();
+      }, { w: 176, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 15 }));
+    });
+    if (this.tab === 'boutique') this.drawShop(c, y0 + 40);
+    else this.drawVendor(c, y0 + 40);
+  }
+
+  private buy(what: string | Offer, done: string): void {
+    if (act(this, (s) => doBuy(s, what), (m) => toast(this, m, 760))) {
+      toast(this, done, 760);
+      this.refreshBar();
+      this.draw();
+    }
+  }
+
+  private drawShop(c: Phaser.GameObjects.Container, y: number): void {
+    const s = getState(this);
+    c.add(label(this, 16, y, 'Objets et nourriture', { size: 15, bold: true }));
+    const keys = Object.keys(SHOP_ITEMS);
+    keys.forEach((key, k) => {
+      const item = SHOP_ITEMS[key];
+      const owned = (key === 'loupe' && s.loupe) || (key === 'microscope' && s.microscope);
+      const stock = s.inventory[key] ?? 0;
+      const text = owned ? `${item.label} ✓` : `${item.label} · ${item.price}${stock && key !== 'loupe' && key !== 'microscope' ? `\n(${stock})` : ''}`;
+      c.add(button(this, 70 + (k % 3) * 125, y + 50 + Math.floor(k / 3) * 56, text, () => this.buy(key, `${item.label} acheté(e) !`), {
+        w: 116,
+        h: 48,
+        fontSize: 13,
+        disabled: owned,
+        color: COLORS.panelLight,
+        textColor: COLORS.text,
+      }));
+    });
+    let cy = y + 50 + 3 * 56 + 10;
+    c.add(label(this, 16, cy - 20, s.births < 3 ? `Microscope : se débloque après 3 naissances (${s.births}/3).` : 'Le microscope est débloqué.', { size: 12, color: COLORS.muted }));
+    c.add(label(this, 16, cy + 6, 'Insectes de la boutique (statistiques visibles)', { size: 15, bold: true }));
+    cy += 36;
+    for (const offer of shopInsects(s)) {
+      this.offerCard(c, offer.insect, cy, `${offer.price}`, () => this.buy(offer, `${offer.insect.sex === 'M' ? 'Un mâle' : 'Une femelle'} rejoint ton bocal !`), false);
+      cy += 96;
+    }
+  }
+
+  private drawVendor(c: Phaser.GameObjects.Container, y: number): void {
+    const s = getState(this);
+    const v = s.vendor;
+    if (!v) {
+      c.add(label(this, 16, y, 'Personne aujourd\'hui. Repasse plus tard.', { size: 15 }));
+      return;
+    }
+    c.add(label(this, 16, y, `Il repart à la fin du jour ${v.leavesDay}. Les « mystère » sont moins chers… et parfois exceptionnels.`, { size: 13, color: COLORS.muted, width: 358 }));
+    let cy = y + 46;
+    if (v.gift?.length) {
+      c.add(panel(this, 12, cy, GAME_WIDTH - 24, 96, 0x3a3320));
+      v.gift.forEach((g, k) => insectPicture(this, c, g, 54 + k * 70, cy + 48, 64));
+      c.add(label(this, 160, cy + 12, 'Offert ! Un couple de mantes', { size: 15, bold: true, color: COLORS.warmText, width: 210 }));
+      c.add(button(this, 268, cy + 66, 'Récupérer', () => {
+        if (act(this, doClaimGift, (m) => toast(this, m, 760))) {
+          toast(this, 'Les mantes rejoignent ton bocal ! Elles mangent grillons et mouches.', 760);
+          this.draw();
+        }
+      }, { w: 150 }));
+      cy += 106;
+    }
+    if (!v.offers.length) c.add(label(this, 16, cy, 'Tout est vendu pour aujourd\'hui.', { size: 15 }));
+    for (const offer of v.offers) {
+      this.offerCard(c, offer.insect, cy, `${offer.price}`, () => this.buy(offer, offer.mystery ? 'Un insecte mystère rejoint ton bocal…' : 'Un nouvel insecte rejoint ton bocal !'), offer.mystery);
+      cy += 96;
+    }
+    if (cy > GAME_HEIGHT - 20) c.setY(0);
+  }
+
+  private offerCard(c: Phaser.GameObjects.Container, insect: Insect, y: number, price: string, onBuy: () => void, mystery: boolean): void {
+    const family = FAMILIES[insect.family];
+    c.add(panel(this, 12, y, GAME_WIDTH - 24, 88));
+    insectPicture(this, c, insect, 54, y + 44, 70, mystery);
+    const title = mystery ? `Mystère · ${family.label.slice(0, -1)}` : speciesName(family, insect.genome);
+    c.add(label(this, 98, y + 10, `${title} ${insect.sex === 'M' ? '♂' : '♀'}`, { size: 15, bold: true, width: 170, color: mystery ? COLORS.warmText : COLORS.text }));
+    c.add(label(this, 98, y + 52, statLine(insect), { size: 12, color: COLORS.muted, width: 170 }));
+    c.add(button(this, 322, y + 44, `Acheter\n${price}`, onBuy, { w: 92, h: 60, fontSize: 14 }));
+  }
+}
