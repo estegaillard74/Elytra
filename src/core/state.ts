@@ -1,3 +1,4 @@
+import { recordInsect } from './codex';
 import { FAMILIES } from './families';
 import { randomGenome } from './genetics';
 import { Rng } from './rng';
@@ -91,6 +92,7 @@ export function newGame(seed: number, nowMs: number): GameState {
   s.insects.push(makeRandomInsect(s, rng, 'scarabee', { sex: 'M' }));
   s.insects.push(makeRandomInsect(s, rng, 'scarabee', { sex: 'F' }));
   for (let k = 0; k < 2; k++) s.foods.push({ id: nextId(s, 'f'), food: 'pomme', ...randomSpot(rng) });
+  for (const insect of s.insects) s.codex = recordInsect(s.codex, insect, FAMILIES[insect.family]).codex;
   s.rngState = rng.state;
   return s;
 }

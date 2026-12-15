@@ -1,0 +1,160 @@
+import { recordInsect } from './codex';
+import { buy, claimGift, insectValue, sell } from './economy';
+import { FAMILIES } from './families';
+import { breed, canBreed, speciesName } from './genetics';
+import { feed, stage, train } from './lifecycle';
+import { Rng } from './rng';
+import { makeRandomInsect, nextId } from './state';
+import type { FamilyId, FoodId, GameState, Insect, Offer, StatKey } from './types';
+
+const HUNGRY_BELOW = 70;
+const NAME_MAX = 16;
+const COUPLE_COST = 240;
+
+function clone(s: GameState): GameState {
+  return structuredClone(s);
+}
+
+function find(s: GameState, id: string): Insect {
+  const insect = s.insects.find((i) => i.id === id);
+  if (!insect) throw new Error('Insecte introuvable');
+  return insect;
+}
+
+function withRng<T>(s: GameState, f: (rng: Rng) => T): T {
+  const rng = Rng.fromState(s.rngState);
+  const result = f(rng);
+  s.rngState = rng.state;
+  return result;
+}
+
+function recordArrivals(s: GameState, before: Set<string>): GameState {
+  for (const insect of s.insects) {
+    if (before.has(insect.id) || stage(insect, FAMILIES[insect.family]) === 'oeuf') continue;
+    s.codex = recordInsect(s.codex, insect, FAMILIES[insect.family]).codex;
+  }
+  return s;
+}
+
+export function placeFood(s: GameState, food: FoodId, x: number, y: number): GameState {
+  if ((s.inventory[food] ?? 0) < 1) throw new Error(`Plus de ${food}`);
+  const out = clone(s);
+  out.inventory[food] -= 1;
+  out.foods.push({ id: nextId(out, 'f'), food, x, y });
+  return out;
+}
+
+/** Chaque insecte affamé (faim < 70) mange une nourriture de sa famille posée dans l'habitat. */
+export function eatNearbyFood(s: GameState): GameState {
+  const out = clone(s);
+  let changed = false;
+  out.insects = out.insects.map((insect) => {
+    if (!insect.alive || insect.needs.faim >= HUNGRY_BELOW) return insect;
+    if (stage(insect, FAMILIES[insect.family]) === 'oeuf') return insect;
+    const foods = FAMILIES[insect.family].foods;
+    const index = out.foods.findIndex((f) => foods.includes(f.food) || f.food === 'vitamine');
+    if (index < 0) return insect;
+    const [food] = out.foods.splice(index, 1);
+    changed = true;
+    return feed(insect, food.food);
+  });
+  return changed ? out : s;
+}
+
+/** Donner une nourriture du stock directement à un insecte (la vitamine surtout). */
+export function feedInsect(s: GameState, id: string, food: FoodId): GameState {
+  if ((s.inventory[food] ?? 0) < 1) throw new Error(`Plus de ${food}`);
+  const out = clone(s);
+  const fed = feed(find(out, id), food);
+  out.insects = out.insects.map((i) => (i.id === id ? fed : i));
+  out.inventory[food] -= 1;
+  return out;
+}
+
+export function cleanDropping(s: GameState, id: string): GameState {
+  const out = clone(s);
+  out.droppings = out.droppings.filter((d) => d.id !== id);
+  return out;
+}
+
+export function doBreed(s: GameState, motherId: string, fatherId: string): GameState {
+  const out = clone(s);
+  const a = find(out, motherId);
+  const b = find(out, fatherId);
+  const check = canBreed(a, b, out.day);
+  if (!check.ok) throw new Error(check.reason);
+  const mother = a.sex === 'F' ? a : b;
+  const father = a.sex === 'F' ? b : a;
+  const { egg } = withRng(out, (rng) =>
+    breed(mother, father, {
+      rng,
+      today: out.day,
+      mutationChance: out.mutationChance[mother.family],
+      newId: () => nextId(out, 'i'),
+    }),
+  );
+  out.insects.push(egg);
+  out.births += 1;
+  return out;
+}
+
+export function doTrain(s: GameState, id: string, stat: StatKey): GameState {
+  const out = clone(s);
+  const trained = withRng(out, (rng) => train(find(out, id), stat, Math.floor(out.day), rng));
+  out.insects = out.insects.map((i) => (i.id === id ? trained : i));
+  return out;
+}
+
+export function rename(s: GameState, id: string, name: string): GameState {
+  const clean = name.trim();
+  if (clean.length < 1 || clean.length > NAME_MAX) throw new Error('Le nom doit faire de 1 à 16 caractères');
+  const out = clone(s);
+  find(out, id).name = clean;
+  return out;
+}
+
+export function doBuy(s: GameState, itemOrOffer: string | Offer): GameState {
+  const before = new Set(s.insects.map((i) => i.id));
+  return recordArrivals(buy(s, itemOrOffer), before);
+}
+
+export function doClaimGift(s: GameState): GameState {
+  const before = new Set(s.insects.map((i) => i.id));
+  return recordArrivals(claimGift(s), before);
+}
+
+export function doSell(s: GameState, id: string): GameState {
+  return rescueIfStuck(sell(s, id));
+}
+
+export function buryDead(s: GameState): GameState {
+  const dead = s.insects.filter((i) => !i.alive);
+  if (dead.length === 0) return s;
+  const out = clone(s);
+  out.insects = out.insects.filter((i) => i.alive);
+  for (const insect of dead) {
+    const family = FAMILIES[insect.family];
+    out.codex.ancestors.push({ name: insect.name, family: family.id, species: speciesName(family, insect.genome), diedDay: Math.floor(out.day) });
+  }
+  return rescueIfStuck(out);
+}
+
+function hasCouple(s: GameState): boolean {
+  const alive = s.insects.filter((i) => i.alive);
+  return (Object.keys(FAMILIES) as FamilyId[]).some(
+    (f) => alive.some((i) => i.family === f && i.sex === 'M') && alive.some((i) => i.family === f && i.sex === 'F'),
+  );
+}
+
+/** Si plus aucun couple n'est possible et qu'on ne peut pas en racheter un, un couple de scarabées est offert. */
+export function rescueIfStuck(s: GameState): GameState {
+  if (hasCouple(s)) return s;
+  const resale = s.insects.filter((i) => i.alive).reduce((n, i) => n + insectValue(i, FAMILIES[i.family]), 0);
+  if (s.money + resale >= COUPLE_COST) return s;
+  const out = clone(s);
+  withRng(out, (rng) => {
+    out.insects.push(makeRandomInsect(out, rng, 'scarabee', { sex: 'M' }));
+    out.insects.push(makeRandomInsect(out, rng, 'scarabee', { sex: 'F' }));
+  });
+  return out;
+}

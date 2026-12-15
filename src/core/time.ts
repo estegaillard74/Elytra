@@ -1,4 +1,5 @@
 import { economyTick } from './economy';
+import { eggIdsOf, processHatches } from './hatch';
 import { advanceInsect, stage } from './lifecycle';
 import { FAMILIES } from './families';
 import { Rng } from './rng';
@@ -22,6 +23,7 @@ export function tickOnline(s: GameState, realMs: number, testMode: boolean): Gam
   if (realMs <= 0) return out;
   const days = (realMs * out.speed * (testMode ? TEST_SPEED : 1)) / DAY_MS;
   const before = out.day;
+  const eggs = eggIdsOf(out);
   out.day += days;
   const droppings = out.droppings.length;
   out.insects = out.insects.map((i) => advanceInsect(i, days, { offline: false, droppings }));
@@ -34,8 +36,9 @@ export function tickOnline(s: GameState, realMs: number, testMode: boolean): Gam
     }
   }
   economyTick(out, days, rng);
-  out.rngState = rng.state;
-  return out;
+  const hatched = processHatches(out, eggs, rng);
+  hatched.rngState = rng.state;
+  return hatched;
 }
 
 /** Applique le temps passé jeu fermé : rien ne meurt, aucun déchet. */
@@ -45,12 +48,15 @@ export function applyOffline(s: GameState, nowMs: number): { state: GameState; d
   const days = elapsed / OFFLINE_DAY_MS;
   out.lastSeenMs = Math.max(out.lastSeenMs, nowMs);
   if (days > 0) {
+    const eggs = eggIdsOf(out);
     out.day += days;
     const droppings = out.droppings.length;
     out.insects = out.insects.map((i) => advanceInsect(i, days, { offline: true, droppings }));
     const rng = Rng.fromState(out.rngState);
     economyTick(out, days, rng);
-    out.rngState = rng.state;
+    const hatched = processHatches(out, eggs, rng);
+    hatched.rngState = rng.state;
+    return { state: hatched, days };
   }
   return { state: out, days };
 }
