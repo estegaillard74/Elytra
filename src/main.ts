@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
+import { HabitatScene } from './scenes/HabitatScene';
+import { GAME_HEIGHT, GAME_WIDTH } from './ui/layout';
+import { isTestMode } from './ui/store';
 
-export const GAME_WIDTH = 390;
-export const GAME_HEIGHT = 844;
-
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'jeu',
   backgroundColor: '#1C1F1A',
@@ -14,5 +14,7 @@ new Phaser.Game({
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
   },
-  scene: [BootScene],
+  scene: [BootScene, HabitatScene],
 });
+
+if (isTestMode()) (window as unknown as { __elytra: Phaser.Game }).__elytra = game;

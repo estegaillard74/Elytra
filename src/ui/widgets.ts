@@ -1,0 +1,154 @@
+import Phaser from 'phaser';
+import type { GameState } from '../core/types';
+import { COLORS, FONT, GAME_WIDTH, NAV, SERIF, TOP_BAR_HEIGHT } from './layout';
+import { getState, setState } from './store';
+
+export interface ButtonOpts {
+  w?: number;
+  h?: number;
+  color?: number;
+  textColor?: string;
+  fontSize?: number;
+  disabled?: boolean;
+  bold?: boolean;
+}
+
+/** Bouton arrondi touchable (au moins 44 px de haut). */
+export function button(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  label: string,
+  onTap: () => void,
+  opts: ButtonOpts = {},
+): Phaser.GameObjects.Container {
+  const w = opts.w ?? 120;
+  const h = Math.max(44, opts.h ?? 44);
+  const color = opts.disabled ? COLORS.panelLight : (opts.color ?? COLORS.accent);
+  const g = scene.add.graphics();
+  g.fillStyle(color, opts.disabled ? 0.6 : 1);
+  g.fillRoundedRect(-w / 2, -h / 2, w, h, 12);
+  const t = scene.add
+    .text(0, 0, label, {
+      fontFamily: FONT,
+      fontSize: `${opts.fontSize ?? 16}px`,
+      color: opts.disabled ? COLORS.muted : (opts.textColor ?? '#0B1A17'),
+      fontStyle: opts.bold === false ? 'normal' : 'bold',
+      align: 'center',
+      wordWrap: { width: w - 8 },
+    })
+    .setOrigin(0.5);
+  const zone = scene.add.zone(0, 0, w, h);
+  const c = scene.add.container(x, y, [g, t, zone]);
+  c.setSize(w, h);
+  if (!opts.disabled) {
+    zone.setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', () => c.setScale(0.96));
+    zone.on('pointerout', () => c.setScale(1));
+    zone.on('pointerup', () => {
+      c.setScale(1);
+      onTap();
+    });
+  }
+  return c;
+}
+
+export function label(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  text: string,
+  opts: { size?: number; color?: string; serif?: boolean; bold?: boolean; width?: number; align?: 'left' | 'center' | 'right' } = {},
+): Phaser.GameObjects.Text {
+  return scene.add.text(x, y, text, {
+    fontFamily: opts.serif ? SERIF : FONT,
+    fontSize: `${opts.size ?? 15}px`,
+    color: opts.color ?? COLORS.text,
+    fontStyle: opts.bold ? 'bold' : 'normal',
+    align: opts.align ?? 'left',
+    wordWrap: opts.width ? { width: opts.width } : undefined,
+    lineSpacing: 3,
+  });
+}
+
+/** Jauge horizontale (valeur 0–100). */
+export function gauge(scene: Phaser.Scene, x: number, y: number, w: number, value: number, color: number): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics();
+  g.fillStyle(0x000000, 0.4);
+  g.fillRoundedRect(x, y, w, 10, 5);
+  const v = Math.max(0, Math.min(100, value));
+  if (v > 0) {
+    g.fillStyle(color, 1);
+    g.fillRoundedRect(x, y, Math.max(10, (w * v) / 100), 10, 5);
+  }
+  return g;
+}
+
+export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, color = COLORS.panel): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics();
+  g.fillStyle(color, 1);
+  g.fillRoundedRect(x, y, w, h, 16);
+  g.lineStyle(1, COLORS.line, 1);
+  g.strokeRoundedRect(x, y, w, h, 16);
+  return g;
+}
+
+/** Message bref qui s'efface tout seul. */
+export function toast(scene: Phaser.Scene, text: string, y = 640): void {
+  const t = label(scene, GAME_WIDTH / 2, y, text, { size: 15, width: 330, align: 'center', bold: true }).setOrigin(0.5);
+  const bg = scene.add.graphics();
+  bg.fillStyle(0x000000, 0.78);
+  bg.fillRoundedRect(GAME_WIDTH / 2 - t.width / 2 - 14, y - t.height / 2 - 10, t.width + 28, t.height + 20, 14);
+  const c = scene.add.container(0, 0, [bg, t]).setDepth(1000);
+  scene.tweens.add({ targets: c, alpha: 0, delay: 2200, duration: 500, onComplete: () => c.destroy() });
+}
+
+export function formatMoney(n: number): string {
+  return `${Math.floor(n)} pièces`;
+}
+
+/** Barre du haut : argent, jour, vitesse, navigation. Renvoie une fonction pour la rafraîchir. */
+export function topBar(scene: Phaser.Scene, current: string): () => void {
+  const bg = scene.add.graphics().setDepth(500);
+  bg.fillStyle(COLORS.panel, 0.96);
+  bg.fillRect(0, 0, GAME_WIDTH, TOP_BAR_HEIGHT);
+  bg.lineStyle(1, COLORS.line, 1);
+  bg.lineBetween(0, TOP_BAR_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT);
+  const money = label(scene, 16, 14, '', { size: 18, bold: true, color: COLORS.warmText }).setDepth(501);
+  const day = label(scene, 150, 16, '', { size: 16 }).setDepth(501);
+  let speedBtn: Phaser.GameObjects.Container | null = null;
+  const drawSpeed = (s: GameState) => {
+    speedBtn?.destroy();
+    speedBtn = button(
+      scene,
+      GAME_WIDTH - 46,
+      26,
+      `×${s.speed}`,
+      () => {
+        const st = getState(scene);
+        const next = st.speed === 1 ? 2 : st.speed === 2 ? 4 : 1;
+        setState(scene, { ...st, speed: next });
+        refresh();
+      },
+      { w: 64, h: 44, color: COLORS.panelLight, textColor: COLORS.text },
+    ).setDepth(501);
+  };
+  for (const item of NAV.items) {
+    const active = item.key === current;
+    button(scene, item.x, NAV.y, item.label, () => {
+      if (!active) scene.scene.start(item.key);
+    }, { w: NAV.w, h: NAV.h, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#1C1208' : COLORS.text, fontSize: 15 }).setDepth(501);
+  }
+  let lastSpeed = -1;
+  const refresh = () => {
+    const s = getState(scene);
+    money.setText(formatMoney(s.money));
+    day.setText(`Jour ${Math.floor(s.day) + 1}`);
+    if (s.speed !== lastSpeed) {
+      lastSpeed = s.speed;
+      drawSpeed(s);
+    }
+  };
+  refresh();
+  return refresh;
+}

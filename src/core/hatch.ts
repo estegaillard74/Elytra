@@ -15,7 +15,7 @@ export function processHatches(s: GameState, eggIds: Set<string>, rng: Rng): Gam
     if (!insect || !insect.alive) continue;
     const family = FAMILIES[insect.family];
     if (stage(insect, family) === 'oeuf') continue;
-    if (insect.name === 'Œuf') insect.name = `${family.label} ${insect.id.slice(1)}`;
+    if (insect.name === 'Œuf') insect.name = `${family.label.slice(0, -1)} ${insect.id.slice(1)}`;
     const r = recordInsect(out.codex, insect, family);
     out.codex = r.codex;
     out.mutationChance[family.id] = nextMutationChance(out.mutationChance[family.id], r.novelty);

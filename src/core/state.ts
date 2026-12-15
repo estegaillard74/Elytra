@@ -42,7 +42,7 @@ export function makeRandomInsect(
   const id = nextId(s, 'i');
   return {
     id,
-    name: `${fam.label} ${id.slice(1)}`,
+    name: `${fam.label.slice(0, -1)} ${id.slice(1)}`,
     family,
     sex: opts.sex ?? (rng.chance(0.5) ? 'M' : 'F'),
     genome: randomGenome(fam, rng, { allowMutant: opts.allowMutant }),

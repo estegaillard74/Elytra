@@ -103,7 +103,7 @@ export function buy(s: GameState, itemOrOffer: string | Offer): GameState {
     if (!offer) throw new Error('Déjà vendu');
     pay(out, offer.price);
     const id = nextId(out, 'i');
-    out.insects.push({ ...offer.insect, id, name: `${FAMILIES[offer.insect.family].label} ${id.slice(1)}`, bornDay: out.day - offer.insect.ageDays });
+    out.insects.push({ ...offer.insect, id, name: `${FAMILIES[offer.insect.family].label.slice(0, -1)} ${id.slice(1)}`, bornDay: out.day - offer.insect.ageDays });
     return out;
   }
   const index = out.vendor?.offers.findIndex((o) => o.id === itemOrOffer.id) ?? -1;
