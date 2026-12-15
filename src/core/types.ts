@@ -43,3 +43,30 @@ export interface Family {
   talent: 'charge' | 'eclair';
   species: Species[];
 }
+
+export interface Needs {
+  faim: number;
+  bienEtre: number;
+  sante: number;
+}
+
+export interface Insect {
+  id: string;
+  name: string;
+  family: FamilyId;
+  sex: Sex;
+  genome: Genome;
+  inherited: Stats;
+  training: Stats;
+  bornDay: number;
+  ageDays: number;
+  needs: Needs;
+  statsHidden: boolean;
+  observedDays: number;
+  exceptional: boolean;
+  restUntilDay: number;
+  lastTrainingDay: number;
+  trophies: number;
+  alive: boolean;
+  parents?: [string, string];
+}
