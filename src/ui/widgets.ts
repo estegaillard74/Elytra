@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import { FAMILIES } from '../core/families';
 import { effectiveStats, stage } from '../core/lifecycle';
 import type { GameState, Insect } from '../core/types';
-import { ensureInsectTexture } from '../render/textures';
-import { COLORS, FONT, GAME_WIDTH, NAV, SERIF, TOP_BAR_HEIGHT } from './layout';
+import { ensureInsectTexture, insectImage } from '../render/textures';
+import { COLORS, FONT, GAME_WIDTH, NAV, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
 import { getState, setState } from './store';
 
 /** Deux touchers plus rapprochés que ça comptent pour un seul (pas de double achat ni de sprint gâché). */
@@ -43,6 +43,7 @@ export function button(
       fontStyle: opts.bold === false ? 'normal' : 'bold',
       align: 'center',
       wordWrap: { width: w - 8 },
+      resolution: RES,
     })
     .setOrigin(0.5);
   const zone = scene.add.zone(0, 0, w, h);
@@ -78,6 +79,7 @@ export function label(
     align: opts.align ?? 'left',
     wordWrap: opts.width ? { width: opts.width } : undefined,
     lineSpacing: 3,
+    resolution: RES,
   });
 }
 
@@ -176,7 +178,7 @@ export function insectPicture(
   const family = FAMILIES[insect.family];
   ensureInsectTexture(scene, family, insect.genome, stage(insect, family), size).then((key) => {
     if (!into.active) return;
-    const img = scene.add.image(x, y, key);
+    const img = insectImage(scene, x, y, key);
     if (silhouette) img.setTint(0x101210).setAlpha(0.95);
     into.add(img);
   });

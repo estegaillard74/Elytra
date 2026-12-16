@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { RES } from '../ui/layout';
 import type { Family, Genome } from '../core/types';
 import { genomeHash, insectSvg, type DrawStage } from './insectSvg';
 
@@ -13,7 +14,7 @@ export function svgDataUrl(svg: string): string {
 }
 
 /**
- * Charge (une seule fois) la texture d'un insecte dessiné à partir de ses gènes ; renvoie sa clé.
+ * Charge (une seule fois) la texture (à afficher avec insectImage) d'un insecte dessiné à partir de ses gènes ; renvoie sa clé.
  * L'image est décodée par le navigateur puis ajoutée au gestionnaire de textures du jeu entier,
  * sans passer par le chargeur d'une scène : quitter un écran pendant le chargement ne perd rien.
  */
@@ -30,7 +31,8 @@ export function ensureInsectTexture(
   const waiting = pending.get(key);
   if (waiting) return waiting;
   const promise = new Promise<string>((resolve, reject) => {
-    const img = new Image(size, Math.round(size * 1.1));
+    const px = Math.round(size * RES);
+    const img = new Image(px, Math.round(px * 1.1));
     img.onload = () => {
       pending.delete(key);
       if (!textures.exists(key)) textures.addImage(key, img);
@@ -40,8 +42,13 @@ export function ensureInsectTexture(
       pending.delete(key);
       reject(new Error(`Dessin impossible : ${key}`));
     };
-    img.src = svgDataUrl(insectSvg(family, genome, { stage, size }));
+    img.src = svgDataUrl(insectSvg(family, genome, { stage, size: px }));
   });
   pending.set(key, promise);
   return promise;
+}
+
+/** Image d'insecte : la texture est dessinée RES fois plus grande (net sur Retina), affichée à sa taille normale. */
+export function insectImage(scene: Phaser.Scene, x: number, y: number, key: string): Phaser.GameObjects.Image {
+  return scene.add.image(x, y, key).setScale(1 / RES);
 }

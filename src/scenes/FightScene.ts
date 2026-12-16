@@ -3,7 +3,7 @@ import { FAMILIES } from '../core/families';
 import { ACTION_LABELS, applyFightResult, availableActions, makeFighter, resolveTurn, type FightAction, type Fighter } from '../core/fight';
 import { LEAGUE1, markCompeted } from '../core/league';
 import { Rng } from '../core/rng';
-import { ensureInsectTexture } from '../render/textures';
+import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState } from '../ui/store';
 import { button, label, panel, toast } from '../ui/widgets';
@@ -49,11 +49,11 @@ export class FightScene extends Phaser.Scene {
     label(this, 16, 46, this.match.bet ? `Mise : ${this.match.bet}` : 'Sans mise', { size: 14, color: COLORS.muted });
     ensureInsectTexture(this, FAMILIES[foe.family], foe.genome, 'adulte', 110).then((key) => {
       if (!this.sys.isActive()) return;
-      this.sprites.enemy = this.add.image(GAME_WIDTH / 2, ENEMY_Y, key).setRotation(Math.PI);
+      this.sprites.enemy = insectImage(this, GAME_WIDTH / 2, ENEMY_Y, key).setRotation(Math.PI);
     });
     ensureInsectTexture(this, FAMILIES[me.family], me.genome, 'adulte', 110).then((key) => {
       if (!this.sys.isActive()) return;
-      this.sprites.player = this.add.image(GAME_WIDTH / 2, PLAYER_Y, key);
+      this.sprites.player = insectImage(this, GAME_WIDTH / 2, PLAYER_Y, key);
     });
     this.draw();
   }

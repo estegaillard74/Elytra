@@ -9,8 +9,8 @@ import { canBreed, expressed, findAllele, previewOdds, speciesName } from '../co
 import { effectiveStats, stage } from '../core/lifecycle';
 import { tickOnline } from '../core/time';
 import { STAT_KEYS, STAT_LABELS, type FoodId, type GameState, type Insect, type StatKey } from '../core/types';
-import { ensureInsectTexture } from '../render/textures';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
+import { ensureInsectTexture, insectImage } from '../render/textures';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, RES, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState, isTestMode, persist, RESUMED_EVENT, setState } from '../ui/store';
 import { button, formatMoney, gauge, label, panel, toast, topBar } from '../ui/widgets';
 
@@ -109,7 +109,7 @@ export class HabitatScene extends Phaser.Scene {
     for (const baby of hatched) {
       toast(this, `Un œuf a éclos : ${speciesName(FAMILIES[baby.family], baby.genome)} !`, 600);
       const w = this.walkers.get(baby.id);
-      if (w?.sprite) this.tweens.add({ targets: w.sprite, scale: { from: 0.3, to: 1 }, duration: 600, ease: 'Back.Out' });
+      if (w?.sprite) this.tweens.add({ targets: w.sprite, scale: { from: 0.3 / RES, to: 1 / RES }, duration: 600, ease: 'Back.Out' });
     }
     if (codexProgress(s.codex).found > found) this.time.delayedCall(1200, () => toast(this, 'Nouveau dans le carnet !', 560));
     if (!before.mantisGiftDone && s.mantisGiftDone) {
@@ -250,7 +250,7 @@ export class HabitatScene extends Phaser.Scene {
       const x = old?.x ?? Phaser.Math.Between(BOUNDS.x1, BOUNDS.x2);
       const y = old?.y ?? Phaser.Math.Between(BOUNDS.y1 + 60, BOUNDS.y2);
       old?.destroy();
-      const sprite = this.add.image(x, y, key).setInteractive({ useHandCursor: true });
+      const sprite = insectImage(this, x, y, key).setInteractive({ useHandCursor: true });
       sprite.on('pointerup', () => {
         if (!this.sheet) this.openSheet(insect.id);
       });
@@ -395,7 +395,7 @@ export class HabitatScene extends Phaser.Scene {
     c.add(button(this, GAME_WIDTH - 62, top + 32, 'Fermer', () => this.closeSheet(), { w: 92, color: COLORS.panelLight, textColor: COLORS.text }));
 
     ensureInsectTexture(this, family, insect.genome, st, 120).then((key) => {
-      if (this.sheet === c && this.sys.isActive()) c.add(this.add.image(84, top + 84, key));
+      if (this.sheet === c && this.sys.isActive()) c.add(insectImage(this, 84, top + 84, key));
     });
     const sex = insect.sex === 'M' ? '♂ mâle' : '♀ femelle';
     c.add(label(this, 150, top + 62, insect.name, { serif: true, size: 21, width: 220 }));

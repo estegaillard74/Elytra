@@ -1,6 +1,20 @@
 export const GAME_WIDTH = 390;
 export const GAME_HEIGHT = 844;
 
+/**
+ * Résolution de rendu : le jeu garde ses coordonnées 390 × 844, mais le canvas est dessiné
+ * avec autant de pixels réels que l'écran (écran Retina d'iPhone = 3 pixels par point).
+ * Plafonnée à 3 pour ne pas trop charger le téléphone.
+ */
+export const RES = renderResolution();
+
+function renderResolution(): number {
+  if (typeof window === 'undefined') return 1;
+  const fit = Math.min(window.innerWidth / GAME_WIDTH, window.innerHeight / GAME_HEIGHT) || 1;
+  const r = (window.devicePixelRatio || 1) * Math.max(1, fit);
+  return Math.min(3, Math.max(1, Math.round(r * 4) / 4));
+}
+
 export const COLORS = {
   bg: 0x1c1f1a,
   panel: 0x2a2e27,

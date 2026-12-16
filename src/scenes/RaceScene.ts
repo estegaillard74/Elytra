@@ -5,7 +5,7 @@ import { effectiveStats } from '../core/lifecycle';
 import { drawLanes, newRace, stepRace, triggerSprint, type RaceState, type Racer } from '../core/race';
 import { Rng } from '../core/rng';
 import type { Insect } from '../core/types';
-import { ensureInsectTexture } from '../render/textures';
+import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState, isTestMode } from '../ui/store';
 import { button, label, panel, toast } from '../ui/widgets';
@@ -54,7 +54,7 @@ export class RaceScene extends Phaser.Scene {
     this.insects.forEach((insect, k) => {
       ensureInsectTexture(this, FAMILIES[insect.family], insect.genome, 'adulte', 64).then((key) => {
         if (!this.sys.isActive()) return;
-        const img = this.add.image(LANE_X[k], START_Y, key).setDepth(10);
+        const img = insectImage(this, LANE_X[k], START_Y, key).setDepth(10);
         this.sprites[k] = img;
         this.placeSprites();
       });

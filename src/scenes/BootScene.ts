@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { loadGame, newGame } from '../core/state';
-import { COLORS, SERIF } from '../ui/layout';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, RES, SERIF } from '../ui/layout';
 import { resume, setState } from '../ui/store';
 
 export class BootScene extends Phaser.Scene {
@@ -9,8 +9,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width, height } = this.scale;
-    this.add.text(width / 2, height / 2, 'Élytra', { fontFamily: SERIF, fontSize: '48px', color: COLORS.text }).setOrigin(0.5);
+    this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'Élytra', { fontFamily: SERIF, fontSize: '48px', color: COLORS.text, resolution: RES }).setOrigin(0.5);
     const now = Date.now();
     let saved = null;
     try {

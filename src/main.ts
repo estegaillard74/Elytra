@@ -6,9 +6,18 @@ import { FightScene } from './scenes/FightScene';
 import { HabitatScene } from './scenes/HabitatScene';
 import { MarketScene } from './scenes/MarketScene';
 import { RaceScene } from './scenes/RaceScene';
-import { GAME_HEIGHT, GAME_WIDTH } from './ui/layout';
+import { GAME_HEIGHT, GAME_WIDTH, RES } from './ui/layout';
 import { isTestMode, persist, RESUMED_EVENT, resume } from './ui/store';
 import type { GameState } from './core/types';
+
+/** Chaque écran garde ses coordonnées 390 × 844 : la caméra agrandit tout de RES (net sur Retina). */
+class SharpCamera extends Phaser.Plugins.ScenePlugin {
+  boot(): void {
+    this.systems?.events.on(Phaser.Scenes.Events.CREATE, () => {
+      this.scene?.cameras.main.setZoom(RES).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+    });
+  }
+}
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -17,9 +26,10 @@ const game = new Phaser.Game({
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
-    width: GAME_WIDTH,
-    height: GAME_HEIGHT,
+    width: GAME_WIDTH * RES,
+    height: GAME_HEIGHT * RES,
   },
+  plugins: { scene: [{ key: 'sharpCamera', plugin: SharpCamera }] },
   scene: [BootScene, HabitatScene, MarketScene, ArenaScene, RaceScene, FightScene, CodexScene],
 });
 
