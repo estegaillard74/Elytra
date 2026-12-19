@@ -8,12 +8,10 @@ import { FAMILIES, geneLoci, RARITY_LABELS } from '../core/families';
 import { canBreed, expressed, findAllele, previewOdds, speciesName, speciesOf } from '../core/genetics';
 import { effectiveStats, stage } from '../core/lifecycle';
 import { tickOnline } from '../core/time';
-import { darkness, isAsleep } from '../core/daynight';
 import { comfort, enclosureOf, inEnclosure, moveInsect } from '../core/enclosure';
 import { PERSONALITIES, personalityOf } from '../core/personality';
 import { friendsOf, INSEPARABLE } from '../core/affinity';
-import { drawNight } from '../render/enclosureArt';
-import { backdropKey, backdropSvg } from '../render/habitatBackdrop';
+import { backdropKey, backdropSvg, fallbackTones, HORIZON, liteSvg } from '../render/habitatBackdrop';
 import { openFurnish } from './furnish';
 import { STAT_KEYS, STAT_LABELS, type Enclosure, type FoodId, type GameState, type Insect, type StatKey } from '../core/types';
 import { ensureInsectTexture, insectImage, svgDataUrl } from '../render/textures';
@@ -34,7 +32,6 @@ const STAGE_LABELS = { oeuf: 'œuf', larve: 'larve', adulte: 'adulte' } as const
 
 interface Walker {
   sprite: Phaser.GameObjects.Image | null;
-  zzz: Phaser.GameObjects.Text | null;
   stage: string;
   tx: number;
   ty: number;
@@ -53,7 +50,6 @@ export class HabitatScene extends Phaser.Scene {
   private refreshBar: () => void = () => {};
   private sinceSave = 0;
   private sinceTick = 0;
-  private night: Phaser.GameObjects.Graphics | null = null;
   private announced = new Set<string>();
   /** Enclos affiché. */
   private here = '';
@@ -110,7 +106,6 @@ export class HabitatScene extends Phaser.Scene {
       this.sinceSave = 0;
     }
     this.moveWalkers(delta);
-    this.night?.setAlpha(darkness(getState(this).day));
   }
 
   /** Change d'enclos affiché (redessine tout l'écran). */
@@ -188,28 +183,42 @@ export class HabitatScene extends Phaser.Scene {
   private drawTank(): void {
     const s = getState(this);
     const e = s.enclosures.find((x) => x.id === this.here) ?? s.enclosures[0];
-    // couleur d'attente pendant que le décor se dessine
-    this.add.graphics().setDepth(-2).fillStyle(0x3a2716, 1).fillRect(SCENE.x, SCENE.y, SCENE.w, SCENE.h);
+    // décor simple (fond + sol en dégradé) pendant que le décor réaliste se dessine, et en secours
+    const t = fallbackTones(e);
+    const g = this.add.graphics().setDepth(-2);
+    g.fillStyle(t.wall, 1).fillRect(SCENE.x, SCENE.y, SCENE.w, HORIZON + 10);
+    const mid = SCENE.y + HORIZON + (SCENE.h - HORIZON) * 0.45;
+    g.fillGradientStyle(t.floor[0], t.floor[0], t.floor[1], t.floor[1], 1).fillRect(SCENE.x, SCENE.y + HORIZON, SCENE.w, mid - SCENE.y - HORIZON);
+    g.fillGradientStyle(t.floor[1], t.floor[1], t.floor[2], t.floor[2], 1).fillRect(SCENE.x, mid, SCENE.w, SCENE.y + SCENE.h - mid);
     this.loadBackdrop(e);
-    this.night = this.add.graphics().setDepth(300);
-    drawNight(this.night, SCENE);
-    this.night.setAlpha(darkness(s.day));
   }
 
   /** Décor réaliste de l'enclos, meubles compris (dessiné une fois puis gardé en mémoire). */
   private loadBackdrop(e: Enclosure): void {
     const key = backdropKey(e);
+    const scale = Math.min(RES, 2);
     const show = () => {
-      if (this.sys.isActive()) this.add.image(SCENE.x, SCENE.y, key).setOrigin(0).setScale(1 / RES).setDepth(-1);
+      if (this.sys.isActive() && this.textures.exists(key)) {
+        this.add.image(SCENE.x, SCENE.y, key).setOrigin(0).setScale(1 / scale).setDepth(-1);
+      }
     };
     if (this.textures.exists(key)) return show();
-    const px = Math.round(SCENE.w * RES);
-    const img = new Image();
-    img.onload = () => {
-      if (!this.textures.exists(key)) this.textures.addImage(key, img);
-      show();
-    };
-    img.src = svgDataUrl(backdropSvg(e, SCENE.w, SCENE.h, px));
+    const px = Math.round(SCENE.w * scale);
+    const svg = backdropSvg(e, SCENE.w, SCENE.h, px);
+    // Safari iPhone : une grande image SVG envoyée telle quelle peut rester vide.
+    // On la peint d'abord sur un canvas, on vérifie qu'elle n'est pas vide, sinon on réessaie
+    // puis on passe à une version sans filtres.
+    rasterize(svg, px, Math.round((px * SCENE.h) / SCENE.w))
+      .catch(() => rasterize(liteSvg(svg), px, Math.round((px * SCENE.h) / SCENE.w)))
+      .then((canvas) => {
+        try {
+          if (!this.textures.exists(key)) this.textures.addCanvas(key, canvas);
+          show();
+        } catch {
+          // canvas refusé par le navigateur : on garde le décor simple
+        }
+      })
+      .catch(() => undefined);
   }
 
   private drawTray(): void {
@@ -276,7 +285,6 @@ export class HabitatScene extends Phaser.Scene {
     for (const [id, w] of this.walkers) {
       if (!ids.has(id)) {
         w.sprite?.destroy();
-        w.zzz?.destroy();
         this.walkers.delete(id);
       }
     }
@@ -284,7 +292,7 @@ export class HabitatScene extends Phaser.Scene {
       const st = stage(insect, FAMILIES[insect.family]);
       let w = this.walkers.get(insect.id);
       if (!w) {
-        w = { sprite: null, zzz: null, stage: '', tx: 0, ty: 0, wait: 0, loading: false };
+        w = { sprite: null, stage: '', tx: 0, ty: 0, wait: 0, loading: false };
         this.walkers.set(insect.id, w);
       }
       if (w.stage !== st && !w.loading) this.loadSprite(insect, st, w);
@@ -321,10 +329,7 @@ export class HabitatScene extends Phaser.Scene {
       const sprite = w.sprite;
       if (!sprite) continue;
       const insect = s.insects.find((i) => i.id === id);
-      const asleep = !!insect && insect.alive && w.stage !== 'oeuf' && isAsleep(insect, s.day);
-      if (asleep && !w.zzz) w.zzz = label(this, 0, 0, 'z z', { size: 13, bold: true, color: '#CFE3FF' }).setDepth(320);
-      w.zzz?.setVisible(asleep).setPosition(sprite.x + 14, sprite.y - 40 + Math.sin(performance.now() / 400) * 3);
-      if (!insect || !insect.alive || w.stage === 'oeuf' || asleep) {
+      if (!insect || !insect.alive || w.stage === 'oeuf') {
         sprite.setDepth(10 + sprite.y / 10);
         continue;
       }
@@ -631,5 +636,44 @@ export class HabitatScene extends Phaser.Scene {
       }
     }, { w: 220 }));
     c.add(button(this, GAME_WIDTH / 2, GAME_HEIGHT - 60, 'Retour', () => this.openSheet(insect.id, 'breed'), { w: 160, color: COLORS.panelLight, textColor: COLORS.text }));
+  }
+}
+
+/** Peint un SVG sur un canvas et rejette la promesse si le résultat est vide. */
+async function rasterize(svg: string, width: number, height: number): Promise<HTMLCanvasElement> {
+  const img = new Image();
+  img.width = width;
+  img.height = height;
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('svg'));
+    img.src = svgDataUrl(svg);
+  });
+  try {
+    await img.decode();
+  } catch {
+    // decode() peut échouer sur certains navigateurs alors que l'image est utilisable
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('canvas');
+  for (let attempt = 0; attempt < 4; attempt++) {
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    if (!isBlank(ctx, width, height)) return canvas;
+    await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+  }
+  throw new Error('vide');
+}
+
+function isBlank(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
+  // Le fond du décor est opaque partout : quelques points transparents = image pas dessinée.
+  const points = [[0.5, 0.05], [0.5, 0.5], [0.1, 0.9], [0.9, 0.7]];
+  try {
+    return points.some(([fx, fy]) => ctx.getImageData(Math.floor(fx * (width - 1)), Math.floor(fy * (height - 1)), 1, 1).data[3] === 0);
+  } catch {
+    return false; // lecture interdite par le navigateur : on fait confiance au dessin
   }
 }

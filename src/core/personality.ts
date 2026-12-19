@@ -28,7 +28,7 @@ export const PERSONALITIES: Record<PersonalityId, Personality> = {
   calme: { id: 'calme', label: 'Calme', effect: 'Son bien-être baisse 30 % moins vite.' },
   joueur: { id: 'joueur', label: 'Joueur', effect: 'Gagne 1 point de plus à chaque entraînement.' },
   paresseux: { id: 'paresseux', label: 'Paresseux', effect: 'A faim moins vite, mais s\'entraîne moins bien.' },
-  noctambule: { id: 'noctambule', label: 'Noctambule', effect: 'Vit la nuit et court plus vite dans les courses de nuit.' },
+  noctambule: { id: 'noctambule', label: 'Noctambule', effect: 'Aime l’ombre et le calme des enclos tamisés.' },
   sociable: { id: 'sociable', label: 'Sociable', effect: 'Se lie d\'amitié deux fois plus vite.' },
 };
 

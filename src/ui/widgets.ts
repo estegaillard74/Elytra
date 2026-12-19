@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { FAMILIES } from '../core/families';
 import { effectiveStats, stage } from '../core/lifecycle';
-import { phase, PHASE_LABELS } from '../core/daynight';
 import { PERSONALITIES, personalityOf } from '../core/personality';
 import type { GameState, Insect } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
@@ -214,8 +213,7 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
   const refresh = () => {
     const s = getState(scene);
     money.setText(formatMoney(s.money));
-    const ph = phase(s.day);
-    day.setText(`Jour ${Math.floor(s.day) + 1} ${ph === 'nuit' ? '☾' : ph === 'jour' ? '☀' : '◐'} ${PHASE_LABELS[ph]}`);
+    day.setText(`Jour ${Math.floor(s.day) + 1}`);
     if (s.speed !== lastSpeed) {
       lastSpeed = s.speed;
       drawSpeed(s);

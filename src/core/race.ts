@@ -6,7 +6,7 @@ export interface Racer {
   name: string;
   stats: Stats;
   isPlayer: boolean;
-  /** Multiplicateur de vitesse (course de nuit, amis côte à côte…). 1 par défaut. */
+  /** Multiplicateur de vitesse (amis côte à côte…). 1 par défaut. */
   speedFactor?: number;
   /** Multiplicateur de la puissance du sprint (caractère fonceur). 1 par défaut. */
   sprintFactor?: number;

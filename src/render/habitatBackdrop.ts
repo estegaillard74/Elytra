@@ -28,6 +28,14 @@ const FLOORS: Record<string, Tone> = {
   argile: ['#C27048', '#954A2C', '#5A2814'],
 };
 
+/** Couleurs simples (fond, sol) pour dessiner un décor de secours sans SVG. */
+export function fallbackTones(e: Enclosure): { wall: number; floor: [number, number, number] } {
+  const tone = FLOORS[e.substrat] ?? FLOORS.terre;
+  const hex = (c: string) => parseInt(c.slice(1), 16);
+  const wall = e.kind === 'serre' ? 0xcfe3b8 : e.kind === 'terrarium' ? 0x9a7a58 : 0xeee6cf;
+  return { wall, floor: [hex(tone[0]), hex(tone[1]), hex(tone[2])] };
+}
+
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -182,6 +190,20 @@ function furnishings(e: Enclosure, w: number): string {
   return plants + decor + lamp + mister;
 }
 
+/** Grain du sol en petits points (sans feTurbulence, que Safari iPhone ne dessine pas). */
+function grain(w: number, top: number, hh: number, rnd: () => number): string {
+  return Array.from({ length: 260 }, () => {
+    const y = top + rnd() * hh;
+    const dark = rnd() < 0.6;
+    return `<circle cx="${f1(rnd() * w)}" cy="${f1(y)}" r="${f1(0.6 + rnd() * 1.4)}" fill="${dark ? '#1A0F06' : '#F4E2B8'}" opacity="${f1(dark ? 0.25 : 0.12)}"/>`;
+  }).join('');
+}
+
+/** Version sans aucun filtre (secours si le navigateur n'arrive pas à dessiner la version complète). */
+export function liteSvg(svg: string): string {
+  return svg.replace(/ filter="url\(#[^)]+\)"/g, '');
+}
+
 export function backdropSvg(e: Enclosure, w: number, h: number, px: number): string {
   const rnd = seeded(e.id.length * 131 + e.substrat.length * 17 + e.kind.length * 7);
   const tone = FLOORS[e.substrat] ?? FLOORS.terre;
@@ -190,7 +212,7 @@ export function backdropSvg(e: Enclosure, w: number, h: number, px: number): str
   const top = HORIZON;
   const floor =
     `<path d="M0 ${top + 18} C${f1(w * 0.3)} ${top - 6} ${f1(w * 0.7)} ${top + 8} ${w} ${top - 2} L${w} ${h} L0 ${h} Z" fill="url(#sol)"/>` +
-    `<rect y="${top}" width="${w}" height="${h - top}" filter="url(#grain)" opacity="0.5"/>` +
+    grain(w, top, h - top, rnd) +
     floorDetails(e.substrat, w, top, h - top, rnd) +
     // herbes au premier plan, contre la vitre
     Array.from({ length: 50 }, () => {
@@ -207,7 +229,6 @@ export function backdropSvg(e: Enclosure, w: number, h: number, px: number): str
     `<defs>${back.defs}${light.defs}` +
     `<linearGradient id="sol" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tone[0]}"/><stop offset="0.45" stop-color="${tone[1]}"/><stop offset="1" stop-color="${tone[2]}"/></linearGradient>` +
     `<filter id="flou" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>` +
-    `<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0.1  0 0 0 0 0.07  0 0 0 0 0.03  0 0 0 0.55 0"/></filter>` +
     furnitureDefs() +
     `</defs>${back.body}${floor}${furnishings(e, w)}${light.body}${glass}</svg>`
   );

@@ -1,7 +1,6 @@
 import { FAMILIES, FAMILY_IDS } from './families';
 import { lifespanFactor } from './powers';
 import { EGG_DAYS, adultAgeDays, clamp, expressed } from './genetics';
-import { isAsleep, SLEEP_HUNGER_FACTOR } from './daynight';
 import { needRates, personalityOf, trainingBonus } from './personality';
 import type { Rng } from './rng';
 import { STAT_KEYS, type Family, type FoodId, type Insect, type Needs, type StatKey, type Stats } from './types';
@@ -79,14 +78,10 @@ export function advanceInsect(insect: Insect, days: number, ctx: AdvanceCtx): In
   const family = FAMILIES[out.family];
   const rates = needRates(personalityOf(out));
   let left = days;
-  let elapsed = 0;
   while (left > 1e-9 && out.alive) {
     const dt = Math.min(1, left);
     left -= dt;
-    // le sommeil ne compte que pour les petits pas (en jeu) : un pas d'un jour entier mélange jour et nuit
-    const asleep = ctx.day !== undefined && dt <= 0.25 && isAsleep(out, ctx.day + elapsed + dt / 2);
-    elapsed += dt;
-    const mods = { faim: rates.faim * (asleep ? SLEEP_HUNGER_FACTOR : 1), bienEtre: rates.bienEtre * (ctx.comfort ?? 1) };
+    const mods = { faim: rates.faim, bienEtre: rates.bienEtre * (ctx.comfort ?? 1) };
     if (stage(out, family) !== 'oeuf') out.needs = stepNeeds(out.needs, dt, ctx.droppings, mods);
     out.ageDays += dt;
     if (ctx.offline) {
