@@ -43,10 +43,16 @@ export interface Absence {
   days: number;
   hatched: number;
   gift: boolean;
+  /** Fourmis nées dans la fourmilière pendant l'absence. */
+  ants?: number;
 }
 
 function eggCount(s: GameState): number {
   return s.insects.filter((i) => i.alive && stage(i, FAMILIES[i.family]) === 'oeuf').length;
+}
+
+function antCount(s: GameState): number {
+  return (s.anthills ?? []).reduce((n, a) => n + a.ants, 0);
 }
 
 /** Applique le temps passé loin du jeu (appli fermée ou onglet en arrière-plan). */
@@ -55,7 +61,12 @@ export function resume(s: GameState, nowMs: number): { state: GameState; absence
   if (days < 0.05) return { state, absence: null };
   return {
     state,
-    absence: { days, hatched: Math.max(0, eggCount(s) - eggCount(state)), gift: !s.mantisGiftDone && state.mantisGiftDone },
+    absence: {
+      days,
+      hatched: Math.max(0, eggCount(s) - eggCount(state)),
+      gift: !s.mantisGiftDone && state.mantisGiftDone,
+      ants: Math.floor(antCount(state)) - Math.floor(antCount(s)),
+    },
   };
 }
 

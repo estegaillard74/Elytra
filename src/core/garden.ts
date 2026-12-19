@@ -1,3 +1,4 @@
+import { anthillBeauty } from './anthill';
 import { beauty } from './enclosure';
 import { FAMILIES } from './families';
 import { expressed, isRareSpecies, speciesName } from './genetics';
@@ -127,7 +128,8 @@ export function collectionBeauty(s: GameState): number {
   const enclosures = s.enclosures.reduce((n, e) => n + beauty(e), 0);
   const trophies = (s.trophyRoom ?? []).reduce((n, t) => n + trophyBeauty(t), 0);
   const species = new Set(s.insects.filter((i) => i.alive).map((i) => speciesName(FAMILIES[i.family], i.genome))).size;
-  return enclosures + trophies + 10 * species;
+  const colonies = (s.anthills ?? []).reduce((n, a) => n + anthillBeauty(a), 0);
+  return enclosures + trophies + 10 * species + colonies;
 }
 
 /** Visiteurs par jour : 1, plus 1 tous les 60 points de beauté (5 au plus). */

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ANT_SPECIES, buyAnthill, granaryCap, harvestAnthill, harvestable, queenLevel } from '../core/anthill';
 import { FAMILIES } from '../core/families';
 import { canExplore, finishExpedition, PLACE_IDS, PLACES, startExpedition } from '../core/expedition';
 import {
@@ -92,27 +93,45 @@ export class GardenScene extends Phaser.Scene {
 
   private drawColonies(c: Phaser.GameObjects.Container, y: number): void {
     const s = getState(this);
-    c.add(label(this, 16, y, 'Des colonies qui travaillent pour toi, même jeu fermé. Améliore la reine pour produire plus.', { size: 13, color: COLORS.muted, width: 358 }));
-    y += 46;
-    (Object.keys(COLONIES) as ColonyId[]).forEach((id) => {
-      const kind = COLONIES[id];
-      const col = s.colonies?.[id];
-      c.add(panel(this, 12, y, GAME_WIDTH - 24, 230));
-      this.drawColonyArt(c, id, 70, y + 70, col?.level ?? 0);
-      c.add(label(this, 130, y + 14, kind.label, { serif: true, size: 20 }));
-      c.add(label(this, 130, y + 44, kind.text, { size: 12, color: COLORS.muted, width: 236 }));
-      if (!col) {
-        c.add(button(this, GAME_WIDTH / 2, y + 180, `Construire (${kind.price})`, () => this.run((x) => buyColony(x, id), `${kind.label} construite !`), { w: 240 }));
-      } else {
-        const cap = colonyCapacity(col.level);
-        c.add(label(this, 130, y + 96, `Reine niveau ${col.level}/${COLONY_MAX_LEVEL} · ${colonyRate(col.level)} ${kind.productLabel.toLowerCase()} par jour`, { size: 13, width: 236 }));
-        c.add(label(this, 130, y + 120, `En réserve : ${Math.floor(col.stock)} / ${cap}`, { size: 14, bold: true, color: col.stock >= cap ? COLORS.dangerText : COLORS.warmText }));
-        c.add(button(this, 110, y + 180, `Récolter (${Math.floor(col.stock)})`, () => this.run((x) => harvest(x, id), `${kind.productLabel} ajouté à ta nourriture !`), { w: 170, disabled: col.stock < 1 }));
-        const max = col.level >= COLONY_MAX_LEVEL;
-        c.add(button(this, 286, y + 180, max ? 'Reine au max' : `Améliorer (${200 * col.level})`, () => this.run((x) => upgradeColony(x, id), 'La reine grandit !'), { w: 160, disabled: max, color: COLORS.warm, textColor: '#1C1208', fontSize: 14 }));
-      }
-      y += 242;
-    });
+    c.add(label(this, 16, y, 'Des colonies qui travaillent pour toi, même jeu fermé.', { size: 13, color: COLORS.muted, width: 358 }));
+    y += 30;
+    // la fourmilière : un jeu dans le jeu
+    const ants = s.anthills?.[0];
+    const info = ANT_SPECIES.noires;
+    c.add(panel(this, 12, y, GAME_WIDTH - 24, 230));
+    this.drawColonyArt(c, 'fourmiliere', 70, y + 70, ants ? queenLevel(ants) : 0);
+    c.add(label(this, 130, y + 14, 'Fourmilière', { serif: true, size: 20 }));
+    if (!ants) {
+      c.add(label(this, 130, y + 44, `${info.label} : ${info.text} On entre dedans pour creuser les galeries et régler le travail des fourmis.`, { size: 12, color: COLORS.muted, width: 236 }));
+      c.add(button(this, GAME_WIDTH / 2, y + 180, `Construire (${info.price})`, () => this.run((x) => buyAnthill(x), 'Fourmilière construite ! Entre pour creuser.'), { w: 240 }));
+    } else {
+      c.add(label(this, 130, y + 44, `${info.label} · reine niveau ${queenLevel(ants)}`, { size: 13, color: COLORS.accentText, width: 236 }));
+      c.add(label(this, 130, y + 70, `${Math.floor(ants.ants)} fourmis · ${Math.floor(ants.brood)} bébés\n${ants.tasks.length ? `${ants.tasks.length} chantier(s) en cours` : 'Aucun chantier en cours'}`, { size: 13, width: 236 }));
+      c.add(label(this, 130, y + 116, `Grenier : ${Math.floor(ants.food)} / ${granaryCap(ants)}`, { size: 14, bold: true, color: COLORS.warmText }));
+      const n = harvestable(ants);
+      c.add(button(this, 110, y + 180, `Récolter (${n})`, () => this.run((x) => harvestAnthill(x, ants.id), `${n} insecte(s) mort(s) ajouté(s) à ta nourriture !`), { w: 170, disabled: n < 1 }));
+      c.add(button(this, 286, y + 180, 'Entrer', () => this.scene.start('Anthill', { id: ants.id }), { w: 160, color: COLORS.warm, textColor: '#1C1208' }));
+    }
+    y += 242;
+    // la ruche reste simple jusqu'à l'étape 4
+    const id: ColonyId = 'ruche';
+    const kind = COLONIES[id];
+    const col = s.colonies?.[id];
+    c.add(panel(this, 12, y, GAME_WIDTH - 24, 230));
+    this.drawColonyArt(c, id, 70, y + 70, col?.level ?? 0);
+    c.add(label(this, 130, y + 14, kind.label, { serif: true, size: 20 }));
+    c.add(label(this, 130, y + 44, kind.text, { size: 12, color: COLORS.muted, width: 236 }));
+    if (!col) {
+      c.add(button(this, GAME_WIDTH / 2, y + 180, `Construire (${kind.price})`, () => this.run((x) => buyColony(x, id), `${kind.label} construite !`), { w: 240 }));
+    } else {
+      const cap = colonyCapacity(col.level);
+      c.add(label(this, 130, y + 96, `Reine niveau ${col.level}/${COLONY_MAX_LEVEL} · ${colonyRate(col.level)} ${kind.productLabel.toLowerCase()} par jour`, { size: 13, width: 236 }));
+      c.add(label(this, 130, y + 120, `En réserve : ${Math.floor(col.stock)} / ${cap}`, { size: 14, bold: true, color: col.stock >= cap ? COLORS.dangerText : COLORS.warmText }));
+      c.add(button(this, 110, y + 180, `Récolter (${Math.floor(col.stock)})`, () => this.run((x) => harvest(x, id), `${kind.productLabel} ajouté à ta nourriture !`), { w: 170, disabled: col.stock < 1 }));
+      const max = col.level >= COLONY_MAX_LEVEL;
+      c.add(button(this, 286, y + 180, max ? 'Reine au max' : `Améliorer (${200 * col.level})`, () => this.run((x) => upgradeColony(x, id), 'La reine grandit !'), { w: 160, disabled: max, color: COLORS.warm, textColor: '#1C1208', fontSize: 14 }));
+    }
+    y += 242;
     c.add(label(this, 16, y, 'Le miel se donne aux scarabées, les insectes morts aux mantes : pose-les dans un enclos depuis l\'Habitat.', { size: 12, color: COLORS.muted, width: 358 }));
   }
 
@@ -129,7 +148,7 @@ export class GardenScene extends Phaser.Scene {
     } else {
       g.fillStyle(0x7a5530, level ? 1 : 0.35).fillTriangle(x - 50, y + 44, x + 50, y + 44, x, y - 30);
       g.fillStyle(0x2a1a0c, 1).fillEllipse(x, y + 34, 14, 10);
-      for (let k = 0; k < Math.min(level * 3, 14); k++) g.fillStyle(0x1a120a, 1).fillCircle(x - 44 + ((k * 37) % 88), y + 50 + (k % 3) * 4, 2.5);
+      for (let k = 0; k < Math.min(level * 2, 14); k++) g.fillStyle(0x1a120a, 1).fillCircle(x - 44 + ((k * 37) % 88), y + 50 + (k % 3) * 4, 2.5);
     }
     c.add(g);
   }

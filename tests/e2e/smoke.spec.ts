@@ -162,3 +162,35 @@ test.describe('écran Retina (iPhone, 3 pixels par point)', () => {
     expect(after.some((f) => Math.abs(f.x - 150) < 5 && Math.abs(f.y - 400) < 5)).toBe(true);
   });
 });
+
+test('construire la fourmilière, y entrer et creuser', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./?test=1');
+  await page.waitForTimeout(1500);
+  type G = { registry: { get: (k: string) => { money: number; anthills?: { tasks: unknown[]; grid: { k: string }[] }[] }; set: (k: string, v: unknown) => void }; scene: { getScenes: (a: boolean) => { sys: { settings: { key: string } } }[] } };
+  await page.evaluate(() => {
+    const g = (window as unknown as { __elytra: G }).__elytra;
+    g.registry.set('state', { ...g.registry.get('state'), money: 5000 });
+  });
+  await page.mouse.click(NAV_X.Garden, NAV_Y);
+  await page.waitForTimeout(700);
+  await page.mouse.click(195, 380); // Construire
+  await page.waitForTimeout(400);
+  await page.mouse.click(286, 380); // Entrer
+  await page.waitForTimeout(800);
+  const active = await page.evaluate(() => (window as unknown as { __elytra: G }).__elytra.scene.getScenes(true).map((s) => s.sys.settings.key));
+  expect(active).toContain('Anthill');
+  // une case de terre à côté de la salle de la reine (rangée 2), puis « Couloir »
+  const target = await page.evaluate(() => {
+    const a = (window as unknown as { __elytra: G }).__elytra.registry.get('state').anthills![0];
+    return [7, 9, 14].find((i) => a.grid[i].k === 'terre') ?? -1;
+  });
+  expect(target).toBeGreaterThan(0);
+  await page.mouse.click(27 + (target % 6) * 56 + 28, 200 + Math.floor(target / 6) * 48 + 24);
+  await page.waitForTimeout(400);
+  await page.mouse.click(104, 520 + 118); // Couloir
+  await page.waitForTimeout(400);
+  const tasks = await page.evaluate(() => (window as unknown as { __elytra: G }).__elytra.registry.get('state').anthills![0].tasks.length);
+  expect(tasks).toBe(1);
+  expect(errors).toEqual([]);
+});
