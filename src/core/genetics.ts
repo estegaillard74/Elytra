@@ -1,4 +1,4 @@
-import { FAMILIES } from './families';
+import { baseSpecies, FAMILIES, geneLoci, speciesLocus } from './families';
 import { inheritPersonality, personalityOf } from './personality';
 import type { Rng } from './rng';
 import { STAT_KEYS, type Allele, type Family, type Genome, type Insect, type Locus, type Stats } from './types';
@@ -9,33 +9,45 @@ export function findAllele(locus: Locus, id: string): Allele {
   return allele;
 }
 
-/** La version qui se voit pour chaque gène (la plus dominante, la première à égalité). */
+/** La version qui se voit pour chaque gène (la plus dominante, la première à égalité).
+ * L'espèce impose certaines versions (le Rhino a toujours une longue corne…). */
 export function expressed(family: Family, genome: Genome): Record<string, Allele> {
   const out: Record<string, Allele> = {};
   for (const locus of family.loci) {
-    const [x, y] = genome[locus.id];
+    const pair = genome[locus.id] ?? (locus.fixed ? [baseSpecies(family), baseSpecies(family)] : undefined);
+    if (!pair) throw new Error(`Gène manquant ${locus.id}`);
+    const [x, y] = pair;
     const ax = findAllele(locus, x);
     const ay = findAllele(locus, y);
     out[locus.id] = ay.dominance > ax.dominance ? ay : ax;
   }
+  const look = out.espece?.look ?? {};
+  for (const [locusId, alleleId] of Object.entries(look)) {
+    const locus = family.loci.find((l) => l.id === locusId);
+    if (locus) out[locusId] = findAllele(locus, alleleId);
+  }
   return out;
 }
 
+/** L'espèce d'un insecte (avec sa rareté et son pouvoir). */
+export function speciesOf(family: Family, genome: Genome): Allele {
+  const locus = speciesLocus(family);
+  return findAllele(locus, genome.espece?.[0] ?? baseSpecies(family));
+}
+
 export function speciesName(family: Family, genome: Genome): string {
-  const shown = expressed(family, genome);
-  for (const sp of family.species) {
-    if (Object.entries(sp.when).every(([locus, id]) => shown[locus]?.id === id)) return sp.name;
-  }
-  return family.species[family.species.length - 1].name;
+  return speciesOf(family, genome).label;
 }
 
 export function isRareSpecies(family: Family, genome: Genome): boolean {
   return Object.values(expressed(family, genome)).some((x) => x.rare === true);
 }
 
-export function randomGenome(family: Family, rng: Rng, opts: { allowMutant?: boolean } = {}): Genome {
-  const g: Genome = {};
-  for (const locus of family.loci) {
+export function randomGenome(family: Family, rng: Rng, opts: { allowMutant?: boolean; species?: string } = {}): Genome {
+  const species = opts.species ?? baseSpecies(family);
+  findAllele(speciesLocus(family), species);
+  const g: Genome = { espece: [species, species] };
+  for (const locus of geneLoci(family)) {
     const pool = locus.alleles.filter((x) => opts.allowMutant || !x.mutant);
     g[locus.id] = [rng.pick(pool).id, rng.pick(pool).id];
   }
@@ -55,7 +67,7 @@ export function adultAgeDays(family: Family, genome: Genome): number {
 
 export function previewOdds(family: Family, a: Genome, b: Genome): Record<string, { allele: Allele; p: number }[]> {
   const out: Record<string, { allele: Allele; p: number }[]> = {};
-  for (const locus of family.loci) {
+  for (const locus of geneLoci(family)) {
     const counts = new Map<string, number>();
     for (const x of a[locus.id]) {
       for (const y of b[locus.id]) {
@@ -72,6 +84,9 @@ export function previewOdds(family: Family, a: Genome, b: Genome): Record<string
 
 export function canBreed(a: Insect, b: Insect, today: number): { ok: true } | { ok: false; reason: string } {
   if (a.family !== b.family) return { ok: false, reason: 'Pas de la même famille' };
+  if (speciesOf(FAMILIES[a.family], a.genome).id !== speciesOf(FAMILIES[b.family], b.genome).id) {
+    return { ok: false, reason: 'Pas de la même espèce' };
+  }
   if (a.sex === b.sex) return { ok: false, reason: 'Il faut un mâle et une femelle' };
   if (!a.alive || !b.alive) return { ok: false, reason: 'Pas encore adulte' };
   for (const x of [a, b]) {
@@ -89,13 +104,14 @@ export function breed(
 ): { egg: Insect; mutated: string | null } {
   const family = FAMILIES[mother.family];
   const { rng } = ctx;
-  const genome: Genome = {};
-  for (const locus of family.loci) {
+  const species = speciesOf(family, mother.genome).id;
+  const genome: Genome = { espece: [species, species] };
+  for (const locus of geneLoci(family)) {
     genome[locus.id] = [rng.pick(mother.genome[locus.id]), rng.pick(father.genome[locus.id])];
   }
   let mutated: string | null = null;
   if (rng.chance(ctx.mutationChance)) {
-    const candidates = family.loci.filter((l) => l.alleles.some((x) => x.mutant));
+    const candidates = geneLoci(family).filter((l) => l.alleles.some((x) => x.mutant));
     const locus = rng.pick(candidates);
     const mutant = rng.pick(locus.alleles.filter((x) => x.mutant));
     const pair = genome[locus.id];
@@ -109,7 +125,8 @@ export function breed(
     const floor = Math.min(mother.inherited[k], father.inherited[k]) - 5;
     inherited[k] = clamp(Math.max(raw, floor), 1, 100);
   }
-  mother.restUntilDay = ctx.today + FEMALE_REST_DAYS;
+  // le grillon des bois se reproduit vite
+  mother.restUntilDay = ctx.today + (speciesOf(family, mother.genome).power === 'reproRapide' ? 1 : FEMALE_REST_DAYS);
   const egg: Insect = {
     id: ctx.newId(),
     name: 'Œuf',

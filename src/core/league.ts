@@ -20,7 +20,7 @@ function opponent(s: GameState, rng: Rng, family: FamilyId, name: string, level:
 export function leagueOpponents(s: GameState): { race: Insect[]; fight: Insect[] } {
   const rng = new Rng((s.seed * 97 + 4242) >>> 0);
   return {
-    race: RACE_NAMES.map((n, k) => opponent(s, rng, rng.chance(0.5) ? 'scarabee' : 'mante', n, k)),
+    race: RACE_NAMES.map((n, k) => opponent(s, rng, rng.chance(0.5) ? 'scarabee' : k === 2 ? 'sauteur' : 'mante', n, k)),
     fight: FIGHT_NAMES.map((n, k) => opponent(s, rng, k === 1 ? 'mante' : 'scarabee', n, k)),
   };
 }

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { FAMILIES } from '../core/families';
+import { raceSprintBonus } from '../core/powers';
 import { applyRaceResult, LEAGUE1, markCompeted } from '../core/league';
 import { effectiveStats } from '../core/lifecycle';
 import { drawLanes, newRace, stepRace, triggerSprint, type RaceState, type Racer } from '../core/race';
@@ -52,7 +53,7 @@ export class RaceScene extends Phaser.Scene {
       stats: effectiveStats(i, FAMILIES[i.family]),
       isPlayer: k === 0,
       speedFactor: (this.match.night ? nightRaceFactor(i) : 1) * (k === 0 && hasFriendNearby(s, i) ? CHEER_SPEED : 1),
-      sprintFactor: sprintFactor(personalityOf(i)),
+      sprintFactor: sprintFactor(personalityOf(i)) * raceSprintBonus(i),
     }));
     this.rng = new Rng((Date.now() ^ 0x5bd1e995) >>> 0);
     this.lanes = drawLanes(this.rng);

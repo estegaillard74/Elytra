@@ -118,7 +118,8 @@ describe('expéditions', () => {
   });
   it('parfois un œuf sauvage', () => {
     let eggs = 0;
-    for (let k = 0; k < 40; k++) {
+    // les œufs sont rares (6 % en montagne)
+    for (let k = 0; k < 300; k++) {
       let s = newGame(k + 1, 0);
       s = startExpedition(s, s.insects[0].id, 'montagne', 0);
       if (finishExpedition(s, s.insects[0].id, 4 * 3_600_000, new Rng(k)).loot.eggId) eggs++;

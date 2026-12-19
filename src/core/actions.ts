@@ -7,6 +7,7 @@ import { makeTrophy } from './garden';
 import { comfortOf, enclosureOf, inEnclosure, TWINS_CHANCE, TWINS_COMFORT } from './enclosure';
 import { feed, stage, train } from './lifecycle';
 import { Rng } from './rng';
+import { hasPower, withPowerIn } from './powers';
 import { makeRandomInsect, nextId } from './state';
 import { STAT_KEYS, type FamilyId, type FoodId, type GameState, type Insect, type Offer, type StatKey } from './types';
 
@@ -14,6 +15,8 @@ const HUNGRY_BELOW = 70;
 const NAME_MAX = 16;
 const COUPLE_COST = 240;
 const CLEAN_BONUS = 3;
+export const LOUP_TWINS_CHANCE = 0.5;
+export const LUCKY_MUTATION = 0.1;
 
 function clone(s: GameState): GameState {
   return structuredClone(s);
@@ -103,11 +106,15 @@ export function doBreed(s: GameState, motherId: string, fatherId: string): GameS
   const father = a.sex === 'F' ? b : a;
   const home = enclosureOf(out, mother).id;
   const cozy = comfortOf(out, mother) >= TWINS_COMFORT;
+  // l'araignée-loup porte ses petits : souvent deux œufs
+  const twinsChance = hasPower(mother, 'portee') ? LOUP_TWINS_CHANCE : cozy ? TWINS_CHANCE : 0;
+  // une coccinelle dans l'enclos porte bonheur : plus de mutations
+  const lucky = withPowerIn(out, home, 'mutation').length > 0 ? LUCKY_MUTATION : 0;
   const eggs = withRng(out, (rng) => {
-    const ctx = { rng, today: out.day, mutationChance: out.mutationChance[mother.family], newId: () => nextId(out, 'i') };
+    const ctx = { rng, today: out.day, mutationChance: Math.min(0.5, out.mutationChance[mother.family] + lucky), newId: () => nextId(out, 'i') };
     const first = breed(mother, father, ctx).egg;
     // dans un enclos très confortable, parfois des jumeaux
-    return cozy && rng.chance(TWINS_CHANCE) ? [first, breed(mother, father, ctx).egg] : [first];
+    return rng.chance(twinsChance) ? [first, breed(mother, father, ctx).egg] : [first];
   });
   for (const egg of eggs) {
     // bébé de parents inséparables : un peu plus fort

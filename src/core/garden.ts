@@ -1,6 +1,7 @@
 import { beauty } from './enclosure';
 import { FAMILIES } from './families';
 import { expressed, isRareSpecies, speciesName } from './genetics';
+import { speciesBeauty } from './powers';
 import type { Rng } from './rng';
 import type { ColonyId, GameState, Trophy } from './types';
 
@@ -126,8 +127,11 @@ export function trophyBeauty(t: Trophy): number {
 export function collectionBeauty(s: GameState): number {
   const enclosures = s.enclosures.reduce((n, e) => n + beauty(e), 0);
   const trophies = (s.trophyRoom ?? []).reduce((n, t) => n + trophyBeauty(t), 0);
-  const species = new Set(s.insects.filter((i) => i.alive).map((i) => speciesName(FAMILIES[i.family], i.genome))).size;
-  return enclosures + trophies + 10 * species;
+  const alive = s.insects.filter((i) => i.alive);
+  const species = new Set(alive.map((i) => speciesName(FAMILIES[i.family], i.genome))).size;
+  // les belles espèces (cétoine, orchidée, sauteuse paon…) attirent les visiteurs
+  const pretty = alive.reduce((n, i) => n + speciesBeauty(i), 0);
+  return enclosures + trophies + 10 * species + pretty;
 }
 
 /** Visiteurs par jour : 1, plus 1 tous les 60 points de beauté (5 au plus). */
@@ -151,7 +155,7 @@ const VISITORS = [
   'Un touriste perdu',
 ];
 
-const GIFTS = ['vitamine', 'pomme', 'grillon', 'seve', 'mouche'];
+const GIFTS = ['vitamine', 'pomme', 'ver', 'seve', 'mouche'];
 export const GIFT_CHANCE = 0.15;
 
 /** Chaque jour entier qui passe : des visiteurs déposent des pièces (et parfois un cadeau) dans la tirelire. */

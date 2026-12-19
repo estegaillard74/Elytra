@@ -1,10 +1,10 @@
 import { recordInsect } from './codex';
-import { FAMILIES } from './families';
+import { baseSpecies, FAMILIES, FAMILY_IDS } from './families';
 import { newEnclosure } from './enclosure';
-import { adultAgeDays, randomGenome } from './genetics';
+import { adultAgeDays, randomGenome, speciesName } from './genetics';
 import { personalityFromId, randomPersonality } from './personality';
 import { Rng } from './rng';
-import type { Codex, FamilyId, GameState, Insect, Sex } from './types';
+import type { Codex, FamilyId, GameState, Genome, Insect, Sex } from './types';
 
 export const SAVE_KEY = 'elytra.save.v1';
 export const BROKEN_KEY = 'elytra.save.broken';
@@ -17,7 +17,7 @@ export type SaveStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function emptyCodex(): Codex {
   return {
-    seen: { scarabee: { species: [], alleles: [] }, mante: { species: [], alleles: [] } },
+    seen: Object.fromEntries(FAMILY_IDS.map((f) => [f, { species: [] as string[], alleles: [] as string[] }])) as Codex['seen'],
     ancestors: [],
   };
 }
@@ -38,11 +38,11 @@ export function makeRandomInsect(
   s: GameState,
   rng: Rng,
   family: FamilyId,
-  opts: { sex?: Sex; ageDays?: number; allowMutant?: boolean; statsHidden?: boolean } = {},
+  opts: { sex?: Sex; ageDays?: number; allowMutant?: boolean; statsHidden?: boolean; species?: string } = {},
 ): Insect {
   const fam = FAMILIES[family];
   const id = nextId(s, 'i');
-  const genome = randomGenome(fam, rng, { allowMutant: opts.allowMutant });
+  const genome = randomGenome(fam, rng, { allowMutant: opts.allowMutant, species: opts.species });
   // un insecte acheté ou offert est toujours adulte, même une espèce rare qui grandit lentement
   const ageDays = Math.max(opts.ageDays ?? 5, adultAgeDays(fam, genome) + 2);
   return {
@@ -85,7 +85,7 @@ export function newGame(seed: number, nowMs: number): GameState {
     foods: [],
     droppings: [],
     inventory: {},
-    mutationChance: { scarabee: 0.05, mante: 0.05 },
+    mutationChance: Object.fromEntries(FAMILY_IDS.map((f) => [f, 0.05])) as GameState['mutationChance'],
     births: 0,
     microscope: false,
     loupe: false,
@@ -135,6 +135,35 @@ export function migrate(s: GameState): GameState {
   for (const insect of s.insects) {
     insect.personality ??= personalityFromId(insect.id);
   }
+  // le bestiaire : chaque insecte reçoit son espèce (l'espèce de base pour les anciens)
+  const withSpecies = (x: { family: FamilyId; genome: Genome }) => {
+    if (!x.genome.espece) x.genome.espece = [baseSpecies(FAMILIES[x.family]), baseSpecies(FAMILIES[x.family])];
+  };
+  s.insects.forEach(withSpecies);
+  s.trophyRoom?.forEach(withSpecies);
+  s.vendor?.offers.forEach((o) => withSpecies(o.insect));
+  s.vendor?.gift?.forEach(withSpecies);
+  for (const f of FAMILY_IDS) {
+    s.mutationChance[f] ??= 0.05;
+    s.codex.seen[f] ??= { species: [], alleles: [] };
+    // les anciens noms d'espèces (tirés des gènes) ne comptent plus
+    const names = FAMILIES[f].species.map((x) => x.name);
+    s.codex.seen[f].species = s.codex.seen[f].species.filter((n) => names.includes(n));
+    s.codex.seen[f].alleles = s.codex.seen[f].alleles.filter((k) => !k.startsWith('espece:'));
+  }
+  for (const insect of s.insects) {
+    const name = speciesName(FAMILIES[insect.family], insect.genome);
+    if (insect.alive && insect.ageDays >= 1 && !s.codex.seen[insect.family].species.includes(name)) s.codex.seen[insect.family].species.push(name);
+  }
+  // les grillons à manger deviennent des vers de farine
+  const renameFood = (bag: Record<string, number> | undefined) => {
+    if (!bag || !bag.grillon) return;
+    bag.ver = (bag.ver ?? 0) + bag.grillon;
+    delete bag.grillon;
+  };
+  renameFood(s.inventory);
+  renameFood(s.visits?.gifts);
+  for (const food of s.foods) if ((food.food as string) === 'grillon') food.food = 'ver';
   return s;
 }
 

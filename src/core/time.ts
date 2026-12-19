@@ -5,6 +5,7 @@ import { comfortRate, comfortOf, enclosureOf, inEnclosure } from './enclosure';
 import { coloniesTick, visitorsTick } from './garden';
 import { advanceInsect, stage } from './lifecycle';
 import { FAMILIES } from './families';
+import { powerOf } from './powers';
 import { Rng } from './rng';
 import { nextId, randomSpot } from './state';
 import type { GameState } from './types';
@@ -42,6 +43,32 @@ function worldTick(s: GameState, days: number, before: number, rng: Rng): void {
   visitorsTick(s, Math.floor(s.day) - Math.floor(before), rng);
 }
 
+/** Mouches attrapées par une toile ou une fleur : 3 au plus par enclos. */
+const MAX_FREE_FLIES = 3;
+export const GOLD_SILK_COINS = 25;
+
+/** Chaque jour : pouvoirs des espèces (roule-crotte, toiles, soie d'or, courtilière). */
+export function dailyPowers(s: GameState, adults: GameState['insects'], rng: Rng): void {
+  for (const insect of adults) {
+    const home = enclosureOf(s, insect).id;
+    const power = powerOf(insect);
+    if (power === 'mangeCrottes') {
+      // il mange jusqu'à 2 crottes de son enclos
+      for (let k = 0; k < 2; k++) {
+        const index = s.droppings.findIndex((d) => inEnclosure(s, d, home));
+        if (index >= 0) s.droppings.splice(index, 1);
+      }
+    } else if (power === 'mouches') {
+      const flies = s.foods.filter((f) => f.food === 'mouche' && inEnclosure(s, f, home)).length;
+      if (flies < MAX_FREE_FLIES) s.foods.push({ id: nextId(s, 'f'), food: 'mouche', ...randomSpot(rng), enclosureId: home });
+    } else if (power === 'soieOr') {
+      s.money += GOLD_SILK_COINS;
+    } else if (power === 'creuse' && rng.chance(0.4)) {
+      s.money += rng.int(10, 30);
+    }
+  }
+}
+
 /** Fait avancer la partie pendant qu'on joue. */
 export function tickOnline(s: GameState, realMs: number, testMode: boolean): GameState {
   const out = clone(s);
@@ -67,6 +94,7 @@ export function tickOnline(s: GameState, realMs: number, testMode: boolean): Gam
         if (out.droppings.filter((x) => inEnclosure(out, x, home)).length >= MAX_DROPPINGS) continue;
         if (rng.chance(DROPPING_CHANCE)) out.droppings.push({ id: nextId(out, 'd'), ...randomSpot(rng), enclosureId: home });
       }
+      dailyPowers(out, adults, rng);
     }
   }
   economyTick(out, days, rng);

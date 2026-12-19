@@ -1,6 +1,16 @@
 import type { PersonalityId } from './personality';
 
-export type FamilyId = 'scarabee' | 'mante';
+export type FamilyId = 'scarabee' | 'mante' | 'araignee' | 'scorpion' | 'sauteur';
+
+/** Rareté d'une espèce : plus elle est rare, plus elle est chère, belle et lente à grandir. */
+export type Rarity = 'commune' | 'peu-commune' | 'rare' | 'legendaire';
+
+/** Pouvoir propre à une espèce (voir core/powers.ts). */
+export type PowerId =
+  | 'mangeCrottes' | 'mutation' | 'chargeForte' | 'pince' | 'lumiere' | 'jet' | 'assomme' | 'encaisse' | 'rage'
+  | 'esquive' | 'premier' | 'eclairFort' | 'licorne' | 'peur' | 'mouches' | 'soieOr' | 'creuse' | 'portee'
+  | 'longevite' | 'venin' | 'veninFort' | 'urticant' | 'chaleur' | 'calme' | 'chant' | 'reproRapide'
+  | 'grandBond' | 'voyageur' | 'colosse';
 export type Sex = 'M' | 'F';
 export type StatKey = 'force' | 'vitesse' | 'endurance' | 'agilite';
 export type Stats = Record<StatKey, number>;
@@ -20,12 +30,25 @@ export interface Allele {
   mutant: boolean;
   statBonus?: Partial<Stats>;
   rare?: boolean;
+  /** Pour une espèce : sa rareté, son pouvoir, sa beauté (visiteurs) et le texte de son pouvoir. */
+  rarity?: Rarity;
+  power?: PowerId;
+  powerText?: string;
+  beauty?: number;
+  /** Pour une espèce : les versions qu'elle impose aux autres gènes (dessin et qualités). */
+  look?: Record<string, string>;
+  /** Pour une espèce : détails de dessin en plus (mandibules, lueur…). */
+  extras?: string[];
+  /** Pour une espèce de jour : elle vit pourtant la nuit. */
+  nocturnal?: boolean;
 }
 
 export interface Locus {
   id: string;
   label: string;
   alleles: Allele[];
+  /** L'espèce : transmise telle quelle, jamais de mutation, pas montrée comme un gène. */
+  fixed?: boolean;
 }
 
 /** Pour chaque gène : la version reçue de chaque parent. */
@@ -42,11 +65,15 @@ export interface Family {
   loci: Locus[];
   baseStats: Stats;
   foods: string[];
-  talent: 'charge' | 'eclair';
+  talent: TalentId;
+  /** Texte court du talent de combat. */
+  talentText: string;
   /** Vit la nuit (dort le jour). */
   nocturnal: boolean;
   species: Species[];
 }
+
+export type TalentId = 'charge' | 'eclair' | 'toile' | 'dard' | 'bond' | 'jet';
 
 export interface Needs {
   faim: number;
@@ -139,7 +166,7 @@ export interface Enclosure {
   mist: number;
 }
 
-export type FoodId = 'pomme' | 'seve' | 'grillon' | 'mouche' | 'vitamine' | 'miel' | 'proie';
+export type FoodId = 'pomme' | 'seve' | 'ver' | 'mouche' | 'vitamine' | 'miel' | 'proie' | 'salade';
 
 export interface Dropping {
   id: string;

@@ -53,10 +53,9 @@ describe('randomGenome', () => {
 });
 
 describe('speciesName', () => {
-  it('renvoie l\'espèce commune pour un génome tout dominant', () => {
-    const common = beetle.species[beetle.species.length - 1];
-    expect(Object.keys(common.when)).toHaveLength(0);
-    expect(speciesName(beetle, dominantGenome())).toBe(common.name);
+  it('l\'espèce vient du gène « espèce », pas des autres gènes', () => {
+    expect(speciesName(beetle, dominantGenome())).toBe('Scarabée commun');
+    expect(speciesName(beetle, { ...dominantGenome(), espece: ['rhino', 'rhino'] })).toBe('Rhino des souches');
   });
 
   it('chaque famille a au moins 4 espèces', () => {

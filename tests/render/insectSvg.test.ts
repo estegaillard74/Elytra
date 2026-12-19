@@ -49,8 +49,11 @@ describe('insectSvg', () => {
     for (const family of Object.values(FAMILIES)) {
       for (const locus of family.loci) {
         const seen = new Set<string>();
+        // une espèce qui n'impose pas ce gène (le Rhino a toujours une longue corne…)
+        const free = family.loci[0].alleles.find((sp) => !sp.look?.[locus.id])!.id;
         for (const allele of locus.alleles) {
-          seen.add(insectSvg(family, genomeOf(family.id, { [locus.id]: [allele.id, allele.id] }), adult).replace(/id="[^"]+"|url\(#[^)]+\)/g, ''));
+          const genome = genomeOf(family.id, { espece: [free, free], [locus.id]: [allele.id, allele.id] });
+          seen.add(insectSvg(family, genome, adult).replace(/id="[^"]+"|url\(#[^)]+\)/g, ''));
         }
         expect(seen.size, `${family.id}.${locus.id}`).toBe(locus.alleles.length);
       }

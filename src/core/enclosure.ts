@@ -1,4 +1,5 @@
 import { FAMILIES } from './families';
+import { comfortBonus } from './powers';
 import type { Enclosure, FamilyId, GameState, Insect } from './types';
 
 /** Tout ce qu'on peut mettre dans un enclos. `price` en pièces ; `kind` dit où ça va. */
@@ -27,28 +28,29 @@ export const FURNITURE: Record<string, Furniture> = Object.fromEntries(
     f('terre', 'Terre du jardin', 'substrat', 0, [], 0, 50),
     f('terreau', 'Terreau forestier', 'substrat', 30, ['scarabee'], 2, 70),
     f('feuilles', 'Feuilles mortes', 'substrat', 25, ['scarabee'], 3, 65),
-    f('copeaux', 'Copeaux d\'écorce', 'substrat', 35, ['scarabee', 'mante'], 2, 55),
-    f('sable', 'Sable fin', 'substrat', 20, ['mante'], 2, 30),
+    f('copeaux', 'Copeaux d\'écorce', 'substrat', 35, ['scarabee', 'mante', 'araignee'], 2, 55),
+    f('sable', 'Sable fin', 'substrat', 20, ['mante', 'scorpion'], 2, 30),
     f('mousse', 'Tapis de mousse', 'substrat', 40, ['mante'], 4, 75),
-    f('argile', 'Argile rouge', 'substrat', 45, [], 5, 45),
+    f('argile', 'Argile rouge', 'substrat', 45, ['scorpion'], 5, 45),
     // plantes
     f('fougere', 'Fougère', 'plante', 30, ['scarabee'], 4, 5),
     f('lierre', 'Lierre grimpant', 'plante', 25, ['mante'], 3, 3),
     f('orchidee', 'Orchidée', 'plante', 90, ['mante'], 9, 4),
     f('bambou', 'Bambou nain', 'plante', 50, ['mante'], 5, 2),
-    f('trefle', 'Trèfle', 'plante', 15, ['scarabee'], 2, 2),
-    f('bruyere', 'Bruyère', 'plante', 35, [], 5, 0),
-    f('cactus', 'Petit cactus', 'plante', 40, [], 6, -8),
+    f('trefle', 'Trèfle', 'plante', 15, ['scarabee', 'sauteur'], 2, 2),
+    f('bruyere', 'Bruyère', 'plante', 35, ['sauteur', 'araignee'], 5, 0),
+    f('cactus', 'Petit cactus', 'plante', 40, ['scorpion'], 6, -8),
+    f('herbes', 'Hautes herbes', 'plante', 20, ['sauteur'], 3, 3),
     f('champignon', 'Champignons', 'plante', 45, ['scarabee'], 6, 6),
     // décor
-    f('branche', 'Branche', 'decor', 40, ['mante'], 3),
+    f('branche', 'Branche', 'decor', 40, ['mante', 'araignee'], 3),
     f('ecorce', 'Morceau d\'écorce', 'decor', 40, ['scarabee'], 3),
     f('souche', 'Vieille souche', 'decor', 70, ['scarabee'], 6, 4),
-    f('pierre', 'Pierre plate', 'decor', 20, [], 2, -2),
-    f('galets', 'Galets de rivière', 'decor', 30, [], 4),
+    f('pierre', 'Pierre plate', 'decor', 20, ['scorpion', 'araignee'], 2, -2),
+    f('galets', 'Galets de rivière', 'decor', 30, ['scorpion'], 4),
     f('coquille', 'Coquille d\'escargot', 'decor', 25, [], 5),
-    f('pont', 'Pont en bois', 'decor', 60, ['mante'], 6),
-    f('tunnel', 'Tunnel en liège', 'decor', 55, ['scarabee'], 4),
+    f('pont', 'Pont en bois', 'decor', 60, ['mante', 'sauteur'], 6),
+    f('tunnel', 'Tunnel en liège', 'decor', 55, ['scarabee', 'araignee'], 4),
     f('flaque', 'Petite flaque', 'decor', 50, [], 5, 10),
     f('lanterne', 'Lanterne-luciole', 'decor', 120, [], 12),
   ].map((x) => [x.id, x]),
@@ -68,6 +70,9 @@ export const MIST_STEP = 10;
 export const PREFERENCES: Record<FamilyId, { heat: [number, number]; humidity: [number, number] }> = {
   scarabee: { heat: [21, 26], humidity: [60, 80] },
   mante: { heat: [25, 30], humidity: [35, 60] },
+  araignee: { heat: [22, 27], humidity: [50, 70] },
+  scorpion: { heat: [27, 32], humidity: [20, 40] },
+  sauteur: { heat: [24, 30], humidity: [30, 50] },
 };
 
 export interface EnclosureKind {
@@ -140,7 +145,9 @@ export function inEnclosure(s: GameState, thing: { enclosureId?: string }, enclo
 }
 
 export function comfortOf(s: GameState, insect: Insect): number {
-  return comfort(enclosureOf(s, insect), insect.family);
+  const e = enclosureOf(s, insect);
+  // une luciole ou un grillon chanteur rend l'enclos plus agréable
+  return Math.min(100, comfort(e, insect.family) + comfortBonus(s, e.id));
 }
 
 // ---------- Actions ----------
