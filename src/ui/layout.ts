@@ -1,5 +1,17 @@
 export const GAME_WIDTH = 390;
-export const GAME_HEIGHT = 844;
+/**
+ * Hauteur du jeu : 844 points par défaut, mais calée sur la forme de l'écran du téléphone
+ * (largeur toujours 390) pour que le jeu le remplisse en entier, sans bandes sur les côtés.
+ * Entre 780 et 1000 : chaque écran du jeu est prévu pour tenir dans 780.
+ */
+export const GAME_HEIGHT = gameHeight();
+
+function gameHeight(): number {
+  if (typeof document === 'undefined') return 844;
+  const box = document.getElementById('jeu')?.getBoundingClientRect();
+  if (!box || box.width < 100 || box.height < 100) return 844;
+  return Math.round(Math.min(1000, Math.max(780, (GAME_WIDTH * box.height) / box.width)));
+}
 
 /**
  * Résolution de rendu : le jeu garde ses coordonnées 390 × 844, mais le canvas est dessiné

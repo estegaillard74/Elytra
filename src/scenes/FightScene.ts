@@ -95,7 +95,7 @@ export class FightScene extends Phaser.Scene {
     ACTIONS.forEach((a, k) => {
       const ready = allowed.includes(a);
       const text = a === 'talent' && !ready && this.player.talentCooldown > 0 ? `Talent (${this.player.talentCooldown})` : ACTION_LABELS[a];
-      c.add(button(this, 52 + k * 95, 770, text, () => this.turn(a), {
+      c.add(button(this, 52 + k * 95, GAME_HEIGHT - 74, text, () => this.turn(a), {
         w: 88,
         h: 56,
         fontSize: 14,
@@ -105,7 +105,7 @@ export class FightScene extends Phaser.Scene {
       }));
     });
     const talent = this.player.talent ? TALENT_LABELS[this.player.talent] : 'Pas de talent : il lui faudrait des cornes';
-    c.add(label(this, GAME_WIDTH / 2, 810, talent, { size: 12, color: COLORS.muted, align: 'center' }).setOrigin(0.5, 0));
+    c.add(label(this, GAME_WIDTH / 2, GAME_HEIGHT - 34, talent, { size: 12, color: COLORS.muted, align: 'center' }).setOrigin(0.5, 0));
   }
 
   private bump(target: Phaser.GameObjects.Image | null, dy: number): void {

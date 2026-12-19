@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Élytra" />
-    <meta name="theme-color" content="#E4EBD3" />
+    <meta name="theme-color" content="#2C4A23" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="icon" type="image/png" href="icon-192.png" />
@@ -16,7 +16,9 @@
       /* Polices libres (licence OFL), servies avec le jeu : marchent aussi hors ligne. */
       @font-face { font-family: 'Bricolage Grotesque'; font-weight: 400; font-display: swap; src: url(fonts/bricolage-500.woff2) format('woff2'); }
       @font-face { font-family: 'Bricolage Grotesque'; font-weight: 700; font-display: swap; src: url(fonts/bricolage-700.woff2) format('woff2'); }
-      html, body { margin: 0; height: 100%; background: #E4EBD3; overflow: hidden; touch-action: none; }
+      /* Le vert de la barre du haut passe sous l'heure et la batterie de l'iPhone : aucun bord autour du jeu. */
+      html, body { margin: 0; height: 100%; background: #2C4A23; overflow: hidden; touch-action: none; }
+      body { box-sizing: border-box; padding-top: env(safe-area-inset-top); }
       #jeu { width: 100%; height: 100%; }
     </style>
   </head>
