@@ -1,5 +1,8 @@
 import { economyTick } from './economy';
 import { eggIdsOf, processHatches } from './hatch';
+import { affinityTick, FRIEND_COMFORT, hasFriendNearby } from './affinity';
+import { comfortRate, comfortOf, enclosureOf, inEnclosure } from './enclosure';
+import { coloniesTick, visitorsTick } from './garden';
 import { advanceInsect, stage } from './lifecycle';
 import { FAMILIES } from './families';
 import { Rng } from './rng';
@@ -21,6 +24,24 @@ function clone(s: GameState): GameState {
   return structuredClone(s);
 }
 
+/** Nombre de déchets dans l'enclos de l'insecte. */
+function droppingsNear(s: GameState, insect: { enclosureId?: string }): number {
+  const id = enclosureOf(s, insect).id;
+  return s.droppings.filter((d) => inEnclosure(s, d, id)).length;
+}
+
+/** Baisse du bien-être selon l'enclos et la présence d'un ami. */
+function comfortFor(s: GameState, insect: GameState['insects'][number]): number {
+  return comfortRate(comfortOf(s, insect)) * (hasFriendNearby(s, insect) ? FRIEND_COMFORT : 1);
+}
+
+/** Ce qui vit autour des insectes : amitiés, colonies, visiteurs. */
+function worldTick(s: GameState, days: number, before: number, rng: Rng): void {
+  affinityTick(s, days);
+  coloniesTick(s, days);
+  visitorsTick(s, Math.floor(s.day) - Math.floor(before), rng);
+}
+
 /** Fait avancer la partie pendant qu'on joue. */
 export function tickOnline(s: GameState, realMs: number, testMode: boolean): GameState {
   const out = clone(s);
@@ -28,21 +49,28 @@ export function tickOnline(s: GameState, realMs: number, testMode: boolean): Gam
   const days = (realMs * out.speed * (testMode ? TEST_SPEED : 1)) / DAY_MS;
   const before = out.day;
   const eggs = eggIdsOf(out);
+  out.insects = out.insects.map((i) => advanceInsect(i, days, {
+    // en expédition : on ne s'en occupe pas, il ne risque rien
+    offline: !!i.awayUntilMs,
+    droppings: droppingsNear(out, i),
+    day: before,
+    comfort: comfortFor(out, i),
+  }));
   out.day += days;
-  const droppings = out.droppings.length;
-  out.insects = out.insects.map((i) => advanceInsect(i, days, { offline: false, droppings }));
   const fullDays = Math.floor(out.day) - Math.floor(before);
   const rng = Rng.fromState(out.rngState);
   if (fullDays > 0) {
-    const adults = out.insects.filter((i) => i.alive && stage(i, FAMILIES[i.family]) === 'adulte');
+    const adults = out.insects.filter((i) => i.alive && !i.awayUntilMs && stage(i, FAMILIES[i.family]) === 'adulte');
     for (let d = 0; d < fullDays; d++) {
-      for (let k = 0; k < adults.length; k++) {
-        if (out.droppings.length >= MAX_DROPPINGS) break;
-        if (rng.chance(DROPPING_CHANCE)) out.droppings.push({ id: nextId(out, 'd'), ...randomSpot(rng) });
+      for (const adult of adults) {
+        const home = enclosureOf(out, adult).id;
+        if (out.droppings.filter((x) => inEnclosure(out, x, home)).length >= MAX_DROPPINGS) continue;
+        if (rng.chance(DROPPING_CHANCE)) out.droppings.push({ id: nextId(out, 'd'), ...randomSpot(rng), enclosureId: home });
       }
     }
   }
   economyTick(out, days, rng);
+  worldTick(out, days, before, rng);
   const hatched = processHatches(out, eggs, rng);
   hatched.rngState = rng.state;
   return hatched;
@@ -56,11 +84,16 @@ export function applyOffline(s: GameState, nowMs: number): { state: GameState; d
   out.lastSeenMs = Math.max(out.lastSeenMs, nowMs);
   if (days > 0) {
     const eggs = eggIdsOf(out);
+    out.insects = out.insects.map((i) => advanceInsect(i, days, {
+      offline: true,
+      droppings: droppingsNear(out, i),
+      comfort: comfortFor(out, i),
+    }));
+    const before = out.day;
     out.day += days;
-    const droppings = out.droppings.length;
-    out.insects = out.insects.map((i) => advanceInsect(i, days, { offline: true, droppings }));
     const rng = Rng.fromState(out.rngState);
     economyTick(out, days, rng);
+    worldTick(out, days, before, rng);
     const hatched = processHatches(out, eggs, rng);
     hatched.rngState = rng.state;
     return { state: hatched, days };

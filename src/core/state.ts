@@ -1,6 +1,8 @@
 import { recordInsect } from './codex';
 import { FAMILIES } from './families';
+import { newEnclosure } from './enclosure';
 import { adultAgeDays, randomGenome } from './genetics';
+import { personalityFromId, randomPersonality } from './personality';
 import { Rng } from './rng';
 import type { Codex, FamilyId, GameState, Insect, Sex } from './types';
 
@@ -66,6 +68,7 @@ export function makeRandomInsect(
     lastTrainingDay: -1,
     trophies: 0,
     alive: true,
+    personality: randomPersonality(rng),
   };
 }
 
@@ -78,6 +81,7 @@ export function newGame(seed: number, nowMs: number): GameState {
     speed: 1,
     money: START_MONEY,
     insects: [],
+    enclosures: [newEnclosure('e0', 'bocal')],
     foods: [],
     droppings: [],
     inventory: {},
@@ -109,10 +113,29 @@ export function deserialize(json: string): GameState | null {
     const data = JSON.parse(json) as Partial<GameState> | null;
     if (!data || typeof data !== 'object' || data.version !== 1) return null;
     if (!Array.isArray(data.insects) || typeof data.day !== 'number' || typeof data.money !== 'number') return null;
-    return data as GameState;
+    return migrate(data as GameState);
   } catch {
     return null;
   }
+}
+
+/** Complète une sauvegarde d'une version plus ancienne du jeu (enclos, caractères…). */
+export function migrate(s: GameState): GameState {
+  if (!Array.isArray(s.enclosures) || s.enclosures.length === 0) {
+    const bocal = newEnclosure('e0', 'bocal');
+    // la branche et l'écorce de l'ancienne boutique deviennent du décor du bocal
+    for (const item of ['branche', 'ecorce']) {
+      if ((s.inventory?.[item] ?? 0) > 0) {
+        bocal.decor.push(item);
+        delete s.inventory[item];
+      }
+    }
+    s.enclosures = [bocal];
+  }
+  for (const insect of s.insects) {
+    insect.personality ??= personalityFromId(insect.id);
+  }
+  return s;
 }
 
 export function saveGame(s: GameState, storage: SaveStorage): void {

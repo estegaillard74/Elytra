@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { FAMILIES } from '../core/families';
 import { effectiveStats, stage } from '../core/lifecycle';
+import { phase, PHASE_LABELS } from '../core/daynight';
+import { PERSONALITIES, personalityOf } from '../core/personality';
 import type { GameState, Insect } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, FONT, GAME_WIDTH, NAV, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
@@ -149,13 +151,14 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
     const active = item.key === current;
     button(scene, item.x, NAV.y, item.label, () => {
       if (!active) scene.scene.start(item.key);
-    }, { w: NAV.w, h: NAV.h, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#1C1208' : COLORS.text, fontSize: 15 }).setDepth(501);
+    }, { w: NAV.w, h: NAV.h, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#1C1208' : COLORS.text, fontSize: 14 }).setDepth(501);
   }
   let lastSpeed = -1;
   const refresh = () => {
     const s = getState(scene);
     money.setText(formatMoney(s.money));
-    day.setText(`Jour ${Math.floor(s.day) + 1}`);
+    const ph = phase(s.day);
+    day.setText(`Jour ${Math.floor(s.day) + 1} ${ph === 'nuit' ? '☾' : ph === 'jour' ? '☀' : '◐'} ${PHASE_LABELS[ph]}`);
     if (s.speed !== lastSpeed) {
       lastSpeed = s.speed;
       drawSpeed(s);
@@ -182,6 +185,10 @@ export function insectPicture(
     if (silhouette) img.setTint(0x101210).setAlpha(0.95);
     into.add(img);
   });
+}
+
+export function personalityLabel(insect: Insect): string {
+  return PERSONALITIES[personalityOf(insect)].label;
 }
 
 export function statLine(insect: Insect): string {

@@ -40,12 +40,13 @@ export const SERIF = 'Georgia, "Times New Roman", serif';
 export const NAV = {
   y: 76,
   items: [
-    { key: 'Habitat', label: 'Habitat', x: 52 },
-    { key: 'Market', label: 'Marché', x: 147 },
-    { key: 'Arena', label: 'Arène', x: 243 },
-    { key: 'Codex', label: 'Carnet', x: 338 },
+    { key: 'Habitat', label: 'Habitat', x: 42 },
+    { key: 'Market', label: 'Marché', x: 118 },
+    { key: 'Garden', label: 'Jardin', x: 195 },
+    { key: 'Arena', label: 'Arène', x: 272 },
+    { key: 'Codex', label: 'Carnet', x: 348 },
   ],
-  w: 88,
+  w: 72,
   h: 44,
 } as const;
 

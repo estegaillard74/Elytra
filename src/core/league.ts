@@ -4,7 +4,7 @@ import { Rng } from './rng';
 import { makeRandomInsect } from './state';
 import { STAT_KEYS, type FamilyId, type GameState, type Insect } from './types';
 
-export const LEAGUE1 = { raceReward: 60, fightReward: 80, minStat: 25, maxStat: 45, minHealth: 30 };
+export const LEAGUE1 = { nightRaceReward: 90, raceReward: 60, fightReward: 80, minStat: 25, maxStat: 45, minHealth: 30 };
 
 const RACE_NAMES = ['Brindille', 'Comète', 'Fusée des talus'];
 const FIGHT_NAMES = ['Caillou', 'Grand Rouge', 'Mâchoire'];
@@ -29,6 +29,7 @@ export function canCompete(s: GameState, id: string): { ok: true } | { ok: false
   const insect = s.insects.find((i) => i.id === id);
   if (!insect || !insect.alive) return { ok: false, reason: 'Insecte introuvable' };
   if (stage(insect, FAMILIES[insect.family]) !== 'adulte') return { ok: false, reason: 'Pas encore adulte' };
+  if (insect.awayUntilMs) return { ok: false, reason: 'En expédition' };
   if (insect.needs.sante < LEAGUE1.minHealth) return { ok: false, reason: 'Santé trop basse (30 minimum)' };
   if (insect.lastMatchDay === Math.floor(s.day)) return { ok: false, reason: 'Déjà concouru aujourd\'hui' };
   return { ok: true };

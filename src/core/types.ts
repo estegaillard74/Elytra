@@ -1,3 +1,5 @@
+import type { PersonalityId } from './personality';
+
 export type FamilyId = 'scarabee' | 'mante';
 export type Sex = 'M' | 'F';
 export type StatKey = 'force' | 'vitesse' | 'endurance' | 'agilite';
@@ -41,6 +43,8 @@ export interface Family {
   baseStats: Stats;
   foods: string[];
   talent: 'charge' | 'eclair';
+  /** Vit la nuit (dort le jour). */
+  nocturnal: boolean;
   species: Species[];
 }
 
@@ -71,14 +75,77 @@ export interface Insect {
   parents?: [string, string];
   /** Jour (entier) de sa dernière course ou de son dernier combat. */
   lastMatchDay?: number;
+  /** Caractère, hérité des parents (absent dans les très vieilles sauvegardes). */
+  personality?: PersonalityId;
+  /** Enclos où il vit (le premier si absent). */
+  enclosureId?: string;
+  /** En expédition jusqu'à cette heure (vraie heure, en ms). */
+  awayUntilMs?: number;
 }
 
-export type FoodId = 'pomme' | 'seve' | 'grillon' | 'mouche' | 'vitamine';
+export type ColonyId = 'ruche' | 'fourmiliere';
+
+export interface Colony {
+  /** Niveau de la reine (1 à 5). */
+  level: number;
+  /** Production en attente (fractionnaire). */
+  stock: number;
+}
+
+export type ExpeditionPlace = 'prairie' | 'foret' | 'mare' | 'montagne';
+
+export interface Expedition {
+  insectId: string;
+  place: ExpeditionPlace;
+  startMs: number;
+  endMs: number;
+}
+
+/** Un insecte disparu, conservé dans la salle des trophées. */
+export interface Trophy {
+  id: string;
+  name: string;
+  family: FamilyId;
+  sex: Sex;
+  species: string;
+  genome: Genome;
+  personality?: PersonalityId;
+  wins: number;
+  ageDays: number;
+  diedDay: number;
+  parents?: [string, string];
+  stats: Stats;
+}
+
+export interface Visits {
+  /** Pièces dans la tirelire. */
+  box: number;
+  gifts: Record<string, number>;
+  log: { day: number; visitors: string[]; coins: number }[];
+}
+
+export interface Enclosure {
+  id: string;
+  kind: 'bocal' | 'terrarium' | 'serre';
+  name: string;
+  substrat: string;
+  plants: string[];
+  decor: string[];
+  /** Lampe chauffante installée, et sa température (°C). */
+  lamp: boolean;
+  heat: number;
+  /** Brumisateur installé, et l'humidité qu'il ajoute. */
+  mister: boolean;
+  mist: number;
+}
+
+export type FoodId = 'pomme' | 'seve' | 'grillon' | 'mouche' | 'vitamine' | 'miel' | 'proie';
 
 export interface Dropping {
   id: string;
   x: number;
   y: number;
+  enclosureId?: string;
 }
 
 export interface PlacedFood {
@@ -86,6 +153,7 @@ export interface PlacedFood {
   food: FoodId;
   x: number;
   y: number;
+  enclosureId?: string;
 }
 
 export interface Offer {
@@ -116,6 +184,7 @@ export interface GameState {
   speed: 1 | 2 | 4;
   money: number;
   insects: Insect[];
+  enclosures: Enclosure[];
   foods: PlacedFood[];
   droppings: Dropping[];
   inventory: Record<string, number>;
@@ -128,4 +197,11 @@ export interface GameState {
   codex: Codex;
   lastSeenMs: number;
   nextId: number;
+  /** Amitié entre deux insectes (clé « a|b »), de 0 à 100. */
+  affinities?: Record<string, number>;
+  colonies?: Partial<Record<ColonyId, Colony>>;
+  trophyRoom?: Trophy[];
+  visits?: Visits;
+  expeditions?: Expedition[];
+  expeditionsDone?: number;
 }

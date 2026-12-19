@@ -35,6 +35,8 @@ export function makeInsect(partial: Partial<Insect> & { family?: FamilyId; sex?:
     lastTrainingDay: -1,
     trophies: 0,
     alive: true,
+    // caractère sans effet sur les jauges, l'entraînement, les combats et les courses
+    personality: 'sociable',
     ...partial,
   };
 }

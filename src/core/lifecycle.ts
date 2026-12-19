@@ -1,5 +1,7 @@
 import { FAMILIES } from './families';
 import { EGG_DAYS, adultAgeDays, clamp, expressed } from './genetics';
+import { isAsleep, SLEEP_HUNGER_FACTOR } from './daynight';
+import { needRates, personalityOf, trainingBonus } from './personality';
 import type { Rng } from './rng';
 import { STAT_KEYS, type Family, type FoodId, type Insect, type Needs, type StatKey, type Stats } from './types';
 
@@ -40,27 +42,51 @@ export function effectiveStats(insect: Insect, family: Family): Stats {
   return out;
 }
 
-function stepNeeds(needs: Needs, dt: number, droppings: number): Needs {
+/** Ce qui accélère ou ralentit la baisse des jauges (caractère, sommeil, confort de l'enclos). */
+export interface NeedMods {
+  faim: number;
+  bienEtre: number;
+}
+
+function stepNeeds(needs: Needs, dt: number, droppings: number, mods: NeedMods = { faim: 1, bienEtre: 1 }): Needs {
   const low = needs.faim < LOW_NEED || needs.bienEtre < LOW_NEED;
   const comfy = droppings === 0 && needs.faim >= WELL_FED;
-  const bienEtreDelta = comfy ? BIEN_ETRE_GAIN_PER_DAY : -(BIEN_ETRE_PER_DAY + BIEN_ETRE_PER_DROPPING * droppings);
+  // un enclos confortable (mods.bienEtre < 1) fait remonter plus vite et baisser moins vite
+  const bienEtreDelta = comfy
+    ? BIEN_ETRE_GAIN_PER_DAY / mods.bienEtre
+    : -(BIEN_ETRE_PER_DAY + BIEN_ETRE_PER_DROPPING * droppings) * mods.bienEtre;
   return {
-    faim: clamp(needs.faim - FAIM_PER_DAY * dt, 0, 100),
+    faim: clamp(needs.faim - FAIM_PER_DAY * mods.faim * dt, 0, 100),
     bienEtre: clamp(needs.bienEtre + bienEtreDelta * dt, 0, 100),
     sante: clamp(needs.sante + (low ? -SANTE_LOSS_PER_DAY : SANTE_GAIN_PER_DAY) * dt, 0, 100),
   };
 }
 
+export interface AdvanceCtx {
+  offline: boolean;
+  droppings: number;
+  /** Jour de jeu au début de la période (pour savoir s'il dort). Sans lui, on ne tient pas compte du sommeil. */
+  day?: number;
+  /** Multiplicateur de baisse du bien-être venant de l'enclos (1 = neutre). */
+  comfort?: number;
+}
+
 /** Fait passer `days` jours ; renvoie une copie. Hors ligne, personne ne meurt. */
-export function advanceInsect(insect: Insect, days: number, ctx: { offline: boolean; droppings: number }): Insect {
+export function advanceInsect(insect: Insect, days: number, ctx: AdvanceCtx): Insect {
   const out: Insect = { ...insect, needs: { ...insect.needs } };
   if (!out.alive || days <= 0) return out;
   const family = FAMILIES[out.family];
+  const rates = needRates(personalityOf(out));
   let left = days;
+  let elapsed = 0;
   while (left > 1e-9 && out.alive) {
     const dt = Math.min(1, left);
     left -= dt;
-    if (stage(out, family) !== 'oeuf') out.needs = stepNeeds(out.needs, dt, ctx.droppings);
+    // le sommeil ne compte que pour les petits pas (en jeu) : un pas d'un jour entier mélange jour et nuit
+    const asleep = ctx.day !== undefined && dt <= 0.25 && isAsleep(out, ctx.day + elapsed + dt / 2);
+    elapsed += dt;
+    const mods = { faim: rates.faim * (asleep ? SLEEP_HUNGER_FACTOR : 1), bienEtre: rates.bienEtre * (ctx.comfort ?? 1) };
+    if (stage(out, family) !== 'oeuf') out.needs = stepNeeds(out.needs, dt, ctx.droppings, mods);
     out.ageDays += dt;
     if (ctx.offline) {
       out.ageDays = Math.min(out.ageDays, Math.max(OFFLINE_MAX_AGE, insect.ageDays));
@@ -82,6 +108,8 @@ const FOODS: Record<FoodId, { families: Family['id'][]; faim?: number; bienEtre?
   grillon: { families: ['mante'], faim: 30 },
   mouche: { families: ['mante'], faim: 15, bienEtre: 20 },
   vitamine: { families: ['scarabee', 'mante'], sante: 10 },
+  miel: { families: ['scarabee'], faim: 20, bienEtre: 15 },
+  proie: { families: ['mante'], faim: 30, sante: 5 },
 };
 
 export function feed(insect: Insect, food: FoodId): Insect {
@@ -91,6 +119,7 @@ export function feed(insect: Insect, food: FoodId): Insect {
   out.needs.faim = clamp(out.needs.faim + (f.faim ?? 0), 0, 100);
   out.needs.bienEtre = clamp(out.needs.bienEtre + (f.bienEtre ?? 0), 0, 100);
   out.needs.sante = clamp(out.needs.sante + (f.sante ?? 0), 0, 100);
+  if (personalityOf(insect) === 'glouton' && (f.faim ?? 0) > 0) out.needs.bienEtre = clamp(out.needs.bienEtre + 5, 0, 100);
   if (food === 'vitamine') {
     const family = FAMILIES[insect.family];
     if (stage(insect, family) !== 'adulte') {
@@ -104,7 +133,7 @@ export function train(insect: Insect, stat: StatKey, today: number, rng: Rng): I
   if (stage(insect, FAMILIES[insect.family]) !== 'adulte') throw new Error('Seuls les adultes s\'entraînent');
   if (insect.lastTrainingDay === today) throw new Error('Déjà entraîné aujourd\'hui');
   if (insect.training[stat] >= TRAINING_CAP) throw new Error('Entraînement au maximum');
-  const gain = rng.int(1, 3);
+  const gain = Math.max(1, rng.int(1, 3) + trainingBonus(personalityOf(insect)));
   return {
     ...insect,
     training: { ...insect.training, [stat]: Math.min(TRAINING_CAP, insect.training[stat] + gain) },

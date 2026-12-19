@@ -11,8 +11,6 @@ export const SHOP_ITEMS: Record<string, { label: string; price: number }> = {
   grillon: { label: 'Grillon', price: 10 },
   mouche: { label: 'Mouche', price: 8 },
   vitamine: { label: 'Vitamine', price: 20 },
-  branche: { label: 'Branche', price: 40 },
-  ecorce: { label: 'Écorce', price: 40 },
   loupe: { label: 'Loupe', price: 80 },
   microscope: { label: 'Microscope', price: 300 },
 };
@@ -120,6 +118,7 @@ export function sell(s: GameState, insectId: string): GameState {
   const insect = out.insects.find((i) => i.id === insectId);
   if (!insect) throw new Error('Insecte introuvable');
   if (!insect.alive) throw new Error('On ne vend pas un insecte mort');
+  if (insect.awayUntilMs) throw new Error('Il est en expédition');
   if (stage(insect, FAMILIES[insect.family]) !== 'adulte') throw new Error('Trop jeune pour être vendu');
   if (insect.statsHidden) throw new Error('Révèle ses statistiques avant de le vendre');
   out.money += insectValue(insect, FAMILIES[insect.family]);
