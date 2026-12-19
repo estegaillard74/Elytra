@@ -21,10 +21,18 @@ class SharpCamera extends Phaser.Plugins.ScenePlugin {
   }
 }
 
+/** Attend les polices (livrées avec le jeu ; 1,5 s au plus, sinon celles du téléphone) pour que les textes du jeu les utilisent. */
+async function fontsReady(): Promise<void> {
+  if (!document.fonts) return;
+  const load = Promise.all(['400 16px Karla', '700 16px Karla', '700 20px "Cormorant Garamond"'].map((f) => document.fonts.load(f))).catch(() => undefined);
+  await Promise.race([load, new Promise((r) => setTimeout(r, 1500))]);
+}
+await fontsReady();
+
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'jeu',
-  backgroundColor: '#1C1F1A',
+  backgroundColor: '#1A0F08',
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,

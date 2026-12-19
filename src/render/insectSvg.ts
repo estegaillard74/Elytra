@@ -112,7 +112,8 @@ function beetleSvg(p: string, shown: Record<string, string>, size: number, extra
     `<linearGradient id="${p}horn" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1A0F08"/><stop offset="1" stop-color="${mix(tone[1], '#6B4A2A')}"/></linearGradient>` +
     (iridescent
       ? `<linearGradient id="${p}iri" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B36BFF"/><stop offset="0.35" stop-color="#3FE0C5"/><stop offset="0.65" stop-color="#FFD84A"/><stop offset="1" stop-color="#FF5FA2"/></linearGradient>`
-      : '');
+      : '') +
+    `<filter id="${p}soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>`;
 
   const legs =
     `<g stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">` +
@@ -142,7 +143,7 @@ function beetleSvg(p: string, shown: Record<string, string>, size: number, extra
   const headY = neck ? 34 : 62;
   const proFill = extras.includes('bombardier') ? '#E0782A' : `url(#${p}pro)`;
   const body =
-    `<ellipse cx="100" cy="${110 + 106 * FIT * scale}" rx="${46 * FIT * scale}" ry="6" fill="#000" opacity="0.25"/>` +
+    `<ellipse cx="104" cy="${116 + 90 * FIT * scale}" rx="${52 * FIT * scale}" ry="${12 * scale}" fill="#000" opacity="0.32" filter="url(#${p}soft)"/>` +
     `<g transform="translate(100 110) scale(${FIT * scale}) translate(-100 -108)">` +
     (extras.includes('boule') ? `<circle cx="100" cy="196" r="34" fill="#6B4A2A" stroke="${INK}" stroke-width="1.5"/><g fill="#4A3018" opacity="0.6"><circle cx="88" cy="186" r="4"/><circle cx="112" cy="204" r="5"/><circle cx="104" cy="182" r="3"/></g>` : '') +
     (extras.includes('lueur') ? `<ellipse cx="100" cy="200" rx="34" ry="22" fill="#FFF27A" opacity="0.35"/><ellipse cx="100" cy="200" rx="22" ry="14" fill="#FFF7A8" opacity="0.6"/>` : '') +
@@ -153,7 +154,11 @@ function beetleSvg(p: string, shown: Record<string, string>, size: number, extra
     pattern +
     `<path d="M100 102 L100 213" stroke="${INK}" stroke-width="1.5"/>` +
     shine +
+    // reflets doux de la lumière sur la carapace
+    `<ellipse cx="80" cy="134" rx="6" ry="20" fill="#FFFFFF" opacity="${metallic ? 0.45 : 0.28}" filter="url(#${p}soft)"/>` +
+    `<ellipse cx="120" cy="150" rx="4" ry="12" fill="#FFFFFF" opacity="0.14" filter="url(#${p}soft)"/>` +
     `<path d="M64 102 Q64 74 100 72 Q136 74 136 102 Q118 108 100 108 Q82 108 64 102 Z" fill="${proFill}" stroke="${INK}" stroke-width="1.5"/>` +
+    `<ellipse cx="88" cy="84" rx="12" ry="5" fill="#FFFFFF" opacity="0.38" filter="url(#${p}soft)"/>` +
     (neck ? `<path d="M93 74 L95 42 L105 42 L107 74 Z" fill="${tone[1]}" stroke="${INK}" stroke-width="1.3"/>` : '') +
     jaws(extras) +
     `<ellipse cx="100" cy="${headY}" rx="16" ry="12" fill="${extras.includes('bombardier') ? '#E0782A' : tone[2]}" stroke="${INK}" stroke-width="1.5"/>` +

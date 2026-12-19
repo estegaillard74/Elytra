@@ -12,16 +12,19 @@ import { darkness, isAsleep } from '../core/daynight';
 import { comfort, enclosureOf, inEnclosure, moveInsect } from '../core/enclosure';
 import { PERSONALITIES, personalityOf } from '../core/personality';
 import { friendsOf, INSEPARABLE } from '../core/affinity';
-import { drawEnclosure, drawNight } from '../render/enclosureArt';
+import { drawNight } from '../render/enclosureArt';
+import { backdropKey, backdropSvg } from '../render/habitatBackdrop';
 import { openFurnish } from './furnish';
-import { STAT_KEYS, STAT_LABELS, type FoodId, type GameState, type Insect, type StatKey } from '../core/types';
-import { ensureInsectTexture, insectImage } from '../render/textures';
+import { STAT_KEYS, STAT_LABELS, type Enclosure, type FoodId, type GameState, type Insect, type StatKey } from '../core/types';
+import { ensureInsectTexture, insectImage, svgDataUrl } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, RES, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState, isTestMode, persist, RESUMED_EVENT, setState } from '../ui/store';
 import { button, formatMoney, gauge, label, panel, toast, topBar } from '../ui/widgets';
 
-const BOUNDS = { x1: 46, x2: 344, y1: 168, y2: 652 };
+const BOUNDS = { x1: 46, x2: 344, y1: 236, y2: 652 };
 const TANK = { x: 12, y: TOP_BAR_HEIGHT + 10, w: GAME_WIDTH - 24, h: 572 };
+/** Le décor réaliste occupe tout l'écran sous la barre du haut (la nourriture est posée par-dessus). */
+const SCENE = { x: 0, y: TOP_BAR_HEIGHT, w: GAME_WIDTH, h: GAME_HEIGHT - TOP_BAR_HEIGHT };
 const TRAY_Y = TANK.y + TANK.h + 12;
 const TICK_MS = 250;
 const SAVE_EVERY_MS = 10_000;
@@ -130,7 +133,12 @@ export class HabitatScene extends Phaser.Scene {
     }
     const fams = [...new Set(s.insects.filter((i) => i.alive && inEnclosure(s, i, e.id)).map((i) => i.family))];
     const comfortText = fams.length ? ` · confort ${Math.round(fams.reduce((n, f) => n + comfort(e, f), 0) / fams.length)}` : '';
-    layer.add(label(this, TANK.x + (many ? 114 : 16), y - 9, `${e.name}${comfortText}`, { size: 14, bold: true, color: COLORS.text }).setShadow(1, 1, '#000', 3));
+    const name = label(this, TANK.x + (many ? 120 : 22), y - 9, `${e.name}${comfortText}`, { size: 14, bold: true, color: COLORS.text });
+    // étiquette sombre bordée de laiton, lisible sur un décor clair
+    const tag = this.add.graphics();
+    tag.fillStyle(0x1a0f08, 0.78).fillRoundedRect(name.x - 10, y - 16, name.width + 20, 32, 6);
+    tag.lineStyle(1, COLORS.warm, 0.9).strokeRoundedRect(name.x - 10, y - 16, name.width + 20, 32, 6);
+    layer.add([tag, name]);
     layer.add(button(this, TANK.x + TANK.w - 58, y, 'Aménager', () => {
       if (!this.sheet) openFurnish(this, this.here);
     }, { w: 100, color: COLORS.warm, textColor: '#1C1208', fontSize: 14 }));
@@ -180,10 +188,28 @@ export class HabitatScene extends Phaser.Scene {
   private drawTank(): void {
     const s = getState(this);
     const e = s.enclosures.find((x) => x.id === this.here) ?? s.enclosures[0];
-    drawEnclosure(this.add.graphics(), e, TANK);
+    // couleur d'attente pendant que le décor se dessine
+    this.add.graphics().setDepth(-2).fillStyle(0x3a2716, 1).fillRect(SCENE.x, SCENE.y, SCENE.w, SCENE.h);
+    this.loadBackdrop(e);
     this.night = this.add.graphics().setDepth(300);
-    drawNight(this.night, TANK);
+    drawNight(this.night, SCENE);
     this.night.setAlpha(darkness(s.day));
+  }
+
+  /** Décor réaliste de l'enclos, meubles compris (dessiné une fois puis gardé en mémoire). */
+  private loadBackdrop(e: Enclosure): void {
+    const key = backdropKey(e);
+    const show = () => {
+      if (this.sys.isActive()) this.add.image(SCENE.x, SCENE.y, key).setOrigin(0).setScale(1 / RES).setDepth(-1);
+    };
+    if (this.textures.exists(key)) return show();
+    const px = Math.round(SCENE.w * RES);
+    const img = new Image();
+    img.onload = () => {
+      if (!this.textures.exists(key)) this.textures.addImage(key, img);
+      show();
+    };
+    img.src = svgDataUrl(backdropSvg(e, SCENE.w, SCENE.h, px));
   }
 
   private drawTray(): void {
@@ -193,8 +219,8 @@ export class HabitatScene extends Phaser.Scene {
     items.push(
       label(this, 16, TRAY_Y, this.selectedFood ? `Touche l'enclos pour poser : ${FOOD_LABELS[this.selectedFood]}` : 'Nourriture : touche-la, puis touche l\'enclos', {
         size: 12,
-        color: COLORS.muted,
-      }),
+        color: COLORS.text,
+      }).setShadow(1, 1, '#000', 3),
     );
     FOOD_KEYS.forEach((food, k) => {
       const count = s.inventory[food] ?? 0;
@@ -268,7 +294,7 @@ export class HabitatScene extends Phaser.Scene {
 
   private loadSprite(insect: Insect, st: 'oeuf' | 'larve' | 'adulte', w: Walker): void {
     w.loading = true;
-    const size = st === 'adulte' ? 78 : st === 'larve' ? 54 : 36;
+    const size = st === 'adulte' ? 86 : st === 'larve' ? 58 : 38;
     ensureInsectTexture(this, FAMILIES[insect.family], insect.genome, st, size).then((key) => {
       w.loading = false;
       if (!this.walkers.has(insect.id) || !this.sys.isActive()) return;

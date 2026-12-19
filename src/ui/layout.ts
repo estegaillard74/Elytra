@@ -15,26 +15,31 @@ function renderResolution(): number {
   return Math.min(3, Math.max(1, Math.round(r * 4) / 4));
 }
 
+/**
+ * Style « cabinet de curiosités » pour les menus : noyer, velours vert, laiton, étiquettes crème.
+ * Les enclos, eux, ont un décor réaliste et lumineux (render/habitatBackdrop.ts).
+ */
 export const COLORS = {
-  bg: 0x1c1f1a,
-  panel: 0x2a2e27,
-  panelLight: 0x363b32,
-  line: 0x4a5044,
-  text: '#ECEDE6',
-  muted: '#9A9E92',
-  accent: 0x2fb3a1,
-  accentText: '#7FE3D3',
-  warm: 0xc99a5b,
-  warmText: '#E9C98F',
-  danger: 0xb4482e,
-  dangerText: '#F4A58A',
-  faim: 0xd9a441,
-  bienEtre: 0x5fb0d8,
-  sante: 0x6fbf5a,
+  bg: 0x24150c,
+  panel: 0x1e3b2f,
+  panelLight: 0x3a2414,
+  line: 0x8a6a2e,
+  text: '#F1E4C6',
+  muted: '#C4AE86',
+  accent: 0xd8b76a,
+  accentText: '#E8C87E',
+  warm: 0xc9a45c,
+  warmText: '#E8C87E',
+  danger: 0xa8432a,
+  dangerText: '#F2A488',
+  faim: 0xe2b04a,
+  bienEtre: 0x7fb2d9,
+  sante: 0x6fbf8e,
 };
 
-export const FONT = '-apple-system, "Helvetica Neue", Arial, sans-serif';
-export const SERIF = 'Georgia, "Times New Roman", serif';
+/** Polices chargées depuis Google Fonts (index.html) ; repli sur celles du téléphone. */
+export const FONT = 'Karla, -apple-system, "Helvetica Neue", Arial, sans-serif';
+export const SERIF = '"Cormorant Garamond", Georgia, "Times New Roman", serif';
 
 /** Boutons de navigation de la barre du haut (centres), fixes pour les tests de bout en bout. */
 export const NAV = {
