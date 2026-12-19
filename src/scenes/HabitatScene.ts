@@ -389,7 +389,23 @@ export class HabitatScene extends Phaser.Scene {
       } else if (f.food === 'salade') {
         g.fillStyle(0x6fbf3a, 1).fillEllipse(-4, 0, 14, 18).fillEllipse(5, 2, 13, 16);
         g.fillStyle(0xb8e986, 0.8).fillEllipse(0, 0, 6, 12);
+      } else if (f.food === 'miel') {
+        // petite flaque de miel doré avec un reflet
+        g.fillStyle(0xb8740e, 1).fillEllipse(0, 2, 24, 13);
+        g.fillStyle(0xf0a92a, 1).fillEllipse(0, 0, 21, 11);
+        g.fillStyle(0xfbd77a, 0.9).fillEllipse(-4, -2, 8, 3);
+      } else if (f.food === 'proie') {
+        // insecte mort couché sur le dos, pattes en l'air
+        g.lineStyle(1.5, 0x3a2614, 1);
+        for (const sx of [-1, 1]) for (const dy of [-4, 0, 4]) g.lineBetween(sx * 5, dy, sx * 10, dy - 4);
+        g.fillStyle(0x6b4a2c, 1).fillEllipse(0, 0, 12, 16);
+        g.fillStyle(0x8a6440, 1).fillEllipse(0, 2, 8, 9);
+        g.fillStyle(0x3a2614, 1).fillCircle(0, -9, 3.5);
+      } else if (f.food === 'vitamine') {
+        g.fillStyle(0xffffff, 1).fillRoundedRect(-9, -4, 18, 8, 4);
+        g.fillStyle(0xe2553f, 1).fillRoundedRect(-9, -4, 9, 8, { tl: 4, bl: 4, tr: 0, br: 0 });
       } else {
+        // mouche
         g.fillStyle(0x23262a, 1).fillEllipse(0, 0, 9, 13);
         g.fillStyle(0xbfd8e6, 0.6).fillEllipse(-6, -2, 8, 5).fillEllipse(6, -2, 8, 5);
       }
@@ -494,7 +510,7 @@ export class HabitatScene extends Phaser.Scene {
     for (const [name, value, color] of needs) {
       c.add(label(this, 28, y - 4, name, { size: 14 }));
       c.add(gauge(this, 120, y, 240, value, color));
-      y += 24;
+      y += 22;
     }
     y += 8;
     const stats = effectiveStats(insect, family);
@@ -506,7 +522,7 @@ export class HabitatScene extends Phaser.Scene {
         c.add(gauge(this, 120, y + 4, 180, stats[key], COLORS.accent));
         c.add(label(this, 310, y, `${stats[key]}${insect.training[key] ? ` (+${insect.training[key]})` : ''}`, { size: 14, bold: true }));
       }
-      y += 24;
+      y += 22;
     }
     if (insect.statsHidden) {
       c.add(label(this, 28, y, s.loupe ? 'Statistiques inconnues.' : `Statistiques inconnues : observe-le ${Math.max(0, Math.ceil(3 - insect.observedDays))} jour(s) ou achète la loupe.`, { size: 13, color: COLORS.muted, width: 330 }));
@@ -523,17 +539,19 @@ export class HabitatScene extends Phaser.Scene {
         const text = hidden === a.id ? 'caché : même' : `caché : ${findAllele(locus, hidden).label}`;
         c.add(label(this, 230, y, text, { size: 13, color: hidden === a.id ? COLORS.muted : COLORS.accentText }).setFontStyle('italic'));
       }
-      y += 21;
+      y += 20;
     }
-    c.add(label(this, 28, y + 2, `Pouvoir : ${sp.powerText}`, { size: 13, color: COLORS.warmText, width: 334 }));
-    y += 36;
-    c.add(
-      label(this, 28, y + 2, s.microscope
-        ? 'Microscope : à droite, la version cachée de chaque gène. Elle peut passer au bébé !'
-        : 'Microscope (Marché, après 3 naissances) : montrera ici les versions cachées.', { size: 12, color: COLORS.muted, width: 334 }),
-    );
-
+    const power = label(this, 28, y + 2, `Pouvoir : ${sp.powerText}`, { size: 13, color: COLORS.warmText, width: 334 });
+    c.add(power);
+    y += power.height + 10;
+    // boutons en bas de la fiche, jamais par-dessus le texte
     const by = GAME_HEIGHT - 132;
+    const hint = s.microscope
+      ? 'Microscope : à droite, la version cachée de chaque gène. Elle peut passer au bébé !'
+      : 'Microscope (Marché, après 3 naissances) : montrera ici les versions cachées.';
+    const hintLabel = label(this, 28, y, hint, { size: 12, color: COLORS.muted, width: 334 });
+    if (y + hintLabel.height <= by - 30) c.add(hintLabel);
+    else hintLabel.destroy();
     const alive = insect.alive;
     const vit = s.inventory.vitamine ?? 0;
     const row1: [string, () => void, boolean][] = [

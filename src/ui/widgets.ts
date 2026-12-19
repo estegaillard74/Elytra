@@ -174,9 +174,9 @@ export function scrollable(scene: Phaser.Scene, c: Phaser.GameObjects.Container,
 
 /** Message bref qui s'efface tout seul. */
 export function toast(scene: Phaser.Scene, text: string, y = 640): void {
-  const t = label(scene, GAME_WIDTH / 2, y, text, { size: 15, width: 330, align: 'center', bold: true }).setOrigin(0.5);
+  const t = label(scene, GAME_WIDTH / 2, y, text, { size: 15, width: 330, align: 'center', bold: true, color: '#FFFFFF' }).setOrigin(0.5);
   const bg = scene.add.graphics();
-  bg.fillStyle(0x000000, 0.78);
+  bg.fillStyle(COLORS.moss, 0.95);
   bg.fillRoundedRect(GAME_WIDTH / 2 - t.width / 2 - 14, y - t.height / 2 - 10, t.width + 28, t.height + 20, 14);
   const c = scene.add.container(0, 0, [bg, t]).setDepth(1000);
   scene.tweens.add({ targets: c, alpha: 0, delay: 2200, duration: 500, onComplete: () => c.destroy() });
