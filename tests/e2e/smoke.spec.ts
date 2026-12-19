@@ -137,3 +137,28 @@ test('toucher deux fois « Acheter » n\'achète qu\'une fois', async ({ page })
   await page.waitForTimeout(600);
   expect(await count()).toBe(n + 1);
 });
+
+type H = { __elytra: { registry: { get: (k: string) => { foods: { x: number; y: number }[]; inventory: Record<string, number> } }; scene: { getScene: (k: string) => { drawTray: () => void } } } };
+
+test.describe('écran Retina (iPhone, 3 pixels par point)', () => {
+  test.use({ deviceScaleFactor: 3 });
+  test('la nourriture se pose là où on touche, pas coincée en bas à droite', async ({ page }) => {
+    await page.goto('./?test=1');
+    await page.waitForTimeout(1500);
+    const foods = () => page.evaluate(() => (window as unknown as H).__elytra.registry.get('state').foods);
+    await page.evaluate(() => {
+      const game = (window as unknown as H).__elytra;
+      game.registry.get('state').inventory.pomme = 3;
+      game.scene.getScene('Habitat').drawTray();
+    });
+    const n = (await foods()).length;
+    const trayY = 104 + 10 + 572 + 12;
+    await page.mouse.click(52, trayY + 50); // bouton « Pomme »
+    await page.waitForTimeout(300);
+    await page.mouse.click(150, 400);
+    await page.waitForTimeout(300);
+    const after = await foods();
+    expect(after.length).toBe(n + 1);
+    expect(after.some((f) => Math.abs(f.x - 150) < 5 && Math.abs(f.y - 400) < 5)).toBe(true);
+  });
+});

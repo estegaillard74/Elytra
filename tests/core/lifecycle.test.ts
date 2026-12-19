@@ -34,8 +34,14 @@ describe('advanceInsect', () => {
   it('la faim baisse de 30 par jour', () => {
     expect(advanceInsect(makeInsect(), 1, online).needs.faim).toBe(50);
   });
-  it('chaque déchet enlève 5 de bien-être en plus par jour', () => {
-    expect(advanceInsect(makeInsect(), 1, { offline: false, droppings: 2 }).needs.bienEtre).toBe(55);
+  it('bocal propre et insecte nourri : le bien-être remonte de 10 par jour', () => {
+    expect(advanceInsect(makeInsect({ needs: { faim: 100, bienEtre: 50, sante: 100 } }), 1, online).needs.bienEtre).toBe(60);
+  });
+  it('affamé : le bien-être baisse de 10 par jour', () => {
+    expect(advanceInsect(makeInsect({ needs: { faim: 30, bienEtre: 50, sante: 100 } }), 1, online).needs.bienEtre).toBe(40);
+  });
+  it('chaque déchet enlève 2 de bien-être en plus par jour', () => {
+    expect(advanceInsect(makeInsect({ needs: { faim: 100, bienEtre: 50, sante: 100 } }), 1, { offline: false, droppings: 2 }).needs.bienEtre).toBe(36);
   });
   it('meurt de faim en jeu', () => {
     const i = makeInsect({ needs: { faim: 10, bienEtre: 80, sante: 100 } });
@@ -71,6 +77,9 @@ describe('advanceInsect', () => {
 describe('feed', () => {
   it('pomme : faim +25 pour un scarabée', () => {
     expect(feed(makeInsect({ needs: { faim: 10, bienEtre: 50, sante: 50 } }), 'pomme').needs.faim).toBe(35);
+  });
+  it('sève : bien-être +20', () => {
+    expect(feed(makeInsect({ needs: { faim: 10, bienEtre: 30, sante: 50 } }), 'seve').needs.bienEtre).toBe(50);
   });
   it('refuse la nourriture d\'une autre famille', () => {
     expect(() => feed(makeInsect(), 'grillon')).toThrow('Il ne mange pas ça');

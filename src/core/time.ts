@@ -15,6 +15,10 @@ export const DAY_MS = 120_000;
 export const OFFLINE_DAY_MS = 1_800_000;
 export const OFFLINE_CAP_MS = 12 * 3600_000;
 export const TEST_SPEED = 20;
+/** Chaque adulte fait un déchet environ tous les deux jours. */
+export const DROPPING_CHANCE = 0.5;
+/** Le bocal n'accumule jamais plus de déchets que ça. */
+export const MAX_DROPPINGS = 5;
 
 function clone(s: GameState): GameState {
   return structuredClone(s);
@@ -58,7 +62,11 @@ export function tickOnline(s: GameState, realMs: number, testMode: boolean): Gam
   if (fullDays > 0) {
     const adults = out.insects.filter((i) => i.alive && !i.awayUntilMs && stage(i, FAMILIES[i.family]) === 'adulte');
     for (let d = 0; d < fullDays; d++) {
-      for (const adult of adults) out.droppings.push({ id: nextId(out, 'd'), ...randomSpot(rng), enclosureId: enclosureOf(out, adult).id });
+      for (const adult of adults) {
+        const home = enclosureOf(out, adult).id;
+        if (out.droppings.filter((x) => inEnclosure(out, x, home)).length >= MAX_DROPPINGS) continue;
+        if (rng.chance(DROPPING_CHANCE)) out.droppings.push({ id: nextId(out, 'd'), ...randomSpot(rng), enclosureId: home });
+      }
     }
   }
   economyTick(out, days, rng);

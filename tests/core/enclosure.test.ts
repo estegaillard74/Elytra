@@ -69,7 +69,7 @@ describe('plusieurs enclos', () => {
     s = buyEnclosure(s);
     s = moveInsect(s, s.insects[0].id, s.enclosures[1].id);
     s.droppings = [];
-    s = tickOnline(s, 120_000, false);
+    s = tickOnline(s, 120_000 * 8, false);
     expect(new Set(s.droppings.map((d) => d.enclosureId))).toEqual(new Set(['e0', s.enclosures[1].id]));
   });
   it('dans un enclos très confortable, des jumeaux arrivent parfois', () => {

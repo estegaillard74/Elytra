@@ -42,8 +42,10 @@ describe('effets du caractère', () => {
     expect(advanceInsect(makeInsect({ personality: 'paresseux' }), 1, ctx).needs.faim).toBeCloseTo(56);
   });
   it('un calme perd moins de bien-être', () => {
-    const ctx = { offline: false, droppings: 0 };
-    expect(advanceInsect(makeInsect({ personality: 'calme' }), 1, ctx).needs.bienEtre).toBeCloseTo(69.5);
+    const ctx = { offline: false, droppings: 1 };
+    const calm = advanceInsect(makeInsect({ personality: 'calme' }), 1, ctx).needs.bienEtre;
+    const other = advanceInsect(makeInsect(), 1, ctx).needs.bienEtre;
+    expect(80 - calm).toBeCloseTo((80 - other) * 0.7);
   });
   it('un joueur gagne au moins 2 à l\'entraînement', () => {
     for (let k = 0; k < 20; k++) {

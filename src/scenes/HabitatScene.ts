@@ -79,7 +79,8 @@ export class HabitatScene extends Phaser.Scene {
     this.showAbsence();
 
     const tank = this.add.zone(TANK.x + TANK.w / 2, TANK.y + TANK.h / 2, TANK.w, TANK.h).setInteractive();
-    tank.on('pointerup', (p: Phaser.Input.Pointer) => this.tapTank(p.x, p.y));
+    // worldX/worldY : coordonnées du jeu (p.x/p.y sont en pixels d'écran, multipliés par le zoom Retina)
+    tank.on('pointerup', (p: Phaser.Input.Pointer) => this.tapTank(p.worldX, p.worldY));
     tank.setDepth(1);
 
     const onResume = () => {
