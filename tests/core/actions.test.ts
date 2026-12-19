@@ -39,10 +39,12 @@ describe('nourriture et propreté', () => {
     expect(after.insects[0].needs.sante).toBe(60);
     expect(after.inventory.vitamine).toBe(0);
   });
-  it('nettoyer un déchet', () => {
-    const s = tickOnline(newGame(1, 0), DAY_MS, false);
+  it('nettoyer un déchet rend 3 de bien-être à chaque insecte', () => {
+    const s = tickOnline(newGame(1, 0), DAY_MS * 4, false);
+    s.insects[0].needs.bienEtre = 50;
     const after = cleanDropping(s, s.droppings[0].id);
     expect(after.droppings).toHaveLength(s.droppings.length - 1);
+    expect(after.insects[0].needs.bienEtre).toBe(53);
   });
 });
 
