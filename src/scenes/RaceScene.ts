@@ -5,7 +5,6 @@ import { applyRaceResult, LEAGUE1, markCompeted } from '../core/league';
 import { effectiveStats } from '../core/lifecycle';
 import { drawLanes, newRace, stepRace, triggerSprint, type RaceState, type Racer } from '../core/race';
 import { Rng } from '../core/rng';
-import { nightRaceFactor } from '../core/daynight';
 import { CHEER_SPEED, friendsOf, hasFriendNearby } from '../core/affinity';
 import { personalityOf, sprintFactor } from '../core/personality';
 import type { Insect } from '../core/types';
@@ -52,7 +51,7 @@ export class RaceScene extends Phaser.Scene {
       name: i.name,
       stats: effectiveStats(i, FAMILIES[i.family]),
       isPlayer: k === 0,
-      speedFactor: (this.match.night ? nightRaceFactor(i) : 1) * (k === 0 && hasFriendNearby(s, i) ? CHEER_SPEED : 1),
+      speedFactor: (k === 0 && hasFriendNearby(s, i) ? CHEER_SPEED : 1),
       sprintFactor: sprintFactor(personalityOf(i)) * raceSprintBonus(i),
     }));
     this.rng = new Rng((Date.now() ^ 0x5bd1e995) >>> 0);
@@ -83,7 +82,7 @@ export class RaceScene extends Phaser.Scene {
     });
     g.lineStyle(4, 0xffffff, 0.9).lineBetween(16, FINISH_Y, GAME_WIDTH - 16, FINISH_Y);
     g.lineStyle(2, 0xffffff, 0.5).lineBetween(16, START_Y + 30, GAME_WIDTH - 16, START_Y + 30);
-    label(this, 16, 14, `${this.match.night ? 'Course de nuit' : 'Course'} · ${this.match.opponent.name}`, { serif: true, size: 22 });
+    label(this, 16, 14, `Course · ${this.match.opponent.name}`, { serif: true, size: 22 });
     label(this, 16, 46, this.match.bet ? `Mise : ${this.match.bet}` : 'Sans mise', { size: 14, color: COLORS.muted });
   }
 
