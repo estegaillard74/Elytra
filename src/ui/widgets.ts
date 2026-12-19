@@ -5,7 +5,9 @@ import { PERSONALITIES, personalityOf } from '../core/personality';
 import type { GameState, Insect } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, FONT, GAME_HEIGHT, GAME_WIDTH, NAV, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
+import { deviceName, openFeedback } from './feedback';
 import { getState, setState } from './store';
+import { BUILD_ID } from './update';
 
 /** Deux touchers plus rapprochés que ça comptent pour un seul (pas de double achat ni de sprint gâché). */
 export const TAP_LOCK_MS = 350;
@@ -211,6 +213,21 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
       { w: 64, h: 44, color: COLORS.moss, textColor: '#F7F9EF' },
     ).setDepth(501);
   };
+  // « Note » : écrire une remarque sur le jeu (ouvre un ticket GitHub pré-rempli)
+  button(
+    scene,
+    GAME_WIDTH - 118,
+    26,
+    'Note',
+    () =>
+      openFeedback({
+        screen: scene.scene.key,
+        day: getState(scene).day,
+        build: BUILD_ID,
+        device: deviceName(navigator.userAgent),
+      }),
+    { w: 64, h: 44, color: COLORS.moss, textColor: '#F7F9EF', fontSize: 15 },
+  ).setDepth(501);
   for (const item of NAV.items) {
     const active = item.key === current;
     button(scene, item.x, NAV.y, item.label, () => {

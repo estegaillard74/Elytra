@@ -194,3 +194,23 @@ test('construire la fourmilière, y entrer et creuser', async ({ page }) => {
   expect(tasks).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test('le bouton « Note » ouvre la fenêtre de remarque, puis un ticket GitHub pré-rempli', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await page.goto('./?test=1');
+  await page.waitForTimeout(1500);
+  await page.mouse.click(390 - 118, 26);
+  await expect(page.locator('.note-boite')).toBeVisible();
+  await expect(page.locator('.note-envoyer')).toBeDisabled();
+  await page.locator('.note-types button', { hasText: 'Bug' }).click();
+  await page.locator('.note-boite textarea').fill('Test de remarque');
+  const popup = context.waitForEvent('page');
+  await page.locator('.note-envoyer').click();
+  const ticket = await popup;
+  const url = new URL(ticket.url().startsWith('https://github.com/login') ? decodeURIComponent(new URL(ticket.url()).searchParams.get('return_to') ?? '') : ticket.url(), 'https://github.com');
+  expect(url.pathname).toContain('/issues/new');
+  expect(url.searchParams.get('title')).toBe('[Bug] Test de remarque');
+  expect(url.searchParams.get('body')).toContain('Écran : Habitat');
+  await expect(page.locator('.note-boite')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
