@@ -19,7 +19,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH, RES, TOP_BAR_HEIGHT } from '../ui/layo
 import { act, getState, isTestMode, persist, RESUMED_EVENT, setState } from '../ui/store';
 import { button, formatMoney, gauge, label, panel, toast, topBar } from '../ui/widgets';
 
-const TANK_H = GAME_HEIGHT - TOP_BAR_HEIGHT - 10 - 148; // 582 sur un écran de 844, la nourriture dessous
+const TANK_H = GAME_HEIGHT - TOP_BAR_HEIGHT - 10 - 158; // 572 sur un écran de 844, la nourriture dessous
 const BOUNDS = { x1: 46, x2: 344, y1: 236, y2: TOP_BAR_HEIGHT + 10 + TANK_H - 34 };
 const TANK = { x: 12, y: TOP_BAR_HEIGHT + 10, w: GAME_WIDTH - 24, h: TANK_H };
 /** Le décor réaliste occupe tout l'écran sous la barre du haut (la nourriture est posée par-dessus). */
