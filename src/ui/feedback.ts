@@ -8,7 +8,7 @@
 export const FORM_RESPONSE_URL =
   'https://docs.google.com/forms/d/e/1FAIpQLSeu5uwfk85ahSsXfXPMx24BHAeQzQr03X1uWUO5AluCj4N4EQ/formResponse';
 /** Champ de la question « Remarque » du formulaire. */
-export const FORM_ENTRY = 'entry.0';
+export const FORM_ENTRY = 'entry.1946280040';
 const DRAFT_KEY = 'elytra.remarque.brouillon';
 const NAME_KEY = 'elytra.remarque.prenom';
 const QUEUE_KEY = 'elytra.remarque.attente';
