@@ -52,7 +52,7 @@ export function button(
     .text(0, 0, label, {
       fontFamily: FONT,
       fontSize: `${opts.fontSize ?? 16}px`,
-      color: opts.disabled ? COLORS.muted : (opts.textColor ?? COLORS.text),
+      color: opts.disabled ? COLORS.muted : color === COLORS.accent || color === COLORS.warm ? COLORS.onAccent : (opts.textColor ?? COLORS.text),
       fontStyle: opts.bold === false ? 'normal' : 'bold',
       align: 'center',
       wordWrap: { width: w - 8 },

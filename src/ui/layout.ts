@@ -26,16 +26,18 @@ export const COLORS = {
   line: 0xc8d3b0,
   text: '#1F2E1A',
   muted: '#5E6B52',
-  accent: 0xf2b33d,
-  accentText: '#A86A0E',
-  warm: 0xf2b33d,
-  warmText: '#A86A0E',
+  accent: 0x8fa98a,
+  accentText: '#4E6B47',
+  warm: 0x8fa98a,
+  warmText: '#4E6B47',
   danger: 0xd2553f,
   dangerText: '#B83A26',
   faim: 0xe0a030,
   bienEtre: 0x3f7fb0,
   sante: 0x3f8a5a,
   moss: 0x2c4a23,
+  /** Texte posé sur un bouton principal (accent / warm). */
+  onAccent: '#1F2E1A',
 };
 
 /** Police du jeu (fichiers dans public/fonts, déclarés dans index.html) ; repli sur celle du téléphone. */
