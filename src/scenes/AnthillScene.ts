@@ -8,7 +8,7 @@ import {
 import { buryDead, eatNearbyFood } from '../core/actions';
 import { DAY_MS, TEST_SPEED, tickOnline } from '../core/time';
 import type { GameState } from '../core/types';
-import { COLORS, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState, isTestMode, persist, setState } from '../ui/store';
 import { button, label, panel, toast, topBar } from '../ui/widgets';
 
@@ -333,8 +333,8 @@ export class AnthillScene extends Phaser.Scene {
     this.sheetCell = i;
     const c = this.add.container(0, 0).setDepth(800);
     this.sheet = c;
-    const y0 = 520;
-    const dim = this.add.rectangle(GAME_WIDTH / 2, 422, GAME_WIDTH, 844, 0x000000, 0.35).setInteractive();
+    const y0 = GAME_HEIGHT - 324;
+    const dim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.35).setInteractive();
     dim.on('pointerup', () => this.closeSheet());
     c.add(dim);
     const box = this.add.rectangle(GAME_WIDTH / 2, y0 + 160, GAME_WIDTH, 320, 0x000000, 0).setInteractive();

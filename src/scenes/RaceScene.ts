@@ -14,7 +14,7 @@ import { act, getState, isTestMode } from '../ui/store';
 import { button, label, panel, toast } from '../ui/widgets';
 import type { Match } from './ArenaScene';
 
-const START_Y = 690;
+const START_Y = GAME_HEIGHT - 154; // 690 sur un écran de 844
 const FINISH_Y = 150;
 const LANE_X = [80, 195, 310];
 const LANE_W = 108;
