@@ -195,22 +195,29 @@ test('construire la fourmilière, y entrer et creuser', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('le bouton « Note » ouvre la fenêtre de remarque, puis un ticket GitHub pré-rempli', async ({ page, context }) => {
+test('le bouton « Note » envoie la remarque au formulaire Google, sans quitter le jeu', async ({ page }) => {
   const errors = watchErrors(page);
+  const sent: string[] = [];
+  await page.route('https://docs.google.com/forms/**', async (route) => {
+    sent.push(route.request().postData() ?? '');
+    await route.fulfill({ status: 200, body: '' });
+  });
   await page.goto('./?test=1');
   await page.waitForTimeout(1500);
   await page.mouse.click(390 - 118, 26);
   await expect(page.locator('.note-boite')).toBeVisible();
   await expect(page.locator('.note-envoyer')).toBeDisabled();
   await page.locator('.note-types button', { hasText: 'Bug' }).click();
+  await page.locator('.note-prenom').fill('Lucile');
   await page.locator('.note-boite textarea').fill('Test de remarque');
-  const popup = context.waitForEvent('page');
   await page.locator('.note-envoyer').click();
-  const ticket = await popup;
-  const url = new URL(ticket.url().startsWith('https://github.com/login') ? decodeURIComponent(new URL(ticket.url()).searchParams.get('return_to') ?? '') : ticket.url(), 'https://github.com');
-  expect(url.pathname).toContain('/issues/new');
-  expect(url.searchParams.get('title')).toBe('[Bug] Test de remarque');
-  expect(url.searchParams.get('body')).toContain('Écran : Habitat');
-  await expect(page.locator('.note-boite')).toHaveCount(0);
+  await expect(page.locator('.note-boite h2')).toHaveText("Merci, c'est envoyé !");
+  expect(page.context().pages()).toHaveLength(1);
+  expect(sent).toHaveLength(1);
+  const body = new URLSearchParams(sent[0]);
+  const text = [...body.values()][0];
+  expect(text).toContain('[Bug de Lucile] Test de remarque');
+  expect(text).toContain('Écran : Habitat');
+  await expect(page.locator('.note-boite')).toHaveCount(0, { timeout: 5000 });
   expect(errors).toEqual([]);
 });

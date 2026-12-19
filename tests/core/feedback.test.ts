@@ -1,33 +1,40 @@
-import { describe, expect, it } from 'vitest';
-import { buildIssueUrl, deviceName, FEEDBACK_LABEL, ISSUES_NEW_URL } from '../../src/ui/feedback';
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFeedbackText, deviceName, FORM_ENTRY, FORM_RESPONSE_URL, sendFeedback } from '../../src/ui/feedback';
 
 const ctx = { screen: 'Market', day: 4.6, build: 'abc123', device: 'iPhone' };
 
-describe('remarques (ticket GitHub pré-rempli)', () => {
-  it('vise la page « nouveau ticket » du dépôt avec l\'étiquette remarque', () => {
-    const url = new URL(buildIssueUrl('remarque', 'Le marché est trop cher', ctx));
-    expect(`${url.origin}${url.pathname}`).toBe(ISSUES_NEW_URL);
-    expect(url.searchParams.get('labels')).toBe(FEEDBACK_LABEL);
+describe('remarques des joueurs (formulaire Google)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('met le type, le prénom, la remarque puis l\'écran, le jour et la version', () => {
+    const t = buildFeedbackText('bug', '  Le bouton saute  ', ctx, ' Lucile ');
+    expect(t).toBe('[Bug de Lucile] Le bouton saute\n---\nÉcran : Marché · Jour 5 · Version abc123 · iPhone');
   });
 
-  it('met le type et le début du texte dans le titre', () => {
-    const url = new URL(buildIssueUrl('bug', 'Le bouton saute\nquand je touche vite', ctx));
-    expect(url.searchParams.get('title')).toBe('[Bug] Le bouton saute');
+  it('sans prénom, juste le type', () => {
+    expect(buildFeedbackText('idee', 'Des papillons', ctx).startsWith('[Idée] Des papillons')).toBe(true);
   });
 
-  it('coupe un titre trop long', () => {
-    const url = new URL(buildIssueUrl('idee', 'x'.repeat(100), ctx));
-    const title = url.searchParams.get('title') ?? '';
-    expect(title.startsWith('[Idée] ')).toBe(true);
-    expect(title.length).toBeLessThanOrEqual(7 + 60);
-    expect(title.endsWith('…')).toBe(true);
+  it('envoie au formulaire en arrière-plan, sans quitter le jeu', async () => {
+    const f = vi.fn().mockResolvedValue(new Response(null));
+    expect(await sendFeedback('salut', f as unknown as typeof fetch)).toBe(true);
+    expect(f).toHaveBeenCalledTimes(1);
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe(FORM_RESPONSE_URL);
+    expect(init.mode).toBe('no-cors');
+    expect((init.body as URLSearchParams).get(FORM_ENTRY)).toBe('salut');
   });
 
-  it('ajoute au texte l\'écran (en français), le jour du jeu, la version et l\'appareil', () => {
-    const body = new URL(buildIssueUrl('remarque', '  Super jeu\nmerci  ', ctx)).searchParams.get('body') ?? '';
-    expect(body.startsWith('Super jeu\nmerci\n')).toBe(true);
-    expect(body).toContain('Écran : Marché · Jour 5 · Version abc123');
-    expect(body).toContain('Appareil : iPhone');
+  it('sans réseau, garde la remarque et la renvoie plus tard', async () => {
+    const off = vi.fn().mockRejectedValue(new TypeError('offline'));
+    expect(await sendFeedback('a', off as unknown as typeof fetch)).toBe(false);
+    expect(await sendFeedback('b', off as unknown as typeof fetch)).toBe(false);
+    const on = vi.fn().mockResolvedValue(new Response(null));
+    expect(await sendFeedback(null, on as unknown as typeof fetch)).toBe(true);
+    expect(on.mock.calls.map((c) => (c[1].body as URLSearchParams).get(FORM_ENTRY))).toEqual(['a', 'b']);
+    expect(await sendFeedback(null, on as unknown as typeof fetch)).toBe(true);
+    expect(on).toHaveBeenCalledTimes(2);
   });
 
   it('reconnaît l\'iPhone', () => {

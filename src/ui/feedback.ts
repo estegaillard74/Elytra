@@ -1,13 +1,17 @@
 /**
- * Bouton « Note » de la barre du haut : Esteban écrit une remarque sur le jeu, et le jeu ouvre
- * un ticket GitHub déjà rempli (écran, jour, version) sur le dépôt. Il n'a plus qu'à valider ;
- * Claude lit ces tickets, y répond et les ferme une fois traités.
- * Pas de serveur : on passe par l'adresse « issues/new » de GitHub, qui accepte titre, texte et étiquette.
- * Le dépôt est public : les remarques sont visibles de tous.
+ * Bouton « Note » de la barre du haut : n'importe quel joueur écrit une remarque sur le jeu,
+ * touche « Envoyer » et reste dans le jeu. Le texte part en arrière-plan vers le formulaire Google
+ * d'Esteban (« Élytra – remarques des joueurs »), sans compte. Claude lit les réponses du formulaire.
+ * Sans réseau, la remarque attend dans le téléphone et repart à la prochaine occasion.
  */
-export const ISSUES_NEW_URL = 'https://github.com/estegaillard74/elytra/issues/new';
-export const FEEDBACK_LABEL = 'remarque';
+/** Adresse d'envoi du formulaire Google (partie « /d/e/… » du lien de réponse). */
+export const FORM_RESPONSE_URL =
+  'https://docs.google.com/forms/d/e/1FAIpQLSeu5uwfk85ahSsXfXPMx24BHAeQzQr03X1uWUO5AluCj4N4EQ/formResponse';
+/** Champ de la question « Remarque » du formulaire. */
+export const FORM_ENTRY = 'entry.0';
 const DRAFT_KEY = 'elytra.remarque.brouillon';
+const NAME_KEY = 'elytra.remarque.prenom';
+const QUEUE_KEY = 'elytra.remarque.attente';
 
 export const FEEDBACK_KINDS = [
   { key: 'remarque', label: 'Remarque' },
@@ -35,26 +39,54 @@ export interface FeedbackContext {
   device?: string;
 }
 
-/** Adresse du ticket GitHub pré-rempli. Titre = début du texte ; le reste dans le corps. */
-export function buildIssueUrl(kind: FeedbackKind, text: string, ctx: FeedbackContext): string {
-  const clean = text.trim();
+/** Texte complet envoyé au formulaire : type, prénom, remarque, puis où on était dans le jeu. */
+export function buildFeedbackText(kind: FeedbackKind, text: string, ctx: FeedbackContext, name = ''): string {
   const kindLabel = FEEDBACK_KINDS.find((k) => k.key === kind)?.label ?? 'Remarque';
-  const firstLine = clean.split('\n')[0] ?? '';
-  const short = firstLine.length > 60 ? `${firstLine.slice(0, 57).trimEnd()}…` : firstLine;
-  const title = `[${kindLabel}] ${short || 'Sans titre'}`;
+  const who = name.trim() ? ` de ${name.trim()}` : '';
   const screen = SCREEN_NAMES[ctx.screen] ?? ctx.screen;
-  const body = [
-    clean,
-    '',
+  return [
+    `[${kindLabel}${who}] ${text.trim()}`,
     '---',
-    `Écran : ${screen} · Jour ${Math.floor(ctx.day) + 1} · Version ${ctx.build}`,
-    ctx.device ? `Appareil : ${ctx.device}` : null,
-    '_Envoyé depuis le bouton « Note » du jeu._',
-  ]
-    .filter((l) => l !== null)
-    .join('\n');
-  const params = new URLSearchParams({ title, body, labels: FEEDBACK_LABEL });
-  return `${ISSUES_NEW_URL}?${params.toString()}`;
+    `Écran : ${screen} · Jour ${Math.floor(ctx.day) + 1} · Version ${ctx.build}${ctx.device ? ` · ${ctx.device}` : ''}`,
+  ].join('\n');
+}
+
+/** Envoie un texte au formulaire. Google ne laisse pas lire la réponse : seule une coupure réseau compte comme échec. */
+export async function postToForm(text: string, doFetch: typeof fetch = fetch): Promise<boolean> {
+  try {
+    await doFetch(FORM_RESPONSE_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      body: new URLSearchParams({ [FORM_ENTRY]: text }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Envoie la remarque et celles restées en attente ; garde dans le téléphone ce qui n'a pas pu partir. */
+export async function sendFeedback(text: string | null, doFetch: typeof fetch = fetch): Promise<boolean> {
+  const queue: string[] = readQueue();
+  if (text) queue.push(text);
+  const left: string[] = [];
+  for (const t of queue) {
+    if (left.length > 0 || !(await postToForm(t, doFetch))) left.push(t);
+  }
+  writeQueue(left);
+  return text ? !left.includes(text) : left.length === 0;
+}
+
+function readQueue(): string[] {
+  try {
+    const v = JSON.parse(safeGet(QUEUE_KEY) || '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function writeQueue(q: string[]): void {
+  safeSet(QUEUE_KEY, q.length ? JSON.stringify(q.slice(-20)) : '');
 }
 
 /** Résumé court de l'appareil (iPhone, iPad, Android, ordinateur). */
@@ -80,6 +112,8 @@ const STYLE = `
   padding: 10px; font: inherit; font-size: 16px; background: #fff; color: #1F2E1A; resize: vertical; }
 .note-actions { display: flex; gap: 8px; margin-top: 12px; }
 .note-actions button { flex: 1; min-height: 46px; border-radius: 23px; border: none; font: inherit; font-size: 16px; font-weight: 700; }
+.note-prenom { width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 12px; border: 1px solid #C8D3B0;
+  padding: 0 10px; margin-bottom: 8px; font: inherit; font-size: 16px; background: #fff; color: #1F2E1A; }
 .note-annuler { background: #EEF2E1; color: #4E6B47; }
 .note-envoyer { background: #8FA98A; color: #1F2E1A; }
 .note-envoyer:disabled { opacity: .5; }
@@ -103,7 +137,7 @@ export function openFeedback(ctx: FeedbackContext): void {
   const h2 = document.createElement('h2');
   h2.textContent = 'Une remarque sur le jeu ?';
   const p = document.createElement('p');
-  p.textContent = "Écris ce que tu veux : bug, idée, avis. GitHub s'ouvre ensuite, touche « Create » pour l'envoyer. Les tickets sont publics.";
+  p.textContent = "Bug, idée, avis : écris ce que tu veux, ça part directement à Esteban.";
 
   let kind: FeedbackKind = 'remarque';
   const types = document.createElement('div');
@@ -120,6 +154,13 @@ export function openFeedback(ctx: FeedbackContext): void {
     types.appendChild(b);
     return b;
   });
+
+  const nameInput = document.createElement('input');
+  nameInput.className = 'note-prenom';
+  nameInput.placeholder = 'Ton prénom (pas obligatoire)';
+  nameInput.maxLength = 30;
+  nameInput.value = safeGet(NAME_KEY);
+  nameInput.addEventListener('input', () => safeSet(NAME_KEY, nameInput.value));
 
   const area = document.createElement('textarea');
   area.placeholder = 'Ta remarque…';
@@ -148,11 +189,21 @@ export function openFeedback(ctx: FeedbackContext): void {
     if (e.target === fond) close();
   });
   send.addEventListener('click', () => {
-    if (area.value.trim() === '') return;
-    const url = buildIssueUrl(kind, area.value, ctx);
-    window.open(url, '_blank', 'noopener');
-    safeSet(DRAFT_KEY, '');
-    close();
+    if (area.value.trim() === '' || send.disabled) return;
+    const text = buildFeedbackText(kind, area.value, ctx, nameInput.value);
+    send.disabled = true;
+    send.textContent = 'Envoi…';
+    void sendFeedback(text).then((ok) => {
+      safeSet(DRAFT_KEY, '');
+      boite.replaceChildren(h2, p, actions);
+      h2.textContent = ok ? 'Merci, c\'est envoyé !' : 'Gardée pour plus tard';
+      p.textContent = ok
+        ? 'Ta remarque est bien partie.'
+        : 'Pas de réseau : ta remarque partira toute seule la prochaine fois.';
+      send.remove();
+      cancel.textContent = 'OK';
+      setTimeout(close, 2500);
+    });
   });
   // les touchers dans la fenêtre ne doivent pas arriver au jeu dessous
   for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup']) {
@@ -160,7 +211,7 @@ export function openFeedback(ctx: FeedbackContext): void {
   }
 
   actions.append(cancel, send);
-  boite.append(h2, p, types, area, actions);
+  boite.append(h2, p, types, nameInput, area, actions);
   fond.appendChild(boite);
   document.body.appendChild(fond);
   area.focus();

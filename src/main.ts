@@ -12,6 +12,7 @@ import { GAME_HEIGHT, GAME_WIDTH, gameHeight, RES } from './ui/layout';
 import { isTestMode, persist, RESUMED_EVENT, resume } from './ui/store';
 import type { GameState } from './core/types';
 import { checkForUpdate } from './ui/update';
+import { sendFeedback } from './ui/feedback';
 
 /** Chaque écran garde ses coordonnées 390 × 844 : la caméra agrandit tout de RES (net sur Retina). */
 class SharpCamera extends Phaser.Plugins.ScenePlugin {
@@ -106,3 +107,7 @@ function onScreenResize(): void {
 window.addEventListener('resize', onScreenResize);
 window.visualViewport?.addEventListener('resize', onScreenResize);
 setTimeout(onScreenResize, 1200);
+
+// remarques écrites sans réseau : on retente de les envoyer au lancement et au retour dans le jeu
+setTimeout(() => void sendFeedback(null), 3000);
+window.addEventListener('online', () => void sendFeedback(null));
