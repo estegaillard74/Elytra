@@ -6,7 +6,7 @@ import { speciesOf } from '../core/genetics';
 import type { Insect, Offer } from '../core/types';
 import { COLORS, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState } from '../ui/store';
-import { button, insectPicture, label, panel, personalityLabel, scrollable, statLine, toast, topBar } from '../ui/widgets';
+import { button, fitText, insectPicture, label, panel, personalityLabel, scrollable, statLine, toast, topBar } from '../ui/widgets';
 
 type Tab = 'boutique' | 'vendeur';
 
@@ -126,7 +126,7 @@ export class MarketScene extends Phaser.Scene {
     const sp = speciesOf(family, insect.genome);
     const rarity = sp.rarity && sp.rarity !== 'commune' ? ` · ${RARITY_LABELS[sp.rarity].toLowerCase()}` : '';
     const title = mystery ? `Mystère · ${family.label.slice(0, -1)}` : `${sp.label}${rarity}`;
-    c.add(label(this, 98, y + 10, `${title} ${insect.sex === 'M' ? '♂' : '♀'}`, { size: 15, bold: true, width: 170, color: mystery ? COLORS.warmText : COLORS.text }));
+    c.add(fitText(label(this, 98, y + 10, `${title} ${insect.sex === 'M' ? '♂' : '♀'}`, { size: 15, bold: true, color: mystery ? COLORS.warmText : COLORS.text }), 170));
     c.add(label(this, 98, y + 32, personalityLabel(insect), { size: 12, color: COLORS.accentText }));
     c.add(label(this, 98, y + 52, statLine(insect), { size: 12, color: COLORS.muted, width: 170 }));
     c.add(button(this, 322, y + 44, `Acheter\n${price}`, onBuy, { w: 92, h: 60, fontSize: 14 }));

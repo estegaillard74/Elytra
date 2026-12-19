@@ -38,12 +38,15 @@ export function button(
   const color = opts.disabled ? COLORS.panelLight : (opts.color ?? COLORS.accent);
   const g = scene.add.graphics();
   g.fillStyle(color, opts.disabled ? 0.6 : 1);
-  g.fillRoundedRect(-w / 2, -h / 2, w, h, 12);
+  g.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
+  // liseré de laiton
+  g.lineStyle(1, opts.disabled ? COLORS.panelLight : COLORS.line, 1);
+  g.strokeRoundedRect(-w / 2 + 0.5, -h / 2 + 0.5, w - 1, h - 1, 6);
   const t = scene.add
     .text(0, 0, label, {
       fontFamily: FONT,
       fontSize: `${opts.fontSize ?? 16}px`,
-      color: opts.disabled ? COLORS.muted : (opts.textColor ?? '#0B1A17'),
+      color: opts.disabled ? COLORS.muted : (opts.textColor ?? '#1A0F08'),
       fontStyle: opts.bold === false ? 'normal' : 'bold',
       align: 'center',
       wordWrap: { width: w - 8 },
@@ -88,6 +91,14 @@ export function label(
   });
 }
 
+/** Texte sur une seule ligne, rapetissé (jusqu'à 11 px) s'il dépasse `maxWidth`. */
+export function fitText(t: Phaser.GameObjects.Text, maxWidth: number): Phaser.GameObjects.Text {
+  t.setWordWrapWidth(null);
+  let size = parseInt(String(t.style.fontSize), 10) || 15;
+  while (t.width > maxWidth && size > 11) t.setFontSize(--size);
+  return t;
+}
+
 /** Jauge horizontale (valeur 0–100). */
 export function gauge(scene: Phaser.Scene, x: number, y: number, w: number, value: number, color: number): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();
@@ -104,9 +115,9 @@ export function gauge(scene: Phaser.Scene, x: number, y: number, w: number, valu
 export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, color = COLORS.panel): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();
   g.fillStyle(color, 1);
-  g.fillRoundedRect(x, y, w, h, 16);
+  g.fillRoundedRect(x, y, w, h, 6);
   g.lineStyle(1, COLORS.line, 1);
-  g.strokeRoundedRect(x, y, w, h, 16);
+  g.strokeRoundedRect(x, y, w, h, 6);
   return g;
 }
 
@@ -170,10 +181,10 @@ export function formatMoney(n: number): string {
 /** Barre du haut : argent, jour, vitesse, navigation. Renvoie une fonction pour la rafraîchir. */
 export function topBar(scene: Phaser.Scene, current: string): () => void {
   const bg = scene.add.graphics().setDepth(500);
-  bg.fillStyle(COLORS.panel, 0.96);
+  bg.fillStyle(0x1a0f08, 1);
   bg.fillRect(0, 0, GAME_WIDTH, TOP_BAR_HEIGHT);
-  bg.lineStyle(1, COLORS.line, 1);
-  bg.lineBetween(0, TOP_BAR_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT);
+  bg.lineStyle(2, COLORS.warm, 1);
+  bg.lineBetween(0, TOP_BAR_HEIGHT - 1, GAME_WIDTH, TOP_BAR_HEIGHT - 1);
   const money = label(scene, 16, 14, '', { size: 18, bold: true, color: COLORS.warmText }).setDepth(501);
   const day = label(scene, 150, 16, '', { size: 16 }).setDepth(501);
   let speedBtn: Phaser.GameObjects.Container | null = null;
@@ -190,14 +201,14 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
         setState(scene, { ...st, speed: next });
         refresh();
       },
-      { w: 64, h: 44, color: COLORS.panelLight, textColor: COLORS.text },
+      { w: 64, h: 44, color: 0x1a0f08, textColor: COLORS.text },
     ).setDepth(501);
   };
   for (const item of NAV.items) {
     const active = item.key === current;
     button(scene, item.x, NAV.y, item.label, () => {
       if (!active) scene.scene.start(item.key);
-    }, { w: NAV.w, h: NAV.h, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#1C1208' : COLORS.text, fontSize: 14 }).setDepth(501);
+    }, { w: NAV.w, h: NAV.h, color: active ? COLORS.warm : 0x1a0f08, textColor: active ? '#1A0F08' : '#D9C49A', fontSize: 14 }).setDepth(501);
   }
   let lastSpeed = -1;
   const refresh = () => {
