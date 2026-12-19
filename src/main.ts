@@ -8,7 +8,7 @@ import { GardenScene } from './scenes/GardenScene';
 import { HabitatScene } from './scenes/HabitatScene';
 import { MarketScene } from './scenes/MarketScene';
 import { RaceScene } from './scenes/RaceScene';
-import { GAME_HEIGHT, GAME_WIDTH, RES } from './ui/layout';
+import { GAME_HEIGHT, GAME_WIDTH, gameHeight, RES } from './ui/layout';
 import { isTestMode, persist, RESUMED_EVENT, resume } from './ui/store';
 import type { GameState } from './core/types';
 import { checkForUpdate } from './ui/update';
@@ -35,7 +35,9 @@ const game = new Phaser.Game({
   parent: 'jeu',
   backgroundColor: '#E4EBD3',
   scale: {
-    mode: Phaser.Scale.FIT,
+    // ENVELOP : remplit tout l'écran (jamais de bord) ; la hauteur du jeu est déjà calée sur l'écran,
+    // donc presque rien n'est rogné.
+    mode: Phaser.Scale.ENVELOP,
     autoCenter: Phaser.Scale.CENTER_BOTH,
     width: GAME_WIDTH * RES,
     height: GAME_HEIGHT * RES,
@@ -77,3 +79,30 @@ setTimeout(() => {
     if (s) persist(s);
   });
 }, 2000);
+
+/**
+ * Sur iPhone, la taille de l'écran disponible peut changer juste après le lancement (barre d'état,
+ * appli de l'écran d'accueil). Si la bonne hauteur de jeu n'est plus la même, on sauvegarde et on
+ * recharge pour que le jeu remplisse à nouveau l'écran (deux fois au plus par session).
+ */
+let resizeTimer = 0;
+function onScreenResize(): void {
+  clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => {
+    if (Math.abs(gameHeight() - GAME_HEIGHT) < 6) return;
+    let tries = 0;
+    try {
+      tries = Number(sessionStorage.getItem('elytra-recadrage') ?? 0);
+      if (tries >= 2) return;
+      sessionStorage.setItem('elytra-recadrage', String(tries + 1));
+    } catch {
+      return;
+    }
+    const s = game.registry.get('state') as GameState | undefined;
+    if (s) persist(s);
+    location.reload();
+  }, 400);
+}
+window.addEventListener('resize', onScreenResize);
+window.visualViewport?.addEventListener('resize', onScreenResize);
+setTimeout(onScreenResize, 1200);
