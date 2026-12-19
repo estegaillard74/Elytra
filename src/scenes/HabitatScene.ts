@@ -60,6 +60,7 @@ export class HabitatScene extends Phaser.Scene {
 
   create(): void {
     this.walkers = new Map();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.backdropGen++);
     this.foodSprites = new Map();
     this.droppingSprites = new Map();
     this.selectedFood = null;
@@ -109,6 +110,9 @@ export class HabitatScene extends Phaser.Scene {
   }
 
   /** Change d'enclos affiché (redessine tout l'écran). */
+  /** Numéro du dernier décor demandé (un décor qui arrive trop tard est ignoré). */
+  private backdropGen = 0;
+
   showEnclosure(id: string): void {
     persist(getState(this));
     this.registry.set('enclosure', id);
@@ -123,8 +127,8 @@ export class HabitatScene extends Phaser.Scene {
     const layer = this.add.container(0, 0).setDepth(350);
     const many = s.enclosures.length > 1;
     if (many) {
-      layer.add(button(this, TANK.x + 34, y, '‹', () => this.showEnclosure(s.enclosures[(index - 1 + s.enclosures.length) % s.enclosures.length].id), { w: 44, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
-      layer.add(button(this, TANK.x + 84, y, '›', () => this.showEnclosure(s.enclosures[(index + 1) % s.enclosures.length].id), { w: 44, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
+      layer.add(button(this, TANK.x + 34, y, '←', () => this.showEnclosure(s.enclosures[(index - 1 + s.enclosures.length) % s.enclosures.length].id), { w: 44, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
+      layer.add(button(this, TANK.x + 84, y, '→', () => this.showEnclosure(s.enclosures[(index + 1) % s.enclosures.length].id), { w: 44, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
     }
     const fams = [...new Set(s.insects.filter((i) => i.alive && inEnclosure(s, i, e.id)).map((i) => i.family))];
     const comfortText = fams.length ? ` · confort ${Math.round(fams.reduce((n, f) => n + comfort(e, f), 0) / fams.length)}` : '';
@@ -135,7 +139,7 @@ export class HabitatScene extends Phaser.Scene {
     layer.add([tag, name]);
     layer.add(button(this, TANK.x + TANK.w - 58, y, 'Aménager', () => {
       if (!this.sheet) openFurnish(this, this.here);
-    }, { w: 110, color: COLORS.warm, textColor: COLORS.text, fontSize: 14, noOutline: true }));
+    }, { w: 100, color: COLORS.warm, textColor: COLORS.text, fontSize: 14, noOutline: true }));
   }
 
   // ---------- Temps ----------
@@ -195,9 +199,12 @@ export class HabitatScene extends Phaser.Scene {
   /** Décor réaliste de l'enclos, meubles compris (dessiné une fois puis gardé en mémoire). */
   private loadBackdrop(e: Enclosure): void {
     const key = backdropKey(e);
+    const gen = ++this.backdropGen;
     const scale = Math.min(RES, 2);
     const show = () => {
-      if (this.sys.isActive() && this.textures.exists(key)) {
+      // pas de sys.isActive() ici : pendant create() la scène n'est pas encore « active »,
+      // et un décor déjà en mémoire (retour sur un enclos) ne s'affichait plus.
+      if (gen === this.backdropGen && this.textures.exists(key)) {
         this.add.image(SCENE.x, SCENE.y, key).setOrigin(0).setScale(1 / scale).setDepth(-1);
       }
     };
