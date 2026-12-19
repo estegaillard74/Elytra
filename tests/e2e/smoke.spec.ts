@@ -221,3 +221,51 @@ test('le bouton « Note » envoie la remarque au formulaire Google, sans quitter
   await expect(page.locator('.note-boite')).toHaveCount(0, { timeout: 5000 });
   expect(errors).toEqual([]);
 });
+
+test('« Ma partie » : copier le code de sa partie puis la recharger ailleurs', async ({ page, context, browser }) => {
+  const errors = watchErrors(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('./?test=1');
+  await page.waitForTimeout(1500);
+  // une partie reconnaissable
+  await page.evaluate(() => {
+    const g = (window as unknown as { __elytra: { registry: { get: (k: string) => { money: number }; set: (k: string, v: unknown) => void } } }).__elytra;
+    g.registry.set('state', { ...g.registry.get('state'), money: 4321 });
+  });
+  await page.mouse.click(390 - 118, 26);
+  await page.locator('.note-partie').click();
+  await expect(page.locator('.note-boite h2')).toHaveText('Ma partie');
+  await expect(page.locator('.partie-principal')).toBeEnabled();
+  const code = await page.locator('.partie-code').inputValue();
+  expect(code.startsWith('ELYTRA1.')).toBe(true);
+  await page.locator('.partie-principal').click();
+  await expect(page.locator('.partie-info')).toContainText('Code copié');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+
+  // autre « icône » : stockage vide, nouvelle partie
+  const other = await browser.newContext({ baseURL: page.url().split('?')[0] });
+  const p2 = await other.newPage();
+  const errors2 = watchErrors(p2);
+  await p2.goto('./?test=1');
+  await p2.waitForTimeout(1500);
+  await p2.mouse.click(390 - 118, 26);
+  await p2.locator('.note-partie').click();
+  await p2.locator('.partie-onglets button', { hasText: 'Charger' }).click();
+  await p2.locator('.partie-code').fill('pas un code');
+  await expect(p2.locator('.partie-info')).toContainText('ne marche pas');
+  await p2.locator('.partie-code').fill(code);
+  await expect(p2.locator('.partie-info')).toContainText('4321 pièces');
+  await p2.locator('.partie-principal').click();
+  await expect(p2.locator('.partie-principal')).toHaveText('Oui, remplacer');
+  await p2.locator('.partie-principal').click();
+  await p2.waitForLoadState('load');
+  await p2.waitForTimeout(2000);
+  const money = await p2.evaluate(() => (window as unknown as { __elytra: { registry: { get: (k: string) => { money: number }; set: (k: string, v: unknown) => void } } }).__elytra.registry.get('state').money);
+  expect(money).toBeGreaterThanOrEqual(4321);
+  const saved = await p2.evaluate(() => JSON.parse(localStorage.getItem('elytra.save.v1') as string).money);
+  expect(saved).toBeGreaterThanOrEqual(4321);
+  expect(await p2.evaluate(() => localStorage.getItem('elytra.save.avant-chargement'))).not.toBeNull();
+  expect(errors).toEqual([]);
+  expect(errors2).toEqual([]);
+  await other.close();
+});
