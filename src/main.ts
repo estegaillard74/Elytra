@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
+import { AnthillScene } from './scenes/AnthillScene';
 import { ArenaScene } from './scenes/ArenaScene';
 import { CodexScene } from './scenes/CodexScene';
 import { FightScene } from './scenes/FightScene';
@@ -31,7 +32,7 @@ const game = new Phaser.Game({
     height: GAME_HEIGHT * RES,
   },
   plugins: { scene: [{ key: 'sharpCamera', plugin: SharpCamera }] },
-  scene: [BootScene, HabitatScene, MarketScene, GardenScene, ArenaScene, RaceScene, FightScene, CodexScene],
+  scene: [BootScene, HabitatScene, MarketScene, GardenScene, AnthillScene, ArenaScene, RaceScene, FightScene, CodexScene],
 });
 
 if (isTestMode()) (window as unknown as { __elytra: Phaser.Game }).__elytra = game;

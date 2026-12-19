@@ -1,3 +1,4 @@
+import { migrateAnthill } from './anthill';
 import { recordInsect } from './codex';
 import { baseSpecies, FAMILIES, FAMILY_IDS } from './families';
 import { newEnclosure } from './enclosure';
@@ -164,6 +165,7 @@ export function migrate(s: GameState): GameState {
   renameFood(s.inventory);
   renameFood(s.visits?.gifts);
   for (const food of s.foods) if ((food.food as string) === 'grillon') food.food = 'ver';
+  migrateAnthill(s);
   return s;
 }
 

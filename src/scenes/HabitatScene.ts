@@ -385,19 +385,20 @@ export class HabitatScene extends Phaser.Scene {
   // ---------- Absence ----------
 
   private showAbsence(): void {
-    const absence = this.registry.get('absence') as { days: number; hatched: number; gift: boolean } | undefined;
+    const absence = this.registry.get('absence') as { days: number; hatched: number; gift: boolean; ants?: number } | undefined;
     if (!absence || absence.days < 0.05) return;
     this.registry.remove('absence');
     const lines = [`Pendant ton absence, ${absence.days.toFixed(1).replace('.', ',')} jours ont passé dans le bocal.`];
     lines.push(absence.hatched > 0 ? `${absence.hatched} œuf(s) ont éclos.` : 'Tes insectes ont grandi.');
     if (absence.gift) lines.push('Un vendeur t\'attend au Marché avec un cadeau.');
+    if ((absence.ants ?? 0) > 0) lines.push(`La fourmilière a grandi : ${absence.ants} fourmi(s) de plus.`);
     lines.push('Personne n\'est mort, mais ils ont faim : pense à les nourrir.');
     const c = this.add.container(0, 0).setDepth(900);
     const dim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive();
-    c.add([dim, panel(this, 30, 280, GAME_WIDTH - 60, 270)]);
+    c.add([dim, panel(this, 30, 280, GAME_WIDTH - 60, 300)]);
     c.add(label(this, 50, 300, 'Bon retour !', { serif: true, size: 24 }));
     c.add(label(this, 50, 342, lines.join('\n'), { size: 15, width: GAME_WIDTH - 100 }));
-    c.add(button(this, GAME_WIDTH / 2, 510, 'D\'accord', () => c.destroy(), { w: 160 }));
+    c.add(button(this, GAME_WIDTH / 2, 540, 'D\'accord', () => c.destroy(), { w: 160 }));
   }
 
   // ---------- Fiche ----------

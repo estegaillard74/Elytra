@@ -1,3 +1,4 @@
+import type { Anthill } from './anthill';
 import type { PersonalityId } from './personality';
 
 export type FamilyId = 'scarabee' | 'mante' | 'araignee' | 'scorpion' | 'sauteur';
@@ -227,6 +228,8 @@ export interface GameState {
   /** Amitié entre deux insectes (clé « a|b »), de 0 à 100. */
   affinities?: Record<string, number>;
   colonies?: Partial<Record<ColonyId, Colony>>;
+  /** Fourmilières (une par espèce de reine). */
+  anthills?: Anthill[];
   trophyRoom?: Trophy[];
   visits?: Visits;
   expeditions?: Expedition[];

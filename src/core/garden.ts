@@ -1,3 +1,4 @@
+import { anthillBeauty } from './anthill';
 import { beauty } from './enclosure';
 import { FAMILIES } from './families';
 import { expressed, isRareSpecies, speciesName } from './genetics';
@@ -131,7 +132,8 @@ export function collectionBeauty(s: GameState): number {
   const species = new Set(alive.map((i) => speciesName(FAMILIES[i.family], i.genome))).size;
   // les belles espèces (cétoine, orchidée, sauteuse paon…) attirent les visiteurs
   const pretty = alive.reduce((n, i) => n + speciesBeauty(i), 0);
-  return enclosures + trophies + 10 * species + pretty;
+  const colonies = (s.anthills ?? []).reduce((n, a) => n + anthillBeauty(a), 0);
+  return enclosures + trophies + 10 * species + pretty + colonies;
 }
 
 /** Visiteurs par jour : 1, plus 1 tous les 60 points de beauté (5 au plus). */
