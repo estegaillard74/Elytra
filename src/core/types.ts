@@ -79,6 +79,49 @@ export interface Insect {
   personality?: PersonalityId;
   /** Enclos où il vit (le premier si absent). */
   enclosureId?: string;
+  /** En expédition jusqu'à cette heure (vraie heure, en ms). */
+  awayUntilMs?: number;
+}
+
+export type ColonyId = 'ruche' | 'fourmiliere';
+
+export interface Colony {
+  /** Niveau de la reine (1 à 5). */
+  level: number;
+  /** Production en attente (fractionnaire). */
+  stock: number;
+}
+
+export type ExpeditionPlace = 'prairie' | 'foret' | 'mare' | 'montagne';
+
+export interface Expedition {
+  insectId: string;
+  place: ExpeditionPlace;
+  startMs: number;
+  endMs: number;
+}
+
+/** Un insecte disparu, conservé dans la salle des trophées. */
+export interface Trophy {
+  id: string;
+  name: string;
+  family: FamilyId;
+  sex: Sex;
+  species: string;
+  genome: Genome;
+  personality?: PersonalityId;
+  wins: number;
+  ageDays: number;
+  diedDay: number;
+  parents?: [string, string];
+  stats: Stats;
+}
+
+export interface Visits {
+  /** Pièces dans la tirelire. */
+  box: number;
+  gifts: Record<string, number>;
+  log: { day: number; visitors: string[]; coins: number }[];
 }
 
 export interface Enclosure {
@@ -96,7 +139,7 @@ export interface Enclosure {
   mist: number;
 }
 
-export type FoodId = 'pomme' | 'seve' | 'grillon' | 'mouche' | 'vitamine';
+export type FoodId = 'pomme' | 'seve' | 'grillon' | 'mouche' | 'vitamine' | 'miel' | 'proie';
 
 export interface Dropping {
   id: string;
@@ -154,4 +197,11 @@ export interface GameState {
   codex: Codex;
   lastSeenMs: number;
   nextId: number;
+  /** Amitié entre deux insectes (clé « a|b »), de 0 à 100. */
+  affinities?: Record<string, number>;
+  colonies?: Partial<Record<ColonyId, Colony>>;
+  trophyRoom?: Trophy[];
+  visits?: Visits;
+  expeditions?: Expedition[];
+  expeditionsDone?: number;
 }

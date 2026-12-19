@@ -151,7 +151,7 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
     const active = item.key === current;
     button(scene, item.x, NAV.y, item.label, () => {
       if (!active) scene.scene.start(item.key);
-    }, { w: NAV.w, h: NAV.h, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#1C1208' : COLORS.text, fontSize: 15 }).setDepth(501);
+    }, { w: NAV.w, h: NAV.h, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#1C1208' : COLORS.text, fontSize: 14 }).setDepth(501);
   }
   let lastSpeed = -1;
   const refresh = () => {

@@ -1,0 +1,298 @@
+import Phaser from 'phaser';
+import { FAMILIES } from '../core/families';
+import { canExplore, finishExpedition, PLACE_IDS, PLACES, startExpedition } from '../core/expedition';
+import {
+  buyColony, collectionBeauty, COLONIES, COLONY_MAX_LEVEL, colonyCapacity, colonyRate, coinsPerVisitor, emptyBox, harvest,
+  trophyBeauty, upgradeColony, visitorsPerDay,
+} from '../core/garden';
+import { stage } from '../core/lifecycle';
+import { PERSONALITIES, personalityOf } from '../core/personality';
+import { Rng } from '../core/rng';
+import type { ColonyId, GameState, Insect, Trophy } from '../core/types';
+import { ensureInsectTexture, insectImage } from '../render/textures';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
+import { act, getState } from '../ui/store';
+import { button, insectPicture, label, panel, toast, topBar } from '../ui/widgets';
+
+type Tab = 'colonies' | 'expeditions' | 'trophees' | 'visiteurs';
+const TABS: [Tab, string][] = [
+  ['colonies', 'Colonies'],
+  ['expeditions', 'Expéditions'],
+  ['trophees', 'Trophées'],
+  ['visiteurs', 'Visiteurs'],
+];
+const FOOD_NAMES: Record<string, string> = {
+  pomme: 'pomme', seve: 'sève', grillon: 'grillon', mouche: 'mouche', vitamine: 'vitamine', miel: 'miel', proie: 'insecte mort',
+};
+
+function duration(ms: number): string {
+  const min = Math.max(0, Math.ceil(ms / 60_000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return `${h} h ${String(min % 60).padStart(2, '0')}`;
+}
+
+/** Le jardin : colonies, expéditions, salle des trophées et visiteurs. */
+export class GardenScene extends Phaser.Scene {
+  private tab: Tab = 'colonies';
+  private layer: Phaser.GameObjects.Container | null = null;
+  private refreshBar: () => void = () => {};
+  private pick = 0;
+  private page = 0;
+  private sinceDraw = 0;
+
+  constructor() {
+    super('Garden');
+  }
+
+  create(): void {
+    this.layer = null;
+    this.refreshBar = topBar(this, 'Garden');
+    const s = getState(this);
+    if (s.expeditions?.some((e) => Date.now() >= e.endMs)) this.tab = 'expeditions';
+    this.draw();
+  }
+
+  update(_t: number, delta: number): void {
+    // le temps des expéditions défile
+    this.sinceDraw += delta;
+    if (this.tab === 'expeditions' && this.sinceDraw > 5000) this.draw();
+  }
+
+  private run(f: (s: GameState) => GameState, ok?: string): void {
+    if (act(this, f, (m) => toast(this, m, 760))) {
+      if (ok) toast(this, ok, 760);
+      this.refreshBar();
+      this.draw();
+    }
+  }
+
+  private draw(): void {
+    this.sinceDraw = 0;
+    this.layer?.destroy();
+    const c = this.add.container(0, 0);
+    this.layer = c;
+    const y0 = TOP_BAR_HEIGHT + 30;
+    TABS.forEach(([t, name], k) => {
+      const active = t === this.tab;
+      c.add(button(this, 51 + k * 96, y0, name, () => {
+        this.tab = t;
+        this.page = 0;
+        this.draw();
+      }, { w: 90, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 13 }));
+    });
+    const y = y0 + 36;
+    if (this.tab === 'colonies') this.drawColonies(c, y);
+    else if (this.tab === 'expeditions') this.drawExpeditions(c, y);
+    else if (this.tab === 'trophees') this.drawTrophies(c, y);
+    else this.drawVisitors(c, y);
+  }
+
+  // ---------- Colonies ----------
+
+  private drawColonies(c: Phaser.GameObjects.Container, y: number): void {
+    const s = getState(this);
+    c.add(label(this, 16, y, 'Des colonies qui travaillent pour toi, même jeu fermé. Améliore la reine pour produire plus.', { size: 13, color: COLORS.muted, width: 358 }));
+    y += 46;
+    (Object.keys(COLONIES) as ColonyId[]).forEach((id) => {
+      const kind = COLONIES[id];
+      const col = s.colonies?.[id];
+      c.add(panel(this, 12, y, GAME_WIDTH - 24, 230));
+      this.drawColonyArt(c, id, 70, y + 70, col?.level ?? 0);
+      c.add(label(this, 130, y + 14, kind.label, { serif: true, size: 20 }));
+      c.add(label(this, 130, y + 44, kind.text, { size: 12, color: COLORS.muted, width: 236 }));
+      if (!col) {
+        c.add(button(this, GAME_WIDTH / 2, y + 180, `Construire (${kind.price})`, () => this.run((x) => buyColony(x, id), `${kind.label} construite !`), { w: 240 }));
+      } else {
+        const cap = colonyCapacity(col.level);
+        c.add(label(this, 130, y + 96, `Reine niveau ${col.level}/${COLONY_MAX_LEVEL} · ${colonyRate(col.level)} ${kind.productLabel.toLowerCase()} par jour`, { size: 13, width: 236 }));
+        c.add(label(this, 130, y + 120, `En réserve : ${Math.floor(col.stock)} / ${cap}`, { size: 14, bold: true, color: col.stock >= cap ? COLORS.dangerText : COLORS.warmText }));
+        c.add(button(this, 110, y + 180, `Récolter (${Math.floor(col.stock)})`, () => this.run((x) => harvest(x, id), `${kind.productLabel} ajouté à ta nourriture !`), { w: 170, disabled: col.stock < 1 }));
+        const max = col.level >= COLONY_MAX_LEVEL;
+        c.add(button(this, 286, y + 180, max ? 'Reine au max' : `Améliorer (${200 * col.level})`, () => this.run((x) => upgradeColony(x, id), 'La reine grandit !'), { w: 160, disabled: max, color: COLORS.warm, textColor: '#1C1208', fontSize: 14 }));
+      }
+      y += 242;
+    });
+    c.add(label(this, 16, y, 'Le miel se donne aux scarabées, les insectes morts aux mantes : pose-les dans un enclos depuis l\'Habitat.', { size: 12, color: COLORS.muted, width: 358 }));
+  }
+
+  private drawColonyArt(c: Phaser.GameObjects.Container, id: ColonyId, x: number, y: number, level: number): void {
+    const g = this.add.graphics();
+    if (id === 'ruche') {
+      for (let k = 0; k < 4; k++) g.fillStyle([0xd9a441, 0xc99a5b, 0xe0b25a, 0xb8862e][k], level ? 1 : 0.35).fillEllipse(x, y + 30 - k * 16, 80 - k * 12, 22);
+      g.fillStyle(0x3b2c1b, 1).fillCircle(x, y + 30, 6);
+      for (let k = 0; k < Math.min(level * 2, 8); k++) {
+        const a = (k / 8) * Math.PI * 2;
+        g.fillStyle(0xf2c230, 1).fillEllipse(x + Math.cos(a) * 46, y - 4 + Math.sin(a) * 30, 8, 5);
+        g.fillStyle(0x222222, 1).fillRect(x + Math.cos(a) * 46 - 1, y - 6 + Math.sin(a) * 30, 2, 4);
+      }
+    } else {
+      g.fillStyle(0x7a5530, level ? 1 : 0.35).fillTriangle(x - 50, y + 44, x + 50, y + 44, x, y - 30);
+      g.fillStyle(0x2a1a0c, 1).fillEllipse(x, y + 34, 14, 10);
+      for (let k = 0; k < Math.min(level * 3, 14); k++) g.fillStyle(0x1a120a, 1).fillCircle(x - 44 + ((k * 37) % 88), y + 50 + (k % 3) * 4, 2.5);
+    }
+    c.add(g);
+  }
+
+  // ---------- Expéditions ----------
+
+  private adults(): Insect[] {
+    const s = getState(this);
+    return s.insects.filter((i) => i.alive && stage(i, FAMILIES[i.family]) === 'adulte' && !i.awayUntilMs);
+  }
+
+  private drawExpeditions(c: Phaser.GameObjects.Container, y: number): void {
+    const s = getState(this);
+    const now = Date.now();
+    const away = s.expeditions ?? [];
+    if (away.length) {
+      c.add(label(this, 16, y, 'En route', { size: 15, bold: true }));
+      y += 26;
+      for (const e of away.slice(0, 4)) {
+        const insect = s.insects.find((i) => i.id === e.insectId);
+        if (!insect) continue;
+        const back = now >= e.endMs;
+        c.add(panel(this, 12, y, GAME_WIDTH - 24, 60));
+        insectPicture(this, c, insect, 44, y + 30, 46);
+        c.add(label(this, 78, y + 10, `${insect.name} · ${PLACES[e.place].label}`, { size: 14, bold: true, width: 190 }));
+        c.add(label(this, 78, y + 32, back ? 'Rentré ! Il t\'attend.' : `Retour dans ${duration(e.endMs - now)}`, { size: 13, color: back ? COLORS.accentText : COLORS.muted }));
+        c.add(button(this, 318, y + 30, back ? 'Butin' : '…', () => {
+          let text = '';
+          if (act(this, (x) => {
+            const rng = Rng.fromState(x.rngState);
+            const r = finishExpedition(x, e.insectId, Date.now(), rng);
+            r.state.rngState = rng.state;
+            text = r.loot.text;
+            return r.state;
+          }, (m) => toast(this, m, 760))) {
+            this.refreshBar();
+            this.draw();
+            this.showLoot(text);
+          }
+        }, { w: 90, disabled: !back }));
+        y += 66;
+      }
+      y += 6;
+    }
+    const list = this.adults();
+    c.add(label(this, 16, y, 'Envoyer en expédition (le temps passe même jeu fermé, il ne risque rien)', { size: 13, color: COLORS.muted, width: 358 }));
+    y += 40;
+    if (!list.length) {
+      c.add(label(this, 16, y, 'Aucun adulte disponible.', { size: 15 }));
+      return;
+    }
+    this.pick = ((this.pick % list.length) + list.length) % list.length;
+    const me = list[this.pick];
+    const check = canExplore(s, me, now);
+    c.add(panel(this, 12, y, GAME_WIDTH - 24, 74));
+    insectPicture(this, c, me, 50, y + 37, 58);
+    c.add(label(this, 92, y + 12, `${me.name} · ${PERSONALITIES[personalityOf(me)].label}`, { size: 14, bold: true, width: 190 }));
+    c.add(label(this, 92, y + 38, check.ok ? 'Prêt à partir' : check.reason, { size: 13, color: check.ok ? COLORS.accentText : COLORS.dangerText, width: 190 }));
+    c.add(button(this, 322, y + 37, '‹ ›', () => {
+      this.pick += 1;
+      this.draw();
+    }, { w: 84, color: COLORS.panelLight, textColor: COLORS.text }));
+    y += 84;
+    if (away.length) {
+      // version courte pour laisser la place à la liste « En route »
+      PLACE_IDS.forEach((id, k) => {
+        const p = PLACES[id];
+        c.add(button(this, 102 + (k % 2) * 188, y + 28 + Math.floor(k / 2) * 62, `${p.label} · ${duration(p.minutes * 60_000)}`, () => this.run((x) => startExpedition(x, me.id, id, Date.now()), `${me.name} part vers : ${p.label.toLowerCase()} !`), { w: 178, h: 54, disabled: !check.ok, fontSize: 14 }));
+      });
+      return;
+    }
+    for (const id of PLACE_IDS) {
+      const p = PLACES[id];
+      c.add(panel(this, 12, y, GAME_WIDTH - 24, 70));
+      c.add(label(this, 26, y + 8, `${p.label} · ${duration(p.minutes * 60_000)}`, { size: 14, bold: true }));
+      c.add(label(this, 26, y + 30, `${p.text} Utile : ${p.stat}.`, { size: 11, color: COLORS.muted, width: 250 }));
+      c.add(button(this, 322, y + 35, 'Partir', () => this.run((x) => startExpedition(x, me.id, id, Date.now()), `${me.name} part vers : ${p.label.toLowerCase()} !`), { w: 84, disabled: !check.ok }));
+      y += 76;
+    }
+  }
+
+  private showLoot(text: string): void {
+    const c = this.add.container(0, 0).setDepth(900);
+    c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive());
+    c.add(panel(this, 30, 280, GAME_WIDTH - 60, 250));
+    c.add(label(this, 50, 300, 'Retour d\'expédition', { serif: true, size: 22 }));
+    const pretty = Object.entries(FOOD_NAMES).reduce((t, [k, v]) => t.replace(new RegExp(`(\\d+) ${k}\\b`, 'g'), `$1 ${v}`), text);
+    c.add(label(this, 50, 344, pretty, { size: 15, width: GAME_WIDTH - 100 }));
+    c.add(button(this, GAME_WIDTH / 2, 490, 'Super !', () => c.destroy(), { w: 160 }));
+  }
+
+  // ---------- Trophées ----------
+
+  private drawTrophies(c: Phaser.GameObjects.Container, y: number): void {
+    const s = getState(this);
+    const room = [...(s.trophyRoom ?? [])].reverse();
+    c.add(label(this, 16, y, `Salle des trophées · ${room.length} conservé(s). Chacun attire les visiteurs.`, { size: 13, color: COLORS.muted, width: 358 }));
+    y += 44;
+    if (!room.length) {
+      c.add(label(this, 16, y + 10, 'Personne pour l\'instant. Quand un insecte s\'éteint, il est conservé ici avec sa fiche : nom, victoires, parents.', { size: 14, width: 358 }));
+      return;
+    }
+    const per = 5;
+    const pages = Math.ceil(room.length / per);
+    this.page = Math.min(this.page, pages - 1);
+    room.slice(this.page * per, this.page * per + per).forEach((t) => {
+      this.trophyCard(c, t, y);
+      y += 112;
+    });
+    if (pages > 1) {
+      c.add(button(this, 100, y + 26, '‹ Avant', () => {
+        this.page = (this.page - 1 + pages) % pages;
+        this.draw();
+      }, { w: 120, color: COLORS.panelLight, textColor: COLORS.text }));
+      c.add(label(this, GAME_WIDTH / 2, y + 16, `${this.page + 1}/${pages}`, { size: 14 }).setOrigin(0.5, 0));
+      c.add(button(this, 290, y + 26, 'Après ›', () => {
+        this.page = (this.page + 1) % pages;
+        this.draw();
+      }, { w: 120, color: COLORS.panelLight, textColor: COLORS.text }));
+    }
+  }
+
+  private trophyCard(c: Phaser.GameObjects.Container, t: Trophy, y: number): void {
+    c.add(panel(this, 12, y, GAME_WIDTH - 24, 104, 0x332c22));
+    const g = this.add.graphics();
+    g.fillStyle(0x1a1510, 1).fillRoundedRect(22, y + 10, 84, 84, 10);
+    g.lineStyle(2, COLORS.warm, 1).strokeRoundedRect(22, y + 10, 84, 84, 10);
+    c.add(g);
+    ensureInsectTexture(this, FAMILIES[t.family], t.genome, 'adulte', 74).then((key) => {
+      if (c.active) c.add(insectImage(this, 64, y + 52, key));
+    });
+    const perso = t.personality ? PERSONALITIES[t.personality].label : '';
+    c.add(label(this, 118, y + 8, `${t.name} ${t.sex === 'M' ? '♂' : '♀'}`, { size: 15, bold: true, color: COLORS.warmText, width: 250 }));
+    c.add(label(this, 118, y + 30, `${t.species}${perso ? ` · ${perso}` : ''}`, { size: 12, color: COLORS.accentText, width: 250 }));
+    const lines = [
+      `${t.wins} victoire(s) · vécu ${t.ageDays} j · parti le jour ${t.diedDay + 1}`,
+      t.parents ? `Parents : ${t.parents[0]} et ${t.parents[1]}` : 'Parents inconnus',
+      `Beauté ${trophyBeauty(t)} · F ${t.stats.force} V ${t.stats.vitesse} E ${t.stats.endurance} A ${t.stats.agilite}`,
+    ];
+    c.add(label(this, 118, y + 50, lines.join('\n'), { size: 11, color: COLORS.muted, width: 252 }));
+  }
+
+  // ---------- Visiteurs ----------
+
+  private drawVisitors(c: Phaser.GameObjects.Container, y: number): void {
+    const s = getState(this);
+    const b = collectionBeauty(s);
+    const v = s.visits ?? { box: 0, gifts: {}, log: [] };
+    c.add(panel(this, 12, y, GAME_WIDTH - 24, 150));
+    c.add(label(this, 26, y + 12, `Beauté de ta collection : ${b}`, { size: 17, bold: true, color: COLORS.warmText }));
+    c.add(label(this, 26, y + 40, `${visitorsPerDay(b)} visiteur(s) par jour · environ ${coinsPerVisitor(b)} pièces chacun.\nPlus belle la collection (enclos aménagés, trophées, espèces différentes), plus il en vient.`, { size: 12, color: COLORS.muted, width: 340 }));
+    const gifts = Object.entries(v.gifts).map(([k, n]) => `${n} ${FOOD_NAMES[k] ?? k}`).join(', ');
+    c.add(label(this, 26, y + 98, `Tirelire : ${Math.floor(v.box)} pièces${gifts ? ` + cadeaux : ${gifts}` : ''}`, { size: 14, bold: true, width: 220 }));
+    c.add(button(this, 306, y + 112, 'Vider', () => this.run(emptyBox, 'Tirelire vidée !'), { w: 100, disabled: v.box < 1 && !gifts }));
+    y += 164;
+    c.add(label(this, 16, y, 'Derniers jours', { size: 15, bold: true }));
+    y += 26;
+    if (!v.log.length) c.add(label(this, 16, y, 'Les premiers visiteurs arrivent à la fin de la journée.', { size: 13, color: COLORS.muted, width: 358 }));
+    for (const entry of v.log) {
+      c.add(panel(this, 12, y, GAME_WIDTH - 24, 64));
+      c.add(label(this, 26, y + 8, `Jour ${entry.day + 1} · ${entry.coins} pièces`, { size: 14, bold: true }));
+      c.add(label(this, 26, y + 30, entry.visitors.join(', '), { size: 12, color: COLORS.muted, width: 340 }));
+      y += 70;
+    }
+  }
+}

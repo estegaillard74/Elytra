@@ -35,13 +35,13 @@ test('la sauvegarde se fait quand on quitte l\'onglet', async ({ page }) => {
 });
 
 const NAV_Y = 76;
-const NAV_X = { Habitat: 52, Market: 147, Arena: 243, Codex: 338 };
+const NAV_X = { Habitat: 42, Market: 118, Garden: 195, Arena: 272, Codex: 348 };
 
 test('naviguer entre les écrans sans erreur', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('./?test=1');
   await page.waitForTimeout(1500);
-  for (const key of ['Market', 'Arena', 'Codex', 'Habitat'] as const) {
+  for (const key of ['Market', 'Garden', 'Arena', 'Codex', 'Habitat'] as const) {
     await page.mouse.click(NAV_X[key], NAV_Y);
     await page.waitForTimeout(700);
     const active = await page.evaluate(() => (window as unknown as { __elytra: { scene: { getScenes: (a: boolean) => { sys: { settings: { key: string } } }[] } } }).__elytra.scene.getScenes(true).map((s) => s.sys.settings.key));

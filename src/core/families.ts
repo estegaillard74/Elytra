@@ -23,7 +23,7 @@ const scarabee: Family = {
   id: 'scarabee',
   label: 'Scarabées',
   baseStats: { force: 30, vitesse: 30, endurance: 30, agilite: 30 },
-  foods: ['pomme', 'seve'],
+  foods: ['pomme', 'seve', 'miel'],
   talent: 'charge',
   nocturnal: false,
   loci: [
@@ -67,7 +67,7 @@ const mante: Family = {
   id: 'mante',
   label: 'Mantes',
   baseStats: { force: 32, vitesse: 28, endurance: 24, agilite: 36 },
-  foods: ['grillon', 'mouche'],
+  foods: ['grillon', 'mouche', 'proie'],
   talent: 'eclair',
   nocturnal: false,
   loci: [

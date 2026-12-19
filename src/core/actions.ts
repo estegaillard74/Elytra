@@ -2,11 +2,13 @@ import { recordInsect } from './codex';
 import { buy, claimGift, insectValue, sell } from './economy';
 import { FAMILIES } from './families';
 import { breed, canBreed, speciesName } from './genetics';
+import { affinity, INSEPARABLE, INSEPARABLE_BABY_BONUS } from './affinity';
+import { makeTrophy } from './garden';
 import { comfortOf, enclosureOf, inEnclosure, TWINS_CHANCE, TWINS_COMFORT } from './enclosure';
 import { feed, stage, train } from './lifecycle';
 import { Rng } from './rng';
 import { makeRandomInsect, nextId } from './state';
-import type { FamilyId, FoodId, GameState, Insect, Offer, StatKey } from './types';
+import { STAT_KEYS, type FamilyId, type FoodId, type GameState, type Insect, type Offer, type StatKey } from './types';
 
 const HUNGRY_BELOW = 70;
 const NAME_MAX = 16;
@@ -50,7 +52,7 @@ export function eatNearbyFood(s: GameState): GameState {
   const out = clone(s);
   let changed = false;
   out.insects = out.insects.map((insect) => {
-    if (!insect.alive || insect.needs.faim >= HUNGRY_BELOW) return insect;
+    if (!insect.alive || insect.awayUntilMs || insect.needs.faim >= HUNGRY_BELOW) return insect;
     if (stage(insect, FAMILIES[insect.family]) === 'oeuf') return insect;
     const foods = FAMILIES[insect.family].foods;
     const home = enclosureOf(out, insect).id;
@@ -86,6 +88,8 @@ export function doBreed(s: GameState, motherId: string, fatherId: string): GameS
   const check = canBreed(a, b, out.day);
   if (!check.ok) throw new Error(check.reason);
   if (enclosureOf(out, a).id !== enclosureOf(out, b).id) throw new Error('Ils ne sont pas dans le même enclos');
+  if (a.awayUntilMs || b.awayUntilMs) throw new Error('Il est en expédition');
+  const inseparable = affinity(out, a.id, b.id) >= INSEPARABLE;
   const mother = a.sex === 'F' ? a : b;
   const father = a.sex === 'F' ? b : a;
   const home = enclosureOf(out, mother).id;
@@ -96,7 +100,11 @@ export function doBreed(s: GameState, motherId: string, fatherId: string): GameS
     // dans un enclos très confortable, parfois des jumeaux
     return cozy && rng.chance(TWINS_CHANCE) ? [first, breed(mother, father, ctx).egg] : [first];
   });
-  for (const egg of eggs) out.insects.push({ ...egg, enclosureId: home });
+  for (const egg of eggs) {
+    // bébé de parents inséparables : un peu plus fort
+    if (inseparable) for (const k of STAT_KEYS) egg.inherited[k] = Math.min(100, egg.inherited[k] + INSEPARABLE_BABY_BONUS);
+    out.insects.push({ ...egg, enclosureId: home });
+  }
   out.births += eggs.length;
   return out;
 }
@@ -134,6 +142,12 @@ export function buryDead(s: GameState): GameState {
   const dead = s.insects.filter((i) => !i.alive);
   if (dead.length === 0) return s;
   const out = clone(s);
+  // chacun entre dans la salle des trophées avec sa fiche
+  out.trophyRoom ??= [];
+  for (const insect of dead) {
+    const t = makeTrophy(out, insect.id);
+    if (t && stage(insect, FAMILIES[insect.family]) !== 'oeuf') out.trophyRoom.push(t);
+  }
   out.insects = out.insects.filter((i) => i.alive);
   for (const insect of dead) {
     const family = FAMILIES[insect.family];

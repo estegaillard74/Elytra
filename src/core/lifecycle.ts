@@ -99,6 +99,8 @@ const FOODS: Record<FoodId, { families: Family['id'][]; faim?: number; bienEtre?
   grillon: { families: ['mante'], faim: 30 },
   mouche: { families: ['mante'], faim: 15, bienEtre: 10 },
   vitamine: { families: ['scarabee', 'mante'], sante: 10 },
+  miel: { families: ['scarabee'], faim: 20, bienEtre: 15 },
+  proie: { families: ['mante'], faim: 30, sante: 5 },
 };
 
 export function feed(insect: Insect, food: FoodId): Insect {

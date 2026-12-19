@@ -14,6 +14,8 @@ export interface Fighter {
   stats: Stats;
   hasHorns: boolean;
   personality: PersonalityId;
+  /** Multiplicateur de dégâts (encouragé par un ami…). */
+  bonus?: number;
   hp: number;
   maxHp: number;
   talentCooldown: number;
@@ -65,7 +67,7 @@ export function hitChance(attacker: Fighter, defender: Fighter): number {
 }
 
 export function damage(attacker: Fighter): number {
-  return Math.round((5 + attacker.stats.force / 5) * damageFactor(attacker.personality ?? 'calme'));
+  return Math.round((5 + attacker.stats.force / 5) * damageFactor(attacker.personality ?? 'calme') * (attacker.bonus ?? 1));
 }
 
 function enemyChoice(enemy: Fighter, rng: Rng): FightAction {

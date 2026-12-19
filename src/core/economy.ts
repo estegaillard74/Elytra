@@ -118,6 +118,7 @@ export function sell(s: GameState, insectId: string): GameState {
   const insect = out.insects.find((i) => i.id === insectId);
   if (!insect) throw new Error('Insecte introuvable');
   if (!insect.alive) throw new Error('On ne vend pas un insecte mort');
+  if (insect.awayUntilMs) throw new Error('Il est en expédition');
   if (stage(insect, FAMILIES[insect.family]) !== 'adulte') throw new Error('Trop jeune pour être vendu');
   if (insect.statsHidden) throw new Error('Révèle ses statistiques avant de le vendre');
   out.money += insectValue(insect, FAMILIES[insect.family]);

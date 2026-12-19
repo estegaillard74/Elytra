@@ -11,6 +11,7 @@ import { tickOnline } from '../core/time';
 import { darkness, isAsleep } from '../core/daynight';
 import { comfort, enclosureOf, inEnclosure, moveInsect } from '../core/enclosure';
 import { PERSONALITIES, personalityOf } from '../core/personality';
+import { friendsOf, INSEPARABLE } from '../core/affinity';
 import { drawEnclosure, drawNight } from '../render/enclosureArt';
 import { openFurnish } from './furnish';
 import { STAT_KEYS, STAT_LABELS, type FoodId, type GameState, type Insect, type StatKey } from '../core/types';
@@ -24,8 +25,8 @@ const TANK = { x: 12, y: TOP_BAR_HEIGHT + 10, w: GAME_WIDTH - 24, h: 572 };
 const TRAY_Y = TANK.y + TANK.h + 12;
 const TICK_MS = 250;
 const SAVE_EVERY_MS = 10_000;
-const FOOD_KEYS: FoodId[] = ['pomme', 'seve', 'grillon', 'mouche'];
-const FOOD_LABELS: Record<FoodId, string> = { pomme: 'Pomme', seve: 'Sève', grillon: 'Grillon', mouche: 'Mouche', vitamine: 'Vitamine' };
+const FOOD_KEYS: FoodId[] = ['pomme', 'seve', 'miel', 'grillon', 'mouche', 'proie'];
+const FOOD_LABELS: Record<FoodId, string> = { pomme: 'Pomme', seve: 'Sève', grillon: 'Grillon', mouche: 'Mouche', vitamine: 'Vitamine', miel: 'Miel', proie: 'Proie' };
 const STAGE_LABELS = { oeuf: 'œuf', larve: 'larve', adulte: 'adulte' } as const;
 
 interface Walker {
@@ -50,6 +51,7 @@ export class HabitatScene extends Phaser.Scene {
   private sinceSave = 0;
   private sinceTick = 0;
   private night: Phaser.GameObjects.Graphics | null = null;
+  private announced = new Set<string>();
   /** Enclos affiché. */
   private here = '';
 
@@ -155,7 +157,14 @@ export class HabitatScene extends Phaser.Scene {
     if (!before.mantisGiftDone && s.mantisGiftDone) {
       this.time.delayedCall(2600, () => toast(this, 'Un vendeur de passage t\'offre un couple de mantes ! Va au Marché.', 600));
     }
-    for (const d of died) toast(this, `${d.name} s'est éteint… Il rejoint le carnet des ancêtres.`, 520);
+    for (const d of died) toast(this, `${d.name} s'est éteint… Il est conservé dans la salle des trophées (Jardin).`, 520);
+    const now = Date.now();
+    const back = (s.expeditions ?? []).filter((e) => e.endMs <= now && !this.announced.has(e.insectId));
+    for (const e of back) {
+      this.announced.add(e.insectId);
+      const who = s.insects.find((i) => i.id === e.insectId);
+      if (who) this.time.delayedCall(400, () => toast(this, `${who.name} est rentré d'expédition ! Son butin t'attend au Jardin.`, 600));
+    }
     this.refreshBar();
     this.syncWorld();
     if (this.sheetId) {
@@ -181,8 +190,8 @@ export class HabitatScene extends Phaser.Scene {
     const s = getState(this);
     const items: Phaser.GameObjects.GameObject[] = [];
     items.push(
-      label(this, 16, TRAY_Y, this.selectedFood ? `Touche le bocal pour poser : ${FOOD_LABELS[this.selectedFood]}` : 'Nourriture (touche puis pose dans le bocal)', {
-        size: 13,
+      label(this, 16, TRAY_Y, this.selectedFood ? `Touche l'enclos pour poser : ${FOOD_LABELS[this.selectedFood]}` : 'Nourriture : touche-la, puis touche l\'enclos', {
+        size: 12,
         color: COLORS.muted,
       }),
     );
@@ -190,12 +199,12 @@ export class HabitatScene extends Phaser.Scene {
       const count = s.inventory[food] ?? 0;
       const selected = this.selectedFood === food;
       items.push(
-        button(this, 52 + k * 95, TRAY_Y + 50, `${FOOD_LABELS[food]} ×${count}`, () => {
+        button(this, 66 + (k % 3) * 129, TRAY_Y + 46 + Math.floor(k / 3) * 48, `${FOOD_LABELS[food]} ×${count}`, () => {
           this.selectedFood = selected ? null : food;
           this.drawTray();
         }, {
-          w: 88,
-          h: 48,
+          w: 122,
+          h: 44,
           fontSize: 13,
           disabled: count === 0,
           color: selected ? COLORS.warm : COLORS.panelLight,
@@ -203,7 +212,7 @@ export class HabitatScene extends Phaser.Scene {
         }),
       );
     });
-    items.push(label(this, 16, TRAY_Y + 84, 'Touche un insecte pour sa fiche, un déchet pour nettoyer.', { size: 12, color: COLORS.muted }));
+
     this.trayLayer = this.add.container(0, 0, items).setDepth(400);
   }
 
@@ -226,7 +235,7 @@ export class HabitatScene extends Phaser.Scene {
     // seulement ce qui est dans l'enclos affiché
     const s: GameState = {
       ...all,
-      insects: all.insects.filter((i) => inEnclosure(all, i, this.here)),
+      insects: all.insects.filter((i) => inEnclosure(all, i, this.here) && !i.awayUntilMs),
       foods: all.foods.filter((f) => inEnclosure(all, f, this.here)),
       droppings: all.droppings.filter((d) => inEnclosure(all, d, this.here)),
     };
@@ -420,7 +429,9 @@ export class HabitatScene extends Phaser.Scene {
     c.add(label(this, 150, top + 62, insect.name, { serif: true, size: 21, width: 220 }));
     c.add(label(this, 150, top + 92, speciesName(family, insect.genome), { size: 14, color: COLORS.accentText, width: 220 }));
     c.add(label(this, 150, top + 114, `${sex} · ${STAGE_LABELS[st]} · ${Math.floor(insect.ageDays)} j`, { size: 14, color: COLORS.muted }));
-    c.add(label(this, 150, top + 136, insect.trophies ? `${insect.trophies} trophée(s)` : family.label.slice(0, -1), { size: 14, color: COLORS.warmText }));
+    const friend = friendsOf(s, insect)[0];
+    const friendText = friend ? ` · ${friend.value >= INSEPARABLE ? '♥♥' : '♥'} ${friend.insect.name}` : '';
+    c.add(label(this, 150, top + 136, `${insect.trophies ? `${insect.trophies} trophée(s)` : family.label.slice(0, -1)}${friendText}`, { size: 14, color: COLORS.warmText, width: 220 }));
 
     const perso = PERSONALITIES[personalityOf(insect)];
     c.add(label(this, 28, top + 158, `Caractère : ${perso.label}. ${perso.effect}`, { size: 13, color: COLORS.accentText, width: 334 }));

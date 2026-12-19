@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { FAMILIES } from '../core/families';
+import { CHEER_DAMAGE, hasFriendNearby } from '../core/affinity';
 import { ACTION_LABELS, applyFightResult, availableActions, makeFighter, resolveTurn, type FightAction, type Fighter } from '../core/fight';
 import { LEAGUE1, markCompeted } from '../core/league';
 import { Rng } from '../core/rng';
@@ -34,10 +35,11 @@ export class FightScene extends Phaser.Scene {
     if (!me) return void this.scene.start('Arena');
     act(this, (x) => markCompeted(x, me.id), () => {});
     this.player = makeFighter(me, FAMILIES[me.family]);
+    if (hasFriendNearby(s, me)) this.player.bonus = CHEER_DAMAGE;
     const foe = this.match.opponent;
     this.enemy = makeFighter(foe, FAMILIES[foe.family]);
     this.rng = new Rng((Date.now() ^ 0x27d4eb2d) >>> 0);
-    this.log = [`${this.player.name} entre dans l'arène face à ${this.enemy.name}.`];
+    this.log = [`${this.player.name} entre dans l'arène face à ${this.enemy.name}.${this.player.bonus ? ' Un ami l\'encourage : +10 % de dégâts !' : ''}`];
     this.over = false;
     this.dynamic = null;
     this.sprites = { player: null, enemy: null };

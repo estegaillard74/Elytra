@@ -5,6 +5,7 @@ import { effectiveStats } from '../core/lifecycle';
 import { drawLanes, newRace, stepRace, triggerSprint, type RaceState, type Racer } from '../core/race';
 import { Rng } from '../core/rng';
 import { nightRaceFactor } from '../core/daynight';
+import { CHEER_SPEED, friendsOf, hasFriendNearby } from '../core/affinity';
 import { personalityOf, sprintFactor } from '../core/personality';
 import type { Insect } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
@@ -50,7 +51,7 @@ export class RaceScene extends Phaser.Scene {
       name: i.name,
       stats: effectiveStats(i, FAMILIES[i.family]),
       isPlayer: k === 0,
-      speedFactor: this.match.night ? nightRaceFactor(i) : 1,
+      speedFactor: (this.match.night ? nightRaceFactor(i) : 1) * (k === 0 && hasFriendNearby(s, i) ? CHEER_SPEED : 1),
       sprintFactor: sprintFactor(personalityOf(i)),
     }));
     this.rng = new Rng((Date.now() ^ 0x5bd1e995) >>> 0);
@@ -101,7 +102,9 @@ export class RaceScene extends Phaser.Scene {
   private chooseLane(): void {
     const c = this.add.container(0, 0).setDepth(50);
     this.ui = c;
-    c.add(label(this, 16, 68, 'Choisis ton couloir : le terrain change la vitesse.', { size: 14, width: 360 }));
+    const st = getState(this);
+    const friend = hasFriendNearby(st, this.insects[0]) ? friendsOf(st, this.insects[0])[0] : undefined;
+    c.add(label(this, 16, 68, `Choisis ton couloir : le terrain change la vitesse.${friend ? `\n${friend.insect.name} l'encourage : +5 % de vitesse !` : ''}`, { size: 14, width: 360 }));
     [0, 1, 2].forEach((lane) => {
       c.add(button(this, LANE_X[lane], START_Y + 66, 'Ici', () => this.start(lane as 0 | 1 | 2), { w: 96 }));
     });
