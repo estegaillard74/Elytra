@@ -1,3 +1,4 @@
+import { anthillTick } from './anthill';
 import { economyTick } from './economy';
 import { eggIdsOf, processHatches } from './hatch';
 import { affinityTick, FRIEND_COMFORT, hasFriendNearby } from './affinity';
@@ -39,6 +40,7 @@ function comfortFor(s: GameState, insect: GameState['insects'][number]): number 
 function worldTick(s: GameState, days: number, before: number, rng: Rng): void {
   affinityTick(s, days);
   coloniesTick(s, days);
+  anthillTick(s, days);
   visitorsTick(s, Math.floor(s.day) - Math.floor(before), rng);
 }
 

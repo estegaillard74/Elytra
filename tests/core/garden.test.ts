@@ -59,9 +59,10 @@ describe('colonies', () => {
   });
   it('la production continue jeu fermé', () => {
     let s = newGame(1, 0);
-    s = buyColony(s, 'fourmiliere');
+    s.money = 1000;
+    s = buyColony(s, 'ruche');
     s = applyOffline(s, 3_600_000).state; // 1 h = 2 jours
-    expect(s.colonies!.fourmiliere!.stock).toBeCloseTo(4);
+    expect(s.colonies!.ruche!.stock).toBeCloseTo(4);
   });
 });
 

@@ -1,3 +1,4 @@
+import { migrateAnthill } from './anthill';
 import { recordInsect } from './codex';
 import { FAMILIES } from './families';
 import { newEnclosure } from './enclosure';
@@ -135,6 +136,7 @@ export function migrate(s: GameState): GameState {
   for (const insect of s.insects) {
     insect.personality ??= personalityFromId(insect.id);
   }
+  migrateAnthill(s);
   return s;
 }
 
