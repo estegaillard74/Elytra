@@ -510,7 +510,7 @@ export class HabitatScene extends Phaser.Scene {
     for (const [name, value, color] of needs) {
       c.add(label(this, 28, y - 4, name, { size: 14 }));
       c.add(gauge(this, 120, y, 240, value, color));
-      y += 24;
+      y += 22;
     }
     y += 8;
     const stats = effectiveStats(insect, family);
@@ -522,7 +522,7 @@ export class HabitatScene extends Phaser.Scene {
         c.add(gauge(this, 120, y + 4, 180, stats[key], COLORS.accent));
         c.add(label(this, 310, y, `${stats[key]}${insect.training[key] ? ` (+${insect.training[key]})` : ''}`, { size: 14, bold: true }));
       }
-      y += 24;
+      y += 22;
     }
     if (insect.statsHidden) {
       c.add(label(this, 28, y, s.loupe ? 'Statistiques inconnues.' : `Statistiques inconnues : observe-le ${Math.max(0, Math.ceil(3 - insect.observedDays))} jour(s) ou achète la loupe.`, { size: 13, color: COLORS.muted, width: 330 }));
@@ -539,17 +539,19 @@ export class HabitatScene extends Phaser.Scene {
         const text = hidden === a.id ? 'caché : même' : `caché : ${findAllele(locus, hidden).label}`;
         c.add(label(this, 230, y, text, { size: 13, color: hidden === a.id ? COLORS.muted : COLORS.accentText }).setFontStyle('italic'));
       }
-      y += 21;
+      y += 20;
     }
-    c.add(label(this, 28, y + 2, `Pouvoir : ${sp.powerText}`, { size: 13, color: COLORS.warmText, width: 334 }));
-    y += 36;
-    c.add(
-      label(this, 28, y + 2, s.microscope
-        ? 'Microscope : à droite, la version cachée de chaque gène. Elle peut passer au bébé !'
-        : 'Microscope (Marché, après 3 naissances) : montrera ici les versions cachées.', { size: 12, color: COLORS.muted, width: 334 }),
-    );
-
+    const power = label(this, 28, y + 2, `Pouvoir : ${sp.powerText}`, { size: 13, color: COLORS.warmText, width: 334 });
+    c.add(power);
+    y += power.height + 10;
+    // boutons en bas de la fiche, jamais par-dessus le texte
     const by = GAME_HEIGHT - 132;
+    const hint = s.microscope
+      ? 'Microscope : à droite, la version cachée de chaque gène. Elle peut passer au bébé !'
+      : 'Microscope (Marché, après 3 naissances) : montrera ici les versions cachées.';
+    const hintLabel = label(this, 28, y, hint, { size: 12, color: COLORS.muted, width: 334 });
+    if (y + hintLabel.height <= by - 30) c.add(hintLabel);
+    else hintLabel.destroy();
     const alive = insect.alive;
     const vit = s.inventory.vitamine ?? 0;
     const row1: [string, () => void, boolean][] = [
