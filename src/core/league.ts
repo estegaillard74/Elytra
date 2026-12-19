@@ -4,7 +4,7 @@ import { Rng } from './rng';
 import { makeRandomInsect } from './state';
 import { STAT_KEYS, type FamilyId, type GameState, type Insect } from './types';
 
-export const LEAGUE1 = { raceReward: 60, fightReward: 80, minStat: 25, maxStat: 45, minHealth: 30 };
+export const LEAGUE1 = { nightRaceReward: 90, raceReward: 60, fightReward: 80, minStat: 25, maxStat: 45, minHealth: 30 };
 
 const RACE_NAMES = ['Brindille', 'Comète', 'Fusée des talus'];
 const FIGHT_NAMES = ['Caillou', 'Grand Rouge', 'Mâchoire'];

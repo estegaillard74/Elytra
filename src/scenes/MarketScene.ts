@@ -6,7 +6,7 @@ import { speciesName } from '../core/genetics';
 import type { Insect, Offer } from '../core/types';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState } from '../ui/store';
-import { button, insectPicture, label, panel, statLine, toast, topBar } from '../ui/widgets';
+import { button, insectPicture, label, panel, personalityLabel, statLine, toast, topBar } from '../ui/widgets';
 
 type Tab = 'boutique' | 'vendeur';
 
@@ -118,6 +118,7 @@ export class MarketScene extends Phaser.Scene {
     insectPicture(this, c, insect, 54, y + 44, 70, mystery);
     const title = mystery ? `Mystère · ${family.label.slice(0, -1)}` : speciesName(family, insect.genome);
     c.add(label(this, 98, y + 10, `${title} ${insect.sex === 'M' ? '♂' : '♀'}`, { size: 15, bold: true, width: 170, color: mystery ? COLORS.warmText : COLORS.text }));
+    c.add(label(this, 98, y + 32, personalityLabel(insect), { size: 12, color: COLORS.accentText }));
     c.add(label(this, 98, y + 52, statLine(insect), { size: 12, color: COLORS.muted, width: 170 }));
     c.add(button(this, 322, y + 44, `Acheter\n${price}`, onBuy, { w: 92, h: 60, fontSize: 14 }));
   }

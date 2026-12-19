@@ -1,3 +1,5 @@
+import type { PersonalityId } from './personality';
+
 export type FamilyId = 'scarabee' | 'mante';
 export type Sex = 'M' | 'F';
 export type StatKey = 'force' | 'vitesse' | 'endurance' | 'agilite';
@@ -41,6 +43,8 @@ export interface Family {
   baseStats: Stats;
   foods: string[];
   talent: 'charge' | 'eclair';
+  /** Vit la nuit (dort le jour). */
+  nocturnal: boolean;
   species: Species[];
 }
 
@@ -71,6 +75,25 @@ export interface Insect {
   parents?: [string, string];
   /** Jour (entier) de sa dernière course ou de son dernier combat. */
   lastMatchDay?: number;
+  /** Caractère, hérité des parents (absent dans les très vieilles sauvegardes). */
+  personality?: PersonalityId;
+  /** Enclos où il vit (le premier si absent). */
+  enclosureId?: string;
+}
+
+export interface Enclosure {
+  id: string;
+  kind: 'bocal' | 'terrarium' | 'serre';
+  name: string;
+  substrat: string;
+  plants: string[];
+  decor: string[];
+  /** Lampe chauffante installée, et sa température (°C). */
+  lamp: boolean;
+  heat: number;
+  /** Brumisateur installé, et l'humidité qu'il ajoute. */
+  mister: boolean;
+  mist: number;
 }
 
 export type FoodId = 'pomme' | 'seve' | 'grillon' | 'mouche' | 'vitamine';
@@ -79,6 +102,7 @@ export interface Dropping {
   id: string;
   x: number;
   y: number;
+  enclosureId?: string;
 }
 
 export interface PlacedFood {
@@ -86,6 +110,7 @@ export interface PlacedFood {
   food: FoodId;
   x: number;
   y: number;
+  enclosureId?: string;
 }
 
 export interface Offer {
@@ -116,6 +141,7 @@ export interface GameState {
   speed: 1 | 2 | 4;
   money: number;
   insects: Insect[];
+  enclosures: Enclosure[];
   foods: PlacedFood[];
   droppings: Dropping[];
   inventory: Record<string, number>;

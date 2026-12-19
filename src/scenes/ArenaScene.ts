@@ -2,10 +2,11 @@ import Phaser from 'phaser';
 import { FAMILIES } from '../core/families';
 import { canCompete, leagueOpponents, LEAGUE1 } from '../core/league';
 import { stage } from '../core/lifecycle';
+import { isNight } from '../core/daynight';
 import type { Insect } from '../core/types';
 import { COLORS, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { getState } from '../ui/store';
-import { button, insectPicture, label, panel, statLine, toast, topBar } from '../ui/widgets';
+import { button, insectPicture, label, panel, personalityLabel, statLine, toast, topBar } from '../ui/widgets';
 
 export interface Match {
   kind: 'race' | 'fight';
@@ -13,6 +14,9 @@ export interface Match {
   opponent: Insect;
   others: Insect[];
   bet: number;
+  /** Course de nuit : les insectes de nuit sont avantagés, le gain est plus gros. */
+  night?: boolean;
+  reward?: number;
 }
 
 const BETS = [0, 10, 25, 50, 100];
@@ -57,7 +61,7 @@ export class ArenaScene extends Phaser.Scene {
     insectPicture(this, c, me, 64, y + 56, 76);
     c.add(label(this, 112, y + 10, `${me.name} ${me.sex === 'M' ? '♂' : '♀'}`, { size: 16, bold: true, width: 170 }));
     c.add(label(this, 112, y + 34, statLine(me), { size: 12, color: COLORS.muted, width: 170 }));
-    c.add(label(this, 112, y + 70, check.ok ? `Santé ${Math.round(me.needs.sante)} · prêt !` : check.reason, { size: 13, color: check.ok ? COLORS.accentText : COLORS.dangerText, width: 170 }));
+    c.add(label(this, 112, y + 70, `${check.ok ? `Santé ${Math.round(me.needs.sante)} · prêt !` : check.reason}\n${personalityLabel(me)}`, { size: 13, color: check.ok ? COLORS.accentText : COLORS.dangerText, width: 170 }));
     c.add(button(this, 312, y + 30, '‹ ›', () => {
       this.pick += 1;
       this.draw();
@@ -82,7 +86,9 @@ export class ArenaScene extends Phaser.Scene {
           const now = getState(this);
           const ok = canCompete(now, me.id);
           if (!ok.ok) return toast(this, ok.reason, 760);
-          const match: Match = { kind, insectId: me.id, opponent: foe, others: foes.filter((f) => f !== foe), bet: Math.min(BETS[this.betIndex], now.money) };
+          const night = kind === 'race' && isNight(now.day);
+          const reward = kind === 'fight' ? LEAGUE1.fightReward : night ? LEAGUE1.nightRaceReward : LEAGUE1.raceReward;
+          const match: Match = { kind, insectId: me.id, opponent: foe, others: foes.filter((f) => f !== foe), bet: Math.min(BETS[this.betIndex], now.money), night, reward };
           this.registry.set('match', match);
           this.scene.start(kind === 'race' ? 'Race' : 'Fight');
         }, { w: 92, fontSize: 14, disabled: !check.ok }));
@@ -90,7 +96,9 @@ export class ArenaScene extends Phaser.Scene {
       });
       y += 6;
     };
-    section('Courses', LEAGUE1.raceReward, league.race, 'race');
+    // la nuit, les courses deviennent des courses de nuit (gain plus gros, insectes de nuit avantagés)
+    if (isNight(s.day)) section('☾ Courses de nuit', LEAGUE1.nightRaceReward, league.race, 'race');
+    else section('Courses', LEAGUE1.raceReward, league.race, 'race');
     section('Combats', LEAGUE1.fightReward, league.fight, 'fight');
   }
 }

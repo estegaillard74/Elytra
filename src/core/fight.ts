@@ -1,6 +1,7 @@
 import { FAMILIES } from './families';
 import { clamp, expressed } from './genetics';
 import { effectiveStats } from './lifecycle';
+import { damageFactor, dodgeFactor, personalityOf, type PersonalityId } from './personality';
 import type { Rng } from './rng';
 import type { Family, FamilyId, GameState, Insect, Stats } from './types';
 
@@ -12,6 +13,7 @@ export interface Fighter {
   family: FamilyId;
   stats: Stats;
   hasHorns: boolean;
+  personality: PersonalityId;
   hp: number;
   maxHp: number;
   talentCooldown: number;
@@ -41,6 +43,7 @@ export function makeFighter(insect: Insect, family: Family): Fighter {
     family: family.id,
     stats,
     hasHorns: family.id === 'scarabee' && expressed(family, insect.genome).cornes?.id !== 'aucune',
+    personality: personalityOf(insect),
     hp: maxHp,
     maxHp,
     talentCooldown: 0,
@@ -62,7 +65,7 @@ export function hitChance(attacker: Fighter, defender: Fighter): number {
 }
 
 export function damage(attacker: Fighter): number {
-  return Math.round(5 + attacker.stats.force / 5);
+  return Math.round((5 + attacker.stats.force / 5) * damageFactor(attacker.personality ?? 'calme'));
 }
 
 function enemyChoice(enemy: Fighter, rng: Rng): FightAction {
@@ -77,7 +80,7 @@ function enemyChoice(enemy: Fighter, rng: Rng): FightAction {
 function strike(a: Fighter, d: Fighter, aAction: FightAction, dAction: FightAction, rng: Rng, log: string[]): void {
   if (aAction === 'esquiver' || aAction === 'defendre') return;
   let chance = hitChance(a, d);
-  if (dAction === 'esquiver') chance *= DODGE_FACTOR;
+  if (dAction === 'esquiver') chance *= d.personality ? dodgeFactor(d.personality) : DODGE_FACTOR;
   const isTalent = aAction === 'talent';
   const charge = isTalent && FAMILIES[a.family].talent === 'charge';
   const blows = isTalent && FAMILIES[a.family].talent === 'eclair' ? 2 : 1;

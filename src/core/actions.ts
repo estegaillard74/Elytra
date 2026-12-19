@@ -2,6 +2,7 @@ import { recordInsect } from './codex';
 import { buy, claimGift, insectValue, sell } from './economy';
 import { FAMILIES } from './families';
 import { breed, canBreed, speciesName } from './genetics';
+import { comfortOf, enclosureOf, inEnclosure, TWINS_CHANCE, TWINS_COMFORT } from './enclosure';
 import { feed, stage, train } from './lifecycle';
 import { Rng } from './rng';
 import { makeRandomInsect, nextId } from './state';
@@ -36,11 +37,11 @@ function recordArrivals(s: GameState, before: Set<string>): GameState {
   return s;
 }
 
-export function placeFood(s: GameState, food: FoodId, x: number, y: number): GameState {
+export function placeFood(s: GameState, food: FoodId, x: number, y: number, enclosureId?: string): GameState {
   if ((s.inventory[food] ?? 0) < 1) throw new Error(`Plus de ${food}`);
   const out = clone(s);
   out.inventory[food] -= 1;
-  out.foods.push({ id: nextId(out, 'f'), food, x, y });
+  out.foods.push({ id: nextId(out, 'f'), food, x, y, enclosureId: enclosureId ?? out.enclosures[0].id });
   return out;
 }
 
@@ -52,7 +53,8 @@ export function eatNearbyFood(s: GameState): GameState {
     if (!insect.alive || insect.needs.faim >= HUNGRY_BELOW) return insect;
     if (stage(insect, FAMILIES[insect.family]) === 'oeuf') return insect;
     const foods = FAMILIES[insect.family].foods;
-    const index = out.foods.findIndex((f) => foods.includes(f.food) || f.food === 'vitamine');
+    const home = enclosureOf(out, insect).id;
+    const index = out.foods.findIndex((f) => (foods.includes(f.food) || f.food === 'vitamine') && inEnclosure(out, f, home));
     if (index < 0) return insect;
     const [food] = out.foods.splice(index, 1);
     changed = true;
@@ -83,18 +85,19 @@ export function doBreed(s: GameState, motherId: string, fatherId: string): GameS
   const b = find(out, fatherId);
   const check = canBreed(a, b, out.day);
   if (!check.ok) throw new Error(check.reason);
+  if (enclosureOf(out, a).id !== enclosureOf(out, b).id) throw new Error('Ils ne sont pas dans le même enclos');
   const mother = a.sex === 'F' ? a : b;
   const father = a.sex === 'F' ? b : a;
-  const { egg } = withRng(out, (rng) =>
-    breed(mother, father, {
-      rng,
-      today: out.day,
-      mutationChance: out.mutationChance[mother.family],
-      newId: () => nextId(out, 'i'),
-    }),
-  );
-  out.insects.push(egg);
-  out.births += 1;
+  const home = enclosureOf(out, mother).id;
+  const cozy = comfortOf(out, mother) >= TWINS_COMFORT;
+  const eggs = withRng(out, (rng) => {
+    const ctx = { rng, today: out.day, mutationChance: out.mutationChance[mother.family], newId: () => nextId(out, 'i') };
+    const first = breed(mother, father, ctx).egg;
+    // dans un enclos très confortable, parfois des jumeaux
+    return cozy && rng.chance(TWINS_CHANCE) ? [first, breed(mother, father, ctx).egg] : [first];
+  });
+  for (const egg of eggs) out.insects.push({ ...egg, enclosureId: home });
+  out.births += eggs.length;
   return out;
 }
 

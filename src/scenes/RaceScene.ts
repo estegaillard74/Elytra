@@ -4,6 +4,8 @@ import { applyRaceResult, LEAGUE1, markCompeted } from '../core/league';
 import { effectiveStats } from '../core/lifecycle';
 import { drawLanes, newRace, stepRace, triggerSprint, type RaceState, type Racer } from '../core/race';
 import { Rng } from '../core/rng';
+import { nightRaceFactor } from '../core/daynight';
+import { personalityOf, sprintFactor } from '../core/personality';
 import type { Insect } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
@@ -43,7 +45,14 @@ export class RaceScene extends Phaser.Scene {
     const me = s.insects.find((i) => i.id === this.match.insectId);
     if (!me) return void this.scene.start('Arena');
     this.insects = [me, this.match.opponent, ...this.match.others.slice(0, 1)];
-    this.racers = this.insects.map((i, k) => ({ id: i.id, name: i.name, stats: effectiveStats(i, FAMILIES[i.family]), isPlayer: k === 0 }));
+    this.racers = this.insects.map((i, k) => ({
+      id: i.id,
+      name: i.name,
+      stats: effectiveStats(i, FAMILIES[i.family]),
+      isPlayer: k === 0,
+      speedFactor: this.match.night ? nightRaceFactor(i) : 1,
+      sprintFactor: sprintFactor(personalityOf(i)),
+    }));
     this.rng = new Rng((Date.now() ^ 0x5bd1e995) >>> 0);
     this.lanes = drawLanes(this.rng);
     this.race = null;
@@ -72,7 +81,7 @@ export class RaceScene extends Phaser.Scene {
     });
     g.lineStyle(4, 0xffffff, 0.9).lineBetween(16, FINISH_Y, GAME_WIDTH - 16, FINISH_Y);
     g.lineStyle(2, 0xffffff, 0.5).lineBetween(16, START_Y + 30, GAME_WIDTH - 16, START_Y + 30);
-    label(this, 16, 14, `Course · ${this.match.opponent.name}`, { serif: true, size: 22 });
+    label(this, 16, 14, `${this.match.night ? 'Course de nuit' : 'Course'} · ${this.match.opponent.name}`, { serif: true, size: 22 });
     label(this, 16, 46, this.match.bet ? `Mise : ${this.match.bet}` : 'Sans mise', { size: 14, color: COLORS.muted });
   }
 
@@ -130,6 +139,10 @@ export class RaceScene extends Phaser.Scene {
     if (this.race.finished.includes(this.racers[0].id) || this.race.finished.length === this.racers.length || this.race.time > 60) this.finish();
   }
 
+  private reward(): number {
+    return this.match.reward ?? LEAGUE1.raceReward;
+  }
+
   private finish(): void {
     if (!this.race) return;
     this.done = true;
@@ -137,14 +150,14 @@ export class RaceScene extends Phaser.Scene {
     const place = this.race.finished.indexOf(this.racers[0].id) + 1 || this.racers.length;
     const won = place === 1;
     const bet = Math.min(this.match.bet, getState(this).money);
-    act(this, (s) => applyRaceResult(s, this.match.insectId, won, LEAGUE1.raceReward, bet), (m) => toast(this, m));
+    act(this, (s) => applyRaceResult(s, this.match.insectId, won, this.reward(), bet), (m) => toast(this, m));
     this.ui?.destroy();
     const c = this.add.container(0, 0).setDepth(100);
     c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
     c.add(panel(this, 30, 300, GAME_WIDTH - 60, 230));
     c.add(label(this, 50, 320, won ? 'Victoire !' : `${place}ᵉ place`, { serif: true, size: 28, color: won ? COLORS.warmText : COLORS.text }));
     const lines = won
-      ? [`+${LEAGUE1.raceReward} pièces`, bet ? `Mise gagnée : +${bet}` : '', 'Un trophée de plus !']
+      ? [`+${this.reward()} pièces`, bet ? `Mise gagnée : +${bet}` : '', 'Un trophée de plus !']
       : ['Pas cette fois.', bet ? `Mise perdue : −${bet}` : '', 'Entraîne sa vitesse et son endurance.'];
     c.add(label(this, 50, 370, lines.filter(Boolean).join('\n'), { size: 16, width: 290 }));
     c.add(button(this, GAME_WIDTH / 2, 490, 'Retour à l\'arène', () => this.scene.start('Arena'), { w: 220 }));

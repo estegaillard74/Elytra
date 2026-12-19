@@ -6,6 +6,10 @@ export interface Racer {
   name: string;
   stats: Stats;
   isPlayer: boolean;
+  /** Multiplicateur de vitesse (course de nuit, amis côte à côte…). 1 par défaut. */
+  speedFactor?: number;
+  /** Multiplicateur de la puissance du sprint (caractère fonceur). 1 par défaut. */
+  sprintFactor?: number;
 }
 
 export interface RaceState {
@@ -82,10 +86,10 @@ export function stepRace(r: RaceState, racers: Racer[], dt: number, _rng: Rng): 
   if (!out.sprintUsed) out.sprintGauge = Math.min(1, out.sprintGauge + dt / SPRINT_FILL_S);
   racers.forEach((racer, i) => {
     if (out.finished.includes(racer.id)) return;
-    let speed = baseSpeed(racer.stats, out.lanes[out.laneOf[i]]);
+    let speed = baseSpeed(racer.stats, out.lanes[out.laneOf[i]]) * (racer.speedFactor ?? 1);
     if (out.positions[i] > TIRED_AFTER_M && racer.stats.endurance < TIRED_ENDURANCE) speed *= TIRED_FACTOR;
     if (racer.isPlayer) {
-      if (out.sprintLeft > 0) speed *= 1 + SPRINT_BONUS * out.sprintPower;
+      if (out.sprintLeft > 0) speed *= 1 + SPRINT_BONUS * out.sprintPower * (racer.sprintFactor ?? 1);
     } else {
       const at = out.aiSprintAt[i];
       if (at !== null && out.positions[i] >= at) {
@@ -93,7 +97,7 @@ export function stepRace(r: RaceState, racers: Racer[], dt: number, _rng: Rng): 
         out.aiSprintLeft[i] = SPRINT_S;
       }
       if (out.aiSprintLeft[i] > 0) {
-        speed *= 1 + SPRINT_BONUS * AI_SPRINT_POWER;
+        speed *= 1 + SPRINT_BONUS * AI_SPRINT_POWER * (racer.sprintFactor ?? 1);
         out.aiSprintLeft[i] = Math.max(0, out.aiSprintLeft[i] - dt);
       }
     }

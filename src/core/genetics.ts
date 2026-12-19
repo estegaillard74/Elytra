@@ -1,4 +1,5 @@
 import { FAMILIES } from './families';
+import { inheritPersonality, personalityOf } from './personality';
 import type { Rng } from './rng';
 import { STAT_KEYS, type Allele, type Family, type Genome, type Insect, type Locus, type Stats } from './types';
 
@@ -128,6 +129,7 @@ export function breed(
     trophies: 0,
     alive: true,
     parents: [mother.id, father.id],
+    personality: inheritPersonality(personalityOf(mother), personalityOf(father), rng),
   };
   return { egg, mutated };
 }

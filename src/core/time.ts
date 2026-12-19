@@ -1,5 +1,6 @@
 import { economyTick } from './economy';
 import { eggIdsOf, processHatches } from './hatch';
+import { comfortRate, comfortOf, enclosureOf, inEnclosure } from './enclosure';
 import { advanceInsect, stage } from './lifecycle';
 import { FAMILIES } from './families';
 import { Rng } from './rng';
@@ -17,6 +18,12 @@ function clone(s: GameState): GameState {
   return structuredClone(s);
 }
 
+/** Nombre de déchets dans l'enclos de l'insecte. */
+function droppingsNear(s: GameState, insect: { enclosureId?: string }): number {
+  const id = enclosureOf(s, insect).id;
+  return s.droppings.filter((d) => inEnclosure(s, d, id)).length;
+}
+
 /** Fait avancer la partie pendant qu'on joue. */
 export function tickOnline(s: GameState, realMs: number, testMode: boolean): GameState {
   const out = clone(s);
@@ -24,15 +31,19 @@ export function tickOnline(s: GameState, realMs: number, testMode: boolean): Gam
   const days = (realMs * out.speed * (testMode ? TEST_SPEED : 1)) / DAY_MS;
   const before = out.day;
   const eggs = eggIdsOf(out);
+  out.insects = out.insects.map((i) => advanceInsect(i, days, {
+    offline: false,
+    droppings: droppingsNear(out, i),
+    day: before,
+    comfort: comfortRate(comfortOf(out, i)),
+  }));
   out.day += days;
-  const droppings = out.droppings.length;
-  out.insects = out.insects.map((i) => advanceInsect(i, days, { offline: false, droppings }));
   const fullDays = Math.floor(out.day) - Math.floor(before);
   const rng = Rng.fromState(out.rngState);
   if (fullDays > 0) {
     const adults = out.insects.filter((i) => i.alive && stage(i, FAMILIES[i.family]) === 'adulte');
     for (let d = 0; d < fullDays; d++) {
-      for (let k = 0; k < adults.length; k++) out.droppings.push({ id: nextId(out, 'd'), ...randomSpot(rng) });
+      for (const adult of adults) out.droppings.push({ id: nextId(out, 'd'), ...randomSpot(rng), enclosureId: enclosureOf(out, adult).id });
     }
   }
   economyTick(out, days, rng);
@@ -49,9 +60,12 @@ export function applyOffline(s: GameState, nowMs: number): { state: GameState; d
   out.lastSeenMs = Math.max(out.lastSeenMs, nowMs);
   if (days > 0) {
     const eggs = eggIdsOf(out);
+    out.insects = out.insects.map((i) => advanceInsect(i, days, {
+      offline: true,
+      droppings: droppingsNear(out, i),
+      comfort: comfortRate(comfortOf(out, i)),
+    }));
     out.day += days;
-    const droppings = out.droppings.length;
-    out.insects = out.insects.map((i) => advanceInsect(i, days, { offline: true, droppings }));
     const rng = Rng.fromState(out.rngState);
     economyTick(out, days, rng);
     const hatched = processHatches(out, eggs, rng);

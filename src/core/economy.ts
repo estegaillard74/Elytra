@@ -11,8 +11,6 @@ export const SHOP_ITEMS: Record<string, { label: string; price: number }> = {
   grillon: { label: 'Grillon', price: 10 },
   mouche: { label: 'Mouche', price: 8 },
   vitamine: { label: 'Vitamine', price: 20 },
-  branche: { label: 'Branche', price: 40 },
-  ecorce: { label: 'Écorce', price: 40 },
   loupe: { label: 'Loupe', price: 80 },
   microscope: { label: 'Microscope', price: 300 },
 };
