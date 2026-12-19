@@ -20,26 +20,29 @@ function renderResolution(): number {
  * Les enclos, eux, ont un décor réaliste et lumineux (render/habitatBackdrop.ts).
  */
 export const COLORS = {
-  bg: 0x24150c,
-  panel: 0x1e3b2f,
-  panelLight: 0x3a2414,
-  line: 0x8a6a2e,
-  text: '#F1E4C6',
-  muted: '#C4AE86',
-  accent: 0xd8b76a,
-  accentText: '#E8C87E',
-  warm: 0xc9a45c,
-  warmText: '#E8C87E',
-  danger: 0xa8432a,
-  dangerText: '#F2A488',
-  faim: 0xe2b04a,
-  bienEtre: 0x7fb2d9,
-  sante: 0x6fbf8e,
+  bg: 0xe4ebd3,
+  panel: 0xfafbf3,
+  panelLight: 0xeef2e1,
+  line: 0xc8d3b0,
+  text: '#1F2E1A',
+  muted: '#5E6B52',
+  accent: 0x8fa98a,
+  accentText: '#4E6B47',
+  warm: 0x8fa98a,
+  warmText: '#4E6B47',
+  danger: 0xd2553f,
+  dangerText: '#B83A26',
+  faim: 0xe0a030,
+  bienEtre: 0x3f7fb0,
+  sante: 0x3f8a5a,
+  moss: 0x2c4a23,
+  /** Texte posé sur un bouton principal (accent / warm). */
+  onAccent: '#1F2E1A',
 };
 
-/** Polices chargées depuis Google Fonts (index.html) ; repli sur celles du téléphone. */
-export const FONT = 'Karla, -apple-system, "Helvetica Neue", Arial, sans-serif';
-export const SERIF = '"Cormorant Garamond", Georgia, "Times New Roman", serif';
+/** Police du jeu (fichiers dans public/fonts, déclarés dans index.html) ; repli sur celle du téléphone. */
+export const FONT = '"Bricolage Grotesque", -apple-system, "Helvetica Neue", Arial, sans-serif';
+export const SERIF = FONT;
 
 /** Boutons de navigation de la barre du haut (centres), fixes pour les tests de bout en bout. */
 export const NAV = {

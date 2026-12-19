@@ -60,6 +60,7 @@ export class HabitatScene extends Phaser.Scene {
 
   create(): void {
     this.walkers = new Map();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.backdropGen++);
     this.foodSprites = new Map();
     this.droppingSprites = new Map();
     this.selectedFood = null;
@@ -109,6 +110,9 @@ export class HabitatScene extends Phaser.Scene {
   }
 
   /** Change d'enclos affiché (redessine tout l'écran). */
+  /** Numéro du dernier décor demandé (un décor qui arrive trop tard est ignoré). */
+  private backdropGen = 0;
+
   showEnclosure(id: string): void {
     persist(getState(this));
     this.registry.set('enclosure', id);
@@ -123,20 +127,19 @@ export class HabitatScene extends Phaser.Scene {
     const layer = this.add.container(0, 0).setDepth(350);
     const many = s.enclosures.length > 1;
     if (many) {
-      layer.add(button(this, TANK.x + 34, y, '‹', () => this.showEnclosure(s.enclosures[(index - 1 + s.enclosures.length) % s.enclosures.length].id), { w: 44, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
-      layer.add(button(this, TANK.x + 84, y, '›', () => this.showEnclosure(s.enclosures[(index + 1) % s.enclosures.length].id), { w: 44, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
+      layer.add(button(this, TANK.x + 34, y, '←', () => this.showEnclosure(s.enclosures[(index - 1 + s.enclosures.length) % s.enclosures.length].id), { w: 44, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
+      layer.add(button(this, TANK.x + 84, y, '→', () => this.showEnclosure(s.enclosures[(index + 1) % s.enclosures.length].id), { w: 44, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
     }
     const fams = [...new Set(s.insects.filter((i) => i.alive && inEnclosure(s, i, e.id)).map((i) => i.family))];
     const comfortText = fams.length ? ` · confort ${Math.round(fams.reduce((n, f) => n + comfort(e, f), 0) / fams.length)}` : '';
     const name = label(this, TANK.x + (many ? 120 : 22), y - 9, `${e.name}${comfortText}`, { size: 14, bold: true, color: COLORS.text });
-    // étiquette sombre bordée de laiton, lisible sur un décor clair
+    // étiquette claire en pilule, lisible sur le décor
     const tag = this.add.graphics();
-    tag.fillStyle(0x1a0f08, 0.78).fillRoundedRect(name.x - 10, y - 16, name.width + 20, 32, 6);
-    tag.lineStyle(1, COLORS.warm, 0.9).strokeRoundedRect(name.x - 10, y - 16, name.width + 20, 32, 6);
+    tag.fillStyle(0xfafbf3, 0.92).fillRoundedRect(name.x - 12, y - 16, name.width + 24, 32, 16);
     layer.add([tag, name]);
     layer.add(button(this, TANK.x + TANK.w - 58, y, 'Aménager', () => {
       if (!this.sheet) openFurnish(this, this.here);
-    }, { w: 100, color: COLORS.warm, textColor: '#1C1208', fontSize: 14 }));
+    }, { w: 100, color: COLORS.warm, textColor: COLORS.text, fontSize: 14, noOutline: true }));
   }
 
   // ---------- Temps ----------
@@ -196,9 +199,12 @@ export class HabitatScene extends Phaser.Scene {
   /** Décor réaliste de l'enclos, meubles compris (dessiné une fois puis gardé en mémoire). */
   private loadBackdrop(e: Enclosure): void {
     const key = backdropKey(e);
+    const gen = ++this.backdropGen;
     const scale = Math.min(RES, 2);
     const show = () => {
-      if (this.sys.isActive() && this.textures.exists(key)) {
+      // pas de sys.isActive() ici : pendant create() la scène n'est pas encore « active »,
+      // et un décor déjà en mémoire (retour sur un enclos) ne s'affichait plus.
+      if (gen === this.backdropGen && this.textures.exists(key)) {
         this.add.image(SCENE.x, SCENE.y, key).setOrigin(0).setScale(1 / scale).setDepth(-1);
       }
     };
@@ -228,7 +234,7 @@ export class HabitatScene extends Phaser.Scene {
     items.push(
       label(this, 16, TRAY_Y, this.selectedFood ? `Touche l'enclos pour poser : ${FOOD_LABELS[this.selectedFood]}` : 'Nourriture : touche-la, puis touche l\'enclos', {
         size: 12,
-        color: COLORS.text,
+        color: '#FFFFFF',
       }).setShadow(1, 1, '#000', 3),
     );
     FOOD_KEYS.forEach((food, k) => {

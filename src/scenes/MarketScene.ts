@@ -100,7 +100,7 @@ export class MarketScene extends Phaser.Scene {
     c.add(label(this, 16, y, `Il repart à la fin du jour ${v.leavesDay}. Les « mystère » sont moins chers… et parfois exceptionnels.`, { size: 13, color: COLORS.muted, width: 358 }));
     let cy = y + 46;
     if (v.gift?.length) {
-      c.add(panel(this, 12, cy, GAME_WIDTH - 24, 96, 0x3a3320));
+      c.add(panel(this, 12, cy, GAME_WIDTH - 24, 96, COLORS.panelLight));
       v.gift.forEach((g, k) => insectPicture(this, c, g, 54 + k * 70, cy + 48, 64));
       c.add(label(this, 160, cy + 12, 'Offert ! Un couple de mantes', { size: 15, bold: true, color: COLORS.warmText, width: 210 }));
       c.add(button(this, 268, cy + 66, 'Récupérer', () => {

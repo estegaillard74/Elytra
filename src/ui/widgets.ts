@@ -14,6 +14,8 @@ let lastTapAt = -Infinity;
 let scrolling = false;
 
 export interface ButtonOpts {
+  /** Pas de liseré (boutons de la barre du haut). */
+  noOutline?: boolean;
   w?: number;
   h?: number;
   color?: number;
@@ -36,16 +38,21 @@ export function button(
   const h = Math.max(44, opts.h ?? 44);
   const color = opts.disabled ? COLORS.panelLight : (opts.color ?? COLORS.accent);
   const g = scene.add.graphics();
+  const r = Math.min(h / 2, 22);
+  // petite ombre douce sous le bouton, puis le bouton en pilule
+  g.fillStyle(COLORS.moss, opts.disabled ? 0.05 : 0.12);
+  g.fillRoundedRect(-w / 2, -h / 2 + 2, w, h, r);
   g.fillStyle(color, opts.disabled ? 0.6 : 1);
-  g.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
-  // liseré de laiton
-  g.lineStyle(1, opts.disabled ? COLORS.panelLight : COLORS.line, 1);
-  g.strokeRoundedRect(-w / 2 + 0.5, -h / 2 + 0.5, w - 1, h - 1, 6);
+  g.fillRoundedRect(-w / 2, -h / 2, w, h, r);
+  if (!opts.noOutline) {
+    g.lineStyle(1, COLORS.line, 1);
+    g.strokeRoundedRect(-w / 2 + 0.5, -h / 2 + 0.5, w - 1, h - 1, r);
+  }
   const t = scene.add
     .text(0, 0, label, {
       fontFamily: FONT,
       fontSize: `${opts.fontSize ?? 16}px`,
-      color: opts.disabled ? COLORS.muted : (opts.textColor ?? '#1A0F08'),
+      color: opts.disabled ? COLORS.muted : color === COLORS.accent || color === COLORS.warm ? COLORS.onAccent : (opts.textColor ?? COLORS.text),
       fontStyle: opts.bold === false ? 'normal' : 'bold',
       align: 'center',
       wordWrap: { width: w - 8 },
@@ -101,7 +108,7 @@ export function fitText(t: Phaser.GameObjects.Text, maxWidth: number): Phaser.Ga
 /** Jauge horizontale (valeur 0–100). */
 export function gauge(scene: Phaser.Scene, x: number, y: number, w: number, value: number, color: number): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();
-  g.fillStyle(0x000000, 0.4);
+  g.fillStyle(COLORS.line, 0.7);
   g.fillRoundedRect(x, y, w, 10, 5);
   const v = Math.max(0, Math.min(100, value));
   if (v > 0) {
@@ -114,9 +121,9 @@ export function gauge(scene: Phaser.Scene, x: number, y: number, w: number, valu
 export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, color = COLORS.panel): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();
   g.fillStyle(color, 1);
-  g.fillRoundedRect(x, y, w, h, 6);
+  g.fillRoundedRect(x, y, w, h, 16);
   g.lineStyle(1, COLORS.line, 1);
-  g.strokeRoundedRect(x, y, w, h, 6);
+  g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 16);
   return g;
 }
 
@@ -180,12 +187,13 @@ export function formatMoney(n: number): string {
 /** Barre du haut : argent, jour, vitesse, navigation. Renvoie une fonction pour la rafraîchir. */
 export function topBar(scene: Phaser.Scene, current: string): () => void {
   const bg = scene.add.graphics().setDepth(500);
-  bg.fillStyle(0x1a0f08, 1);
+  bg.fillStyle(COLORS.moss, 1);
   bg.fillRect(0, 0, GAME_WIDTH, TOP_BAR_HEIGHT);
-  bg.lineStyle(2, COLORS.warm, 1);
-  bg.lineBetween(0, TOP_BAR_HEIGHT - 1, GAME_WIDTH, TOP_BAR_HEIGHT - 1);
-  const money = label(scene, 16, 14, '', { size: 18, bold: true, color: COLORS.warmText }).setDepth(501);
-  const day = label(scene, 150, 16, '', { size: 16 }).setDepth(501);
+  // pièce dorée devant l'argent
+  bg.fillStyle(0xf2b33d, 1).fillCircle(24, 26, 9);
+  bg.lineStyle(2, 0xa86a0e, 1).strokeCircle(24, 26, 6);
+  const money = label(scene, 40, 14, '', { size: 18, bold: true, color: '#FFFFFF' }).setDepth(501);
+  const day = label(scene, 175, 16, '', { size: 15, color: '#CFDDBA' }).setDepth(501);
   let speedBtn: Phaser.GameObjects.Container | null = null;
   const drawSpeed = (s: GameState) => {
     speedBtn?.destroy();
@@ -200,14 +208,14 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
         setState(scene, { ...st, speed: next });
         refresh();
       },
-      { w: 64, h: 44, color: 0x1a0f08, textColor: COLORS.text },
+      { w: 64, h: 44, color: COLORS.moss, textColor: '#F7F9EF' },
     ).setDepth(501);
   };
   for (const item of NAV.items) {
     const active = item.key === current;
     button(scene, item.x, NAV.y, item.label, () => {
       if (!active) scene.scene.start(item.key);
-    }, { w: NAV.w, h: NAV.h, color: active ? COLORS.warm : 0x1a0f08, textColor: active ? '#1A0F08' : '#D9C49A', fontSize: 14 }).setDepth(501);
+    }, { w: NAV.w, h: NAV.h, color: active ? COLORS.warm : COLORS.moss, textColor: active ? '#1F2E1A' : '#E8EFD9', fontSize: 14, noOutline: true }).setDepth(501);
   }
   let lastSpeed = -1;
   const refresh = () => {
