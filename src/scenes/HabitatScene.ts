@@ -4,8 +4,8 @@ import {
 } from '../core/actions';
 import { codexProgress } from '../core/codex';
 import { insectValue, reveal } from '../core/economy';
-import { FAMILIES } from '../core/families';
-import { canBreed, expressed, findAllele, previewOdds, speciesName } from '../core/genetics';
+import { FAMILIES, geneLoci, RARITY_LABELS } from '../core/families';
+import { canBreed, expressed, findAllele, previewOdds, speciesName, speciesOf } from '../core/genetics';
 import { effectiveStats, stage } from '../core/lifecycle';
 import { tickOnline } from '../core/time';
 import { darkness, isAsleep } from '../core/daynight';
@@ -25,8 +25,8 @@ const TANK = { x: 12, y: TOP_BAR_HEIGHT + 10, w: GAME_WIDTH - 24, h: 572 };
 const TRAY_Y = TANK.y + TANK.h + 12;
 const TICK_MS = 250;
 const SAVE_EVERY_MS = 10_000;
-const FOOD_KEYS: FoodId[] = ['pomme', 'seve', 'miel', 'grillon', 'mouche', 'proie'];
-const FOOD_LABELS: Record<FoodId, string> = { pomme: 'Pomme', seve: 'Sève', grillon: 'Grillon', mouche: 'Mouche', vitamine: 'Vitamine', miel: 'Miel', proie: 'Proie' };
+const FOOD_KEYS: FoodId[] = ['pomme', 'seve', 'miel', 'salade', 'ver', 'mouche', 'proie'];
+const FOOD_LABELS: Record<FoodId, string> = { pomme: 'Pomme', seve: 'Sève', ver: 'Vers', mouche: 'Mouche', vitamine: 'Vitamine', miel: 'Miel', proie: 'Proie', salade: 'Salade' };
 const STAGE_LABELS = { oeuf: 'œuf', larve: 'larve', adulte: 'adulte' } as const;
 
 interface Walker {
@@ -200,11 +200,11 @@ export class HabitatScene extends Phaser.Scene {
       const count = s.inventory[food] ?? 0;
       const selected = this.selectedFood === food;
       items.push(
-        button(this, 66 + (k % 3) * 129, TRAY_Y + 46 + Math.floor(k / 3) * 48, `${FOOD_LABELS[food]} ×${count}`, () => {
+        button(this, 51 + (k % 4) * 96, TRAY_Y + 46 + Math.floor(k / 4) * 48, `${FOOD_LABELS[food]} ×${count}`, () => {
           this.selectedFood = selected ? null : food;
           this.drawTray();
         }, {
-          w: 122,
+          w: 90,
           h: 44,
           fontSize: 13,
           disabled: count === 0,
@@ -345,9 +345,12 @@ export class HabitatScene extends Phaser.Scene {
         g.fillStyle(0xd98a1f, 0.9).fillCircle(0, 2, 9);
         g.fillTriangle(-7, 0, 7, 0, 0, -12);
         g.fillStyle(0xffffff, 0.35).fillCircle(-3, 0, 2.5);
-      } else if (f.food === 'grillon') {
-        g.fillStyle(0x5b3b1d, 1).fillEllipse(0, 0, 10, 22);
-        g.lineStyle(2, 0x2b1b0c, 1).lineBetween(-4, 4, -12, 12).lineBetween(4, 4, 12, 12);
+      } else if (f.food === 'ver') {
+        g.lineStyle(5, 0xc9a25f, 1).beginPath().arc(0, 0, 8, 0.2, Math.PI * 1.4).strokePath();
+        g.lineStyle(1, 0x7a5a2a, 1).beginPath().arc(0, 0, 8, 0.2, Math.PI * 1.4).strokePath();
+      } else if (f.food === 'salade') {
+        g.fillStyle(0x6fbf3a, 1).fillEllipse(-4, 0, 14, 18).fillEllipse(5, 2, 13, 16);
+        g.fillStyle(0xb8e986, 0.8).fillEllipse(0, 0, 6, 12);
       } else {
         g.fillStyle(0x23262a, 1).fillEllipse(0, 0, 9, 13);
         g.fillStyle(0xbfd8e6, 0.6).fillEllipse(-6, -2, 8, 5).fillEllipse(6, -2, 8, 5);
@@ -429,7 +432,8 @@ export class HabitatScene extends Phaser.Scene {
     });
     const sex = insect.sex === 'M' ? '♂ mâle' : '♀ femelle';
     c.add(label(this, 150, top + 62, insect.name, { serif: true, size: 21, width: 220 }));
-    c.add(label(this, 150, top + 92, speciesName(family, insect.genome), { size: 14, color: COLORS.accentText, width: 220 }));
+    const sp = speciesOf(family, insect.genome);
+    c.add(label(this, 150, top + 92, `${sp.label} · ${RARITY_LABELS[sp.rarity ?? 'commune'].toLowerCase()}`, { size: 14, color: COLORS.accentText, width: 220 }));
     c.add(label(this, 150, top + 114, `${sex} · ${STAGE_LABELS[st]} · ${Math.floor(insect.ageDays)} j`, { size: 14, color: COLORS.muted }));
     const friend = friendsOf(s, insect)[0];
     const friendText = friend ? ` · ${friend.value >= INSEPARABLE ? '♥♥' : '♥'} ${friend.insect.name}` : '';
@@ -472,7 +476,7 @@ export class HabitatScene extends Phaser.Scene {
     }
     y += 6;
     const shown = expressed(family, insect.genome);
-    for (const locus of family.loci) {
+    for (const locus of geneLoci(family)) {
       const a = shown[locus.id];
       c.add(label(this, 28, y, `${locus.label} : ${a.label}${a.mutant ? ' ★' : ''}`, { size: 14, color: a.mutant ? COLORS.warmText : COLORS.text }));
       if (s.microscope) {
@@ -483,6 +487,8 @@ export class HabitatScene extends Phaser.Scene {
       }
       y += 21;
     }
+    c.add(label(this, 28, y + 2, `Pouvoir : ${sp.powerText}`, { size: 13, color: COLORS.warmText, width: 334 }));
+    y += 36;
     c.add(
       label(this, 28, y + 2, s.microscope
         ? 'Microscope : à droite, la version cachée de chaque gène. Elle peut passer au bébé !'
@@ -583,7 +589,7 @@ export class HabitatScene extends Phaser.Scene {
     const odds = previewOdds(family, insect.genome, partner.genome);
     c.add(label(this, 28, top + 176, `Avec ${partner.name} : chances pour le bébé`, { size: 16, width: 330, bold: true }));
     let y = top + 210;
-    for (const locus of family.loci) {
+    for (const locus of geneLoci(family)) {
       const text = odds[locus.id].map((o) => `${o.allele.label} ${Math.round(o.p * 100)} %`).join(' · ');
       c.add(label(this, 28, y, `${locus.label} : ${text}`, { size: 14, width: 334 }));
       y += 40;

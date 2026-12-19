@@ -1,4 +1,5 @@
-import { FAMILIES } from './families';
+import { FAMILIES, FAMILY_IDS } from './families';
+import { lifespanFactor } from './powers';
 import { EGG_DAYS, adultAgeDays, clamp, expressed } from './genetics';
 import { isAsleep, SLEEP_HUNGER_FACTOR } from './daynight';
 import { needRates, personalityOf, trainingBonus } from './personality';
@@ -89,13 +90,13 @@ export function advanceInsect(insect: Insect, days: number, ctx: AdvanceCtx): In
     if (stage(out, family) !== 'oeuf') out.needs = stepNeeds(out.needs, dt, ctx.droppings, mods);
     out.ageDays += dt;
     if (ctx.offline) {
-      out.ageDays = Math.min(out.ageDays, Math.max(OFFLINE_MAX_AGE, insect.ageDays));
+      out.ageDays = Math.min(out.ageDays, Math.max(OFFLINE_MAX_AGE * lifespanFactor(out), insect.ageDays));
       out.needs = {
         faim: Math.max(out.needs.faim, OFFLINE_FLOOR),
         bienEtre: Math.max(out.needs.bienEtre, OFFLINE_FLOOR),
         sante: Math.max(out.needs.sante, OFFLINE_FLOOR),
       };
-    } else if (out.needs.sante <= 0 || out.ageDays >= LIFESPAN_DAYS) {
+    } else if (out.needs.sante <= 0 || out.ageDays >= LIFESPAN_DAYS * lifespanFactor(out)) {
       out.alive = false;
     }
   }
@@ -103,13 +104,14 @@ export function advanceInsect(insect: Insect, days: number, ctx: AdvanceCtx): In
 }
 
 const FOODS: Record<FoodId, { families: Family['id'][]; faim?: number; bienEtre?: number; sante?: number }> = {
-  pomme: { families: ['scarabee'], faim: 25 },
+  pomme: { families: ['scarabee', 'sauteur'], faim: 25 },
   seve: { families: ['scarabee'], faim: 20, bienEtre: 20 },
-  grillon: { families: ['mante'], faim: 30 },
-  mouche: { families: ['mante'], faim: 15, bienEtre: 20 },
-  vitamine: { families: ['scarabee', 'mante'], sante: 10 },
+  ver: { families: ['mante', 'araignee', 'scorpion'], faim: 30 },
+  mouche: { families: ['mante', 'araignee', 'scorpion'], faim: 15, bienEtre: 20 },
+  vitamine: { families: FAMILY_IDS, sante: 10 },
   miel: { families: ['scarabee'], faim: 20, bienEtre: 15 },
-  proie: { families: ['mante'], faim: 30, sante: 5 },
+  proie: { families: ['mante', 'araignee', 'scorpion'], faim: 30, sante: 5 },
+  salade: { families: ['sauteur'], faim: 25, bienEtre: 10 },
 };
 
 export function feed(insect: Insect, food: FoodId): Insect {

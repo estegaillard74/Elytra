@@ -5,6 +5,7 @@ import {
   type FurnitureKind,
 } from '../core/enclosure';
 import type { FamilyId, GameState } from '../core/types';
+import { unlockedFamilies } from '../core/economy';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState } from '../ui/store';
 import { button, gauge, label, panel, toast } from '../ui/widgets';
@@ -17,7 +18,18 @@ const TABS: [Tab, string][] = [
   ['climat', 'Climat'],
   ['enclos', 'Enclos'],
 ];
-const FAMILY_SHORT: Record<FamilyId, string> = { scarabee: 'scarabées', mante: 'mantes' };
+/** Familles présentes dans l'enclos (ou toutes celles qu'on peut avoir si personne n'y vit). */
+function familiesHere(s: GameState, enclosureId: string): FamilyId[] {
+  const present = [...new Set(s.insects.filter((i) => i.alive && (i.enclosureId ?? s.enclosures[0].id) === enclosureId).map((i) => i.family))];
+  return present.length ? present : unlockedFamilies(s);
+}
+
+const NEW_FAMILIES: Record<string, string> = {
+  terrarium: 'Nouveau au Marché : araignées et scorpions.',
+  serre: 'Nouveau au Marché : grillons, criquets et sauterelles.',
+};
+
+const FAMILY_SHORT: Record<FamilyId, string> = { scarabee: 'scarabées', mante: 'mantes', araignee: 'araignées', scorpion: 'scorpions', sauteur: 'sauteurs' };
 
 interface HostScene extends Phaser.Scene {
   showEnclosure(id: string): void;
@@ -53,8 +65,7 @@ export function openFurnish(scene: Phaser.Scene, enclosureId: string, tab: Tab =
     c.add(button(scene, GAME_WIDTH - 62, top + 28, 'Fermer', close, { w: 92, color: COLORS.panelLight, textColor: COLORS.text }));
 
     // confort pour chaque famille présente (ou pour toutes)
-    const present = [...new Set(s.insects.filter((i) => i.alive && (i.enclosureId ?? s.enclosures[0].id) === e.id).map((i) => i.family))];
-    const fams: FamilyId[] = present.length ? present : ['scarabee', 'mante'];
+    const fams = familiesHere(s, e.id);
     let y = top + 56;
     for (const f of fams) {
       const v = comfort(e, f);
@@ -115,7 +126,7 @@ export function openFurnish(scene: Phaser.Scene, enclosureId: string, tab: Tab =
     y += 92;
     c.add(label(scene, 26, y, 'Le sol, les plantes et l\'eau changent aussi l\'humidité.', { size: 13, color: COLORS.muted, width: 340 }));
     y += 30;
-    for (const f of ['scarabee', 'mante'] as FamilyId[]) {
+    for (const f of familiesHere(s, e.id).slice(0, 3)) {
       c.add(label(scene, 26, y, familyLikes(f), { size: 12, width: 340 }));
       y += 66;
     }
@@ -139,7 +150,7 @@ export function openFurnish(scene: Phaser.Scene, enclosureId: string, tab: Tab =
     const next = ENCLOSURE_KINDS[s.enclosures.length];
     if (next) {
       c.add(label(scene, 26, y, `Un enclos de plus pour séparer les familles ou les couples. Chacun s'aménage à sa façon.`, { size: 13, color: COLORS.muted, width: 340 }));
-      c.add(button(scene, GAME_WIDTH / 2, y + 64, `Acheter : ${next.label} (${next.price})`, () => doAct(buyEnclosure, `${next.label} acheté ! Déménage des insectes depuis leur fiche.`), { w: 280 }));
+      c.add(button(scene, GAME_WIDTH / 2, y + 64, `Acheter : ${next.label} (${next.price})`, () => doAct(buyEnclosure, `${next.label} acheté ! ${NEW_FAMILIES[next.id] ?? 'Déménage des insectes depuis leur fiche.'}`), { w: 280 }));
     } else {
       c.add(label(scene, 26, y, 'Tu as tous les enclos pour l\'instant.', { size: 13, color: COLORS.muted }));
     }

@@ -1,4 +1,5 @@
 import { FAMILIES } from './families';
+import { speciesOf } from './genetics';
 import { personalityOf } from './personality';
 import type { Insect } from './types';
 
@@ -41,13 +42,15 @@ export function darkness(day: number): number {
   return 0;
 }
 
-/** Vit-il la nuit ? Seulement les noctambules pour l'instant (plus tard : araignées, scorpions…). */
-export function isNocturnal(insect: Pick<Insect, 'id' | 'family' | 'personality'>): boolean {
-  return FAMILIES[insect.family].nocturnal || personalityOf(insect) === 'noctambule';
+/** Vit-il la nuit ? Araignées, scorpions, lanternes et noctambules. */
+export function isNocturnal(insect: Pick<Insect, 'id' | 'family' | 'personality'> & { genome?: Insect['genome'] }): boolean {
+  const family = FAMILIES[insect.family];
+  const species = insect.genome ? speciesOf(family, insect.genome) : undefined;
+  return family.nocturnal || species?.nocturnal === true || personalityOf(insect) === 'noctambule';
 }
 
 /** Dort-il en ce moment ? Un insecte de nuit dort le jour, et inversement (pas à l'aube ni au crépuscule). */
-export function isAsleep(insect: Pick<Insect, 'id' | 'family' | 'personality'>, day: number): boolean {
+export function isAsleep(insect: Pick<Insect, 'id' | 'family' | 'personality'> & { genome?: Insect['genome'] }, day: number): boolean {
   const p = phase(day);
   if (p === 'aube' || p === 'crepuscule') return false;
   return isNocturnal(insect) ? p === 'jour' : p === 'nuit';
@@ -57,6 +60,6 @@ export function isAsleep(insect: Pick<Insect, 'id' | 'family' | 'personality'>, 
 export const SLEEP_HUNGER_FACTOR = 0.5;
 
 /** Course de nuit : les insectes de nuit vont plus vite, les autres moins. */
-export function nightRaceFactor(insect: Pick<Insect, 'id' | 'family' | 'personality'>): number {
+export function nightRaceFactor(insect: Pick<Insect, 'id' | 'family' | 'personality'> & { genome?: Insect['genome'] }): number {
   return isNocturnal(insect) ? 1.08 : 0.94;
 }

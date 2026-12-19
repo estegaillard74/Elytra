@@ -2,6 +2,7 @@ import { enclosureOf } from './enclosure';
 import { FAMILIES } from './families';
 import { stage } from './lifecycle';
 import { personalityOf } from './personality';
+import { hasPower } from './powers';
 import type { GameState, Insect } from './types';
 
 /** Points d'amitié gagnés par jour passé dans le même enclos (×2 si l'un des deux est sociable). */
@@ -46,7 +47,9 @@ export function affinityTick(s: GameState, days: number): void {
       const a = alive[x];
       const b = alive[y];
       if (!together(s, a, b)) continue;
-      const social = personalityOf(a) === 'sociable' || personalityOf(b) === 'sociable' ? 2 : 1;
+      // un sociable ou un scorpion empereur (calme) se fait des amis deux fois plus vite
+      const friendly = (i: Insect) => personalityOf(i) === 'sociable' || hasPower(i, 'calme');
+      const social = friendly(a) || friendly(b) ? 2 : 1;
       const key = pairKey(a.id, b.id);
       s.affinities[key] = Math.min(100, (s.affinities[key] ?? 0) + AFFINITY_PER_DAY * social * days);
     }

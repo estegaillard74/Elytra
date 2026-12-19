@@ -1,21 +1,26 @@
-import { FAMILIES } from './families';
+import { FAMILIES, speciesLocus } from './families';
+import { rarityOf, RARITY_VALUE } from './powers';
 import { expressed } from './genetics';
 import { effectiveStats, stage } from './lifecycle';
 import { Rng } from './rng';
 import { makeRandomInsect, nextId } from './state';
-import { STAT_KEYS, type Family, type FamilyId, type GameState, type Insect, type Offer, type VendorVisit } from './types';
+import { STAT_KEYS, type Family, type FamilyId, type GameState, type Insect, type Offer, type Rarity, type VendorVisit } from './types';
 
 export const SHOP_ITEMS: Record<string, { label: string; price: number }> = {
   pomme: { label: 'Pomme', price: 5 },
   seve: { label: 'Sève', price: 8 },
-  grillon: { label: 'Grillon', price: 10 },
+  ver: { label: 'Vers de farine', price: 10 },
   mouche: { label: 'Mouche', price: 8 },
+  salade: { label: 'Salade', price: 6 },
   vitamine: { label: 'Vitamine', price: 20 },
   loupe: { label: 'Loupe', price: 80 },
   microscope: { label: 'Microscope', price: 300 },
 };
 
-export const SHOP_PRICE: Record<FamilyId, number> = { scarabee: 120, mante: 150 };
+export const SHOP_PRICE: Record<FamilyId, number> = { scarabee: 120, mante: 150, araignee: 160, scorpion: 170, sauteur: 110 };
+
+/** Chances qu'un insecte du vendeur soit de chaque rareté (jamais de légendaire). */
+export const VENDOR_RARITY: [Rarity, number][] = [['commune', 0.62], ['peu-commune', 0.32], ['rare', 0.06]];
 export const REVEAL_COST = 15;
 export const OBSERVE_DAYS = 3;
 export const MICROSCOPE_BIRTHS = 3;
@@ -29,8 +34,31 @@ function clone(s: GameState): GameState {
   return structuredClone(s);
 }
 
-function unlockedFamilies(s: GameState): FamilyId[] {
-  return s.mantisGiftDone ? ['scarabee', 'mante'] : ['scarabee'];
+/** Les familles qu'on peut acheter : les mantes après le cadeau, araignées et scorpions avec le terrarium, sauteurs avec la serre. */
+export function unlockedFamilies(s: GameState): FamilyId[] {
+  const out: FamilyId[] = ['scarabee'];
+  if (s.mantisGiftDone) out.push('mante');
+  const kinds = new Set(s.enclosures.map((e) => e.kind));
+  if (kinds.has('terrarium')) out.push('araignee', 'scorpion');
+  if (kinds.has('serre')) out.push('sauteur');
+  return out;
+}
+
+/** Une espèce de la famille, tirée selon les chances données par rareté. */
+export function pickSpecies(family: FamilyId, rng: Rng, weights: [Rarity, number][]): string {
+  const all = speciesLocus(FAMILIES[family]).alleles;
+  const roll = rng.next() * weights.reduce((n, [, w]) => n + w, 0);
+  let acc = 0;
+  let rarity: Rarity = weights[0][0];
+  for (const [r, w] of weights) {
+    acc += w;
+    if (roll < acc) {
+      rarity = r;
+      break;
+    }
+  }
+  const pool = all.filter((x) => x.rarity === rarity);
+  return rng.pick(pool.length ? pool : all.filter((x) => x.rarity === 'commune')).id;
 }
 
 /** Prix de revente, calculé sur les vraies statistiques, même cachées. */
@@ -38,7 +66,7 @@ export function insectValue(insect: Insect, family: Family): number {
   const st = effectiveStats(insect, family);
   const sum = STAT_KEYS.reduce((acc, k) => acc + st[k], 0);
   const mutants = Object.values(expressed(family, insect.genome)).filter((a) => a.mutant).length;
-  return Math.floor(40 + sum / 2 + 50 * mutants + 20 * insect.trophies);
+  return Math.floor(40 + sum / 2 + 50 * mutants + 20 * insect.trophies + RARITY_VALUE[rarityOf(insect)]);
 }
 
 /** Les insectes de la boutique : toujours visibles, stables pendant une journée. */
@@ -47,8 +75,10 @@ export function shopInsects(s: GameState): Offer[] {
   const scratch = { ...s, nextId: 0 };
   const offers: Offer[] = [];
   for (const family of unlockedFamilies(s)) {
+    // la boutique vend une espèce commune par famille et par jour, en couple
+    const species = pickSpecies(family, rng, [['commune', 1]]);
     for (const sex of ['M', 'F'] as const) {
-      const insect = makeRandomInsect(scratch, rng, family, { sex });
+      const insect = makeRandomInsect(scratch, rng, family, { sex, species });
       const id = `shop-${family}-${sex}`;
       offers.push({ id, insect: { ...insect, id }, price: SHOP_PRICE[family], mystery: false });
     }
@@ -63,7 +93,8 @@ export function rollVendor(s: GameState, rng: Rng): VendorVisit {
   for (let k = 0; k < VENDOR_OFFERS; k++) {
     const family = rng.pick(families);
     const mystery = rng.chance(MYSTERY_CHANCE);
-    const insect = makeRandomInsect(s, rng, family, { allowMutant: true, statsHidden: mystery });
+    const species = pickSpecies(family, rng, VENDOR_RARITY);
+    const insect = makeRandomInsect(s, rng, family, { allowMutant: true, statsHidden: mystery, species });
     if (mystery && rng.chance(EXCEPTIONAL_CHANCE)) {
       insect.exceptional = true;
       for (const key of STAT_KEYS) insect.inherited[key] = Math.min(100, insect.inherited[key] + EXCEPTIONAL_BONUS);

@@ -5,12 +5,14 @@ import { phase, PHASE_LABELS } from '../core/daynight';
 import { PERSONALITIES, personalityOf } from '../core/personality';
 import type { GameState, Insect } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
-import { COLORS, FONT, GAME_WIDTH, NAV, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
+import { COLORS, FONT, GAME_HEIGHT, GAME_WIDTH, NAV, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
 import { getState, setState } from './store';
 
 /** Deux touchers plus rapprochés que ça comptent pour un seul (pas de double achat ni de sprint gâché). */
 export const TAP_LOCK_MS = 350;
 let lastTapAt = -Infinity;
+/** Vrai pendant qu'on fait glisser une liste : le doigt qui se lève ne déclenche pas de bouton. */
+let scrolling = false;
 
 export interface ButtonOpts {
   w?: number;
@@ -57,6 +59,7 @@ export function button(
     zone.on('pointerout', () => c.setScale(1));
     zone.on('pointerup', () => {
       c.setScale(1);
+      if (scrolling) return;
       const now = performance.now();
       if (now - lastTapAt < TAP_LOCK_MS) return;
       lastTapAt = now;
@@ -105,6 +108,49 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   g.lineStyle(1, COLORS.line, 1);
   g.strokeRoundedRect(x, y, w, h, 16);
   return g;
+}
+
+/**
+ * Rend un conteneur déroulable au doigt (et à la molette) quand son contenu dépasse le bas de l'écran.
+ * `bottom` = bas du contenu (coordonnées sans défilement). Renvoie le décalage de départ appliqué.
+ */
+export function scrollable(scene: Phaser.Scene, c: Phaser.GameObjects.Container, bottom: number, startOffset = 0): void {
+  const max = Math.max(0, bottom - (GAME_HEIGHT - 16));
+  c.y = Math.max(-max, Math.min(0, startOffset));
+  if (max <= 0) return;
+  let startY = 0;
+  let startC = 0;
+  let down = false;
+  const onDown = (p: Phaser.Input.Pointer) => {
+    down = p.worldY > TOP_BAR_HEIGHT;
+    scrolling = false;
+    startY = p.worldY;
+    startC = c.y;
+  };
+  const onMove = (p: Phaser.Input.Pointer) => {
+    if (!down || !p.isDown) return;
+    const dy = p.worldY - startY;
+    if (Math.abs(dy) > 10) scrolling = true;
+    if (scrolling) c.y = Math.max(-max, Math.min(0, startC + dy));
+  };
+  const onUp = () => {
+    down = false;
+    // le bouton sous le doigt reçoit son « pointerup » avant la scène : on peut remettre à zéro juste après
+    scene.time.delayedCall(0, () => (scrolling = false));
+  };
+  const onWheel = (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+    c.y = Math.max(-max, Math.min(0, c.y - dy));
+  };
+  scene.input.on('pointerdown', onDown);
+  scene.input.on('pointermove', onMove);
+  scene.input.on('pointerup', onUp);
+  scene.input.on('wheel', onWheel);
+  c.once('destroy', () => {
+    scene.input.off('pointerdown', onDown);
+    scene.input.off('pointermove', onMove);
+    scene.input.off('pointerup', onUp);
+    scene.input.off('wheel', onWheel);
+  });
 }
 
 /** Message bref qui s'efface tout seul. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { codexProgress, recordInsect } from '../../src/core/codex';
-import { FAMILIES } from '../../src/core/families';
+import { FAMILIES, geneLoci } from '../../src/core/families';
 import { emptyCodex } from '../../src/core/state';
 import { makeInsect } from './helpers';
 
@@ -13,9 +13,9 @@ describe('carnet', () => {
     expect(recordInsect(first.codex, i, FAMILIES.scarabee).novelty).toBe(false);
   });
   it('progression : trouvées sur total des espèces et versions', () => {
-    const total = Object.values(FAMILIES).reduce((n, f) => n + f.species.length + f.loci.reduce((m, l) => m + l.alleles.length, 0), 0);
+    const total = Object.values(FAMILIES).reduce((n, f) => n + f.species.length + geneLoci(f).reduce((m, l) => m + l.alleles.length, 0), 0);
     expect(codexProgress(emptyCodex())).toEqual({ found: 0, total });
     const { codex } = recordInsect(emptyCodex(), makeInsect(), FAMILIES.scarabee);
-    expect(codexProgress(codex).found).toBe(1 + FAMILIES.scarabee.loci.length);
+    expect(codexProgress(codex).found).toBe(1 + geneLoci(FAMILIES.scarabee).length);
   });
 });

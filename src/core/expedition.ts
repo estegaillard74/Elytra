@@ -1,9 +1,11 @@
 import { FAMILIES } from './families';
 import { effectiveStats, stage } from './lifecycle';
 import { personalityOf } from './personality';
+import { hasPower } from './powers';
+import { pickSpecies } from './economy';
 import type { Rng } from './rng';
 import { makeRandomInsect } from './state';
-import type { Expedition, ExpeditionPlace, GameState, Insect } from './types';
+import type { Expedition, ExpeditionPlace, GameState, Insect, Rarity } from './types';
 
 /** Les lieux d'expédition : durée en vrai temps (même jeu fermé) et ce qu'on peut y trouver. */
 export interface Place {
@@ -20,10 +22,10 @@ export interface Place {
 }
 
 export const PLACES: Record<ExpeditionPlace, Place> = {
-  prairie: { id: 'prairie', label: 'Prairie', minutes: 30, coins: [15, 35], foods: ['pomme', 'grillon'], egg: 0.03, stat: 'vitesse', text: 'Tout près. Pommes, grillons et quelques pièces.' },
-  foret: { id: 'foret', label: 'Forêt', minutes: 60, coins: [30, 70], foods: ['seve', 'miel', 'mouche'], egg: 0.08, stat: 'agilite', text: 'Sève et miel sauvage. Parfois un œuf caché sous l\'écorce.' },
-  mare: { id: 'mare', label: 'Mare', minutes: 120, coins: [60, 120], foods: ['mouche', 'proie', 'vitamine'], egg: 0.14, stat: 'endurance', text: 'Loin et humide : de quoi nourrir les mantes, et des vitamines.' },
-  montagne: { id: 'montagne', label: 'Montagne', minutes: 240, coins: [120, 260], foods: ['vitamine', 'miel', 'proie'], egg: 0.25, stat: 'force', text: 'La grande aventure : beaucoup de pièces et souvent un œuf rare.' },
+  prairie: { id: 'prairie', label: 'Prairie', minutes: 30, coins: [15, 35], foods: ['pomme', 'ver', 'salade'], egg: 0.01, stat: 'vitesse', text: 'Tout près. Pommes, salade, vers de farine et quelques pièces.' },
+  foret: { id: 'foret', label: 'Forêt', minutes: 60, coins: [30, 70], foods: ['seve', 'miel', 'mouche'], egg: 0.02, stat: 'agilite', text: 'Sève et miel sauvage. Parfois un œuf caché sous l\'écorce.' },
+  mare: { id: 'mare', label: 'Mare', minutes: 120, coins: [60, 120], foods: ['mouche', 'proie', 'vitamine'], egg: 0.04, stat: 'endurance', text: 'Loin et humide : de quoi nourrir les mantes, et des vitamines.' },
+  montagne: { id: 'montagne', label: 'Montagne', minutes: 240, coins: [120, 260], foods: ['vitamine', 'miel', 'proie'], egg: 0.06, stat: 'force', text: 'La grande aventure : beaucoup de pièces, et parfois un œuf rare.' },
 };
 
 export const PLACE_IDS = Object.keys(PLACES) as ExpeditionPlace[];
@@ -43,12 +45,20 @@ export function startExpedition(s: GameState, insectId: string, place: Expeditio
   if (!insect) throw new Error('Insecte introuvable');
   const check = canExplore(out, insect, nowMs);
   if (!check.ok) throw new Error(check.reason);
-  const until = nowMs + PLACES[place].minutes * 60_000;
+  const until = nowMs + expeditionMinutes(insect, place) * 60_000;
   insect.awayUntilMs = until;
   out.expeditions ??= [];
   out.expeditions.push({ insectId, place, startMs: nowMs, endMs: until });
   return out;
 }
+
+/** Durée d'une expédition : un quart plus courte pour le criquet voyageur. */
+export function expeditionMinutes(insect: Insect, place: ExpeditionPlace): number {
+  return Math.round(PLACES[place].minutes * (hasPower(insect, 'voyageur') ? 0.75 : 1));
+}
+
+/** Un œuf d'expédition : souvent une espèce peu commune, parfois rare, jamais légendaire. */
+export const EGG_RARITY: [Rarity, number][] = [['commune', 0.45], ['peu-commune', 0.4], ['rare', 0.15]];
 
 export interface Loot {
   coins: number;
@@ -61,7 +71,7 @@ export interface Loot {
 export function rollLoot(insect: Insect, place: Place, rng: Rng): { coins: number; foods: Record<string, number>; egg: boolean } {
   const stat = effectiveStats(insect, FAMILIES[insect.family])[place.stat];
   const p = personalityOf(insect);
-  const mult = (0.7 + stat / 100) * (p === 'courageux' ? 1.2 : p === 'peureux' ? 0.85 : 1);
+  const mult = (0.7 + stat / 100) * (p === 'courageux' ? 1.2 : p === 'peureux' ? 0.85 : 1) * (hasPower(insect, 'voyageur') ? 1.3 : 1);
   const coins = Math.round(rng.int(place.coins[0], place.coins[1]) * mult);
   const foods: Record<string, number> = {};
   const n = Math.max(1, Math.round((1 + place.minutes / 60) * mult));
@@ -86,7 +96,7 @@ export function finishExpedition(s: GameState, insectId: string, nowMs: number, 
   for (const [f, n] of Object.entries(r.foods)) out.inventory[f] = (out.inventory[f] ?? 0) + n;
   let eggId: string | undefined;
   if (r.egg) {
-    const egg = makeRandomInsect(out, rng, insect.family, { allowMutant: true });
+    const egg = makeRandomInsect(out, rng, insect.family, { allowMutant: true, species: pickSpecies(insect.family, rng, EGG_RARITY) });
     egg.ageDays = 0;
     egg.bornDay = out.day;
     egg.name = 'Œuf';

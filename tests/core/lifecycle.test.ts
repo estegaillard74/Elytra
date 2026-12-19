@@ -82,7 +82,7 @@ describe('feed', () => {
     expect(feed(makeInsect({ needs: { faim: 10, bienEtre: 30, sante: 50 } }), 'seve').needs.bienEtre).toBe(50);
   });
   it('refuse la nourriture d\'une autre famille', () => {
-    expect(() => feed(makeInsect(), 'grillon')).toThrow('Il ne mange pas ça');
+    expect(() => feed(makeInsect(), 'ver')).toThrow('Il ne mange pas ça');
   });
   it('vitamine : santé +10 et accélère un peu la larve', () => {
     const larve = makeInsect({ ageDays: 2, needs: { faim: 50, bienEtre: 50, sante: 50 } });
