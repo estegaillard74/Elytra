@@ -6,7 +6,8 @@ export const GAME_WIDTH = 390;
  */
 export const GAME_HEIGHT = gameHeight();
 
-function gameHeight(): number {
+/** Hauteur qui remplirait l'écran tel qu'il est maintenant (sert aussi à voir s'il a changé). */
+export function gameHeight(): number {
   if (typeof document === 'undefined') return 844;
   const box = document.getElementById('jeu')?.getBoundingClientRect();
   if (!box || box.width < 100 || box.height < 100) return 844;
