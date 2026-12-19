@@ -11,6 +11,7 @@ import { RaceScene } from './scenes/RaceScene';
 import { GAME_HEIGHT, GAME_WIDTH, RES } from './ui/layout';
 import { isTestMode, persist, RESUMED_EVENT, resume } from './ui/store';
 import type { GameState } from './core/types';
+import { checkForUpdate } from './ui/update';
 
 /** Chaque écran garde ses coordonnées 390 × 844 : la caméra agrandit tout de RES (net sur Retina). */
 class SharpCamera extends Phaser.Plugins.ScenePlugin {
@@ -54,6 +55,7 @@ function onVisibility(): void {
     persist(s);
     return;
   }
+  void checkForUpdate(() => persist(game.registry.get('state') as GameState));
   const { state, absence } = resume(s, Date.now());
   game.registry.set('state', state);
   persist(state);
@@ -67,3 +69,11 @@ window.addEventListener('pagehide', () => {
   const s = game.registry.get('state') as GameState | undefined;
   if (s) persist(s);
 });
+
+// nouvelle version en ligne ? (au lancement, après le chargement de la partie)
+setTimeout(() => {
+  void checkForUpdate(() => {
+    const s = game.registry.get('state') as GameState | undefined;
+    if (s) persist(s);
+  });
+}, 2000);
