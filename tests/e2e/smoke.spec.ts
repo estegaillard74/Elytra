@@ -269,3 +269,14 @@ test('« Ma partie » : copier le code de sa partie puis la recharger ailleurs',
   expect(errors2).toEqual([]);
   await other.close();
 });
+
+test('le bouton « Guide » ouvre le guide du jeu dans un nouvel onglet', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await page.goto('./?test=1');
+  await page.waitForTimeout(1500);
+  const [guide] = await Promise.all([context.waitForEvent('page'), page.mouse.click(390 - 190, 26)]);
+  await guide.waitForLoadState('domcontentloaded');
+  expect(new URL(guide.url()).pathname).toBe('/guide/');
+  await expect(guide.locator('h1')).toContainText('Élytra');
+  expect(errors).toEqual([]);
+});
