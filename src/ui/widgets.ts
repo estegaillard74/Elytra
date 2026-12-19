@@ -225,6 +225,14 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
         day: getState(scene).day,
         build: BUILD_ID,
         device: deviceName(navigator.userAgent),
+        save: {
+          current: () => getState(scene),
+          onImport: (s) => {
+            // la partie chargée devient la partie en cours, puis on relance le jeu dessus
+            scene.registry.set('state', s);
+            location.reload();
+          },
+        },
       }),
     { w: 64, h: 44, color: COLORS.moss, textColor: '#F7F9EF', fontSize: 15 },
   ).setDepth(501);

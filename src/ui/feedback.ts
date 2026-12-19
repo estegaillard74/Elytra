@@ -4,6 +4,9 @@
  * d'Esteban (« Élytra – remarques des joueurs »), sans compte. Claude lit les réponses du formulaire.
  * Sans réseau, la remarque attend dans le téléphone et repart à la prochaine occasion.
  */
+import type { GameState } from '../core/types';
+import { showSavePanel } from './savecode';
+
 /** Adresse d'envoi du formulaire Google (partie « /d/e/… » du lien de réponse). */
 export const FORM_RESPONSE_URL =
   'https://docs.google.com/forms/d/e/1FAIpQLSeu5uwfk85ahSsXfXPMx24BHAeQzQr03X1uWUO5AluCj4N4EQ/formResponse';
@@ -37,6 +40,8 @@ export interface FeedbackContext {
   day: number;
   build: string;
   device?: string;
+  /** Pour « Ma partie » (copier / charger sa partie) : la partie en cours et quoi faire après un chargement. */
+  save?: { current: () => GameState; onImport: (s: GameState) => void };
 }
 
 /** Texte complet envoyé au formulaire : type, prénom, remarque, puis où on était dans le jeu. */
@@ -117,6 +122,8 @@ const STYLE = `
 .note-annuler { background: #EEF2E1; color: #4E6B47; }
 .note-envoyer { background: #8FA98A; color: #1F2E1A; }
 .note-envoyer:disabled { opacity: .5; }
+.note-partie { width: 100%; margin-top: 14px; min-height: 44px; border-radius: 22px; border: 1px dashed #8FA98A;
+  background: transparent; font: inherit; font-size: 15px; color: #2C4A23; font-weight: 600; }
 `;
 
 /** Ouvre la fenêtre de remarque (au-dessus du jeu, en HTML pour avoir le vrai clavier de l'iPhone). */
@@ -212,6 +219,15 @@ export function openFeedback(ctx: FeedbackContext): void {
 
   actions.append(cancel, send);
   boite.append(h2, p, types, nameInput, area, actions);
+  if (ctx.save) {
+    const save = ctx.save;
+    const partie = document.createElement('button');
+    partie.type = 'button';
+    partie.className = 'note-partie';
+    partie.textContent = 'Sauvegarder / charger ma partie';
+    partie.addEventListener('click', () => showSavePanel(boite, save.current, save.onImport, close));
+    boite.appendChild(partie);
+  }
   fond.appendChild(boite);
   document.body.appendChild(fond);
   area.focus();
