@@ -192,10 +192,11 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
   bg.fillStyle(COLORS.moss, 1);
   bg.fillRect(0, 0, GAME_WIDTH, TOP_BAR_HEIGHT);
   // pièce dorée devant l'argent
-  bg.fillStyle(0xf2b33d, 1).fillCircle(24, 26, 9);
-  bg.lineStyle(2, 0xa86a0e, 1).strokeCircle(24, 26, 6);
-  const money = label(scene, 40, 14, '', { size: 18, bold: true, color: '#FFFFFF' }).setDepth(501);
-  const day = label(scene, 175, 16, '', { size: 15, color: '#CFDDBA' }).setDepth(501);
+  bg.fillStyle(0xf2b33d, 1).fillCircle(24, 19, 9);
+  bg.lineStyle(2, 0xa86a0e, 1).strokeCircle(24, 19, 6);
+  const money = label(scene, 40, 8, '', { size: 18, bold: true, color: '#FFFFFF' }).setDepth(501);
+  // le jour passe sous l'argent pour laisser la place au bouton « Guide »
+  const day = label(scene, 40, 31, '', { size: 13, color: '#CFDDBA' }).setDepth(501);
   let speedBtn: Phaser.GameObjects.Container | null = null;
   const drawSpeed = (s: GameState) => {
     speedBtn?.destroy();
@@ -213,6 +214,17 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
       { w: 64, h: 44, color: COLORS.moss, textColor: '#F7F9EF' },
     ).setDepth(501);
   };
+  // « Guide » : ouvre le guide du jeu (copie publique servie avec le jeu, dans guide/)
+  button(
+    scene,
+    GAME_WIDTH - 190,
+    26,
+    'Guide',
+    () => {
+      window.open(new URL('guide/', location.href).href, '_blank');
+    },
+    { w: 64, h: 44, color: COLORS.moss, textColor: '#F7F9EF', fontSize: 15 },
+  ).setDepth(501);
   // « Note » : écrire une remarque sur le jeu (envoyée au formulaire Google d'Esteban, sans quitter le jeu)
   button(
     scene,
