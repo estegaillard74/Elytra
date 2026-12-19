@@ -213,7 +213,7 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
       { w: 64, h: 44, color: COLORS.moss, textColor: '#F7F9EF' },
     ).setDepth(501);
   };
-  // « Note » : écrire une remarque sur le jeu (ouvre un ticket GitHub pré-rempli)
+  // « Note » : écrire une remarque sur le jeu (envoyée au formulaire Google d'Esteban, sans quitter le jeu)
   button(
     scene,
     GAME_WIDTH - 118,
