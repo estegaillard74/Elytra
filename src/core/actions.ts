@@ -10,6 +10,7 @@ import type { FamilyId, FoodId, GameState, Insect, Offer, StatKey } from './type
 const HUNGRY_BELOW = 70;
 const NAME_MAX = 16;
 const COUPLE_COST = 240;
+const CLEAN_BONUS = 3;
 
 function clone(s: GameState): GameState {
   return structuredClone(s);
@@ -71,9 +72,16 @@ export function feedInsect(s: GameState, id: string, food: FoodId): GameState {
   return out;
 }
 
+/** Nettoyer un déchet fait plaisir à tout le bocal : +3 de bien-être pour chaque insecte. */
 export function cleanDropping(s: GameState, id: string): GameState {
   const out = clone(s);
+  const before = out.droppings.length;
   out.droppings = out.droppings.filter((d) => d.id !== id);
+  if (out.droppings.length === before) return out;
+  for (const insect of out.insects) {
+    if (!insect.alive || stage(insect, FAMILIES[insect.family]) === 'oeuf') continue;
+    insect.needs.bienEtre = Math.min(100, insect.needs.bienEtre + CLEAN_BONUS);
+  }
   return out;
 }
 

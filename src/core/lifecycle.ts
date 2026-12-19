@@ -12,8 +12,12 @@ export const OFFLINE_FLOOR = 40;
 export const TRAINING_CAP = 20;
 
 const FAIM_PER_DAY = 30;
-const BIEN_ETRE_PER_DAY = 15;
-const BIEN_ETRE_PER_DROPPING = 5;
+/** Bocal sale ou insecte affamé : le bien-être baisse. */
+const BIEN_ETRE_PER_DAY = 10;
+const BIEN_ETRE_PER_DROPPING = 2;
+/** Bocal propre et insecte nourri : le bien-être remonte tout seul. */
+const BIEN_ETRE_GAIN_PER_DAY = 10;
+const WELL_FED = 50;
 const SANTE_LOSS_PER_DAY = 10;
 const SANTE_GAIN_PER_DAY = 5;
 const LOW_NEED = 20;
@@ -38,9 +42,11 @@ export function effectiveStats(insect: Insect, family: Family): Stats {
 
 function stepNeeds(needs: Needs, dt: number, droppings: number): Needs {
   const low = needs.faim < LOW_NEED || needs.bienEtre < LOW_NEED;
+  const comfy = droppings === 0 && needs.faim >= WELL_FED;
+  const bienEtreDelta = comfy ? BIEN_ETRE_GAIN_PER_DAY : -(BIEN_ETRE_PER_DAY + BIEN_ETRE_PER_DROPPING * droppings);
   return {
     faim: clamp(needs.faim - FAIM_PER_DAY * dt, 0, 100),
-    bienEtre: clamp(needs.bienEtre - (BIEN_ETRE_PER_DAY + BIEN_ETRE_PER_DROPPING * droppings) * dt, 0, 100),
+    bienEtre: clamp(needs.bienEtre + bienEtreDelta * dt, 0, 100),
     sante: clamp(needs.sante + (low ? -SANTE_LOSS_PER_DAY : SANTE_GAIN_PER_DAY) * dt, 0, 100),
   };
 }
@@ -72,9 +78,9 @@ export function advanceInsect(insect: Insect, days: number, ctx: { offline: bool
 
 const FOODS: Record<FoodId, { families: Family['id'][]; faim?: number; bienEtre?: number; sante?: number }> = {
   pomme: { families: ['scarabee'], faim: 25 },
-  seve: { families: ['scarabee'], faim: 20, bienEtre: 10 },
+  seve: { families: ['scarabee'], faim: 20, bienEtre: 20 },
   grillon: { families: ['mante'], faim: 30 },
-  mouche: { families: ['mante'], faim: 15, bienEtre: 10 },
+  mouche: { families: ['mante'], faim: 15, bienEtre: 20 },
   vitamine: { families: ['scarabee', 'mante'], sante: 10 },
 };
 
