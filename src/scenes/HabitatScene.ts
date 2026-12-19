@@ -389,7 +389,23 @@ export class HabitatScene extends Phaser.Scene {
       } else if (f.food === 'salade') {
         g.fillStyle(0x6fbf3a, 1).fillEllipse(-4, 0, 14, 18).fillEllipse(5, 2, 13, 16);
         g.fillStyle(0xb8e986, 0.8).fillEllipse(0, 0, 6, 12);
+      } else if (f.food === 'miel') {
+        // petite flaque de miel doré avec un reflet
+        g.fillStyle(0xb8740e, 1).fillEllipse(0, 2, 24, 13);
+        g.fillStyle(0xf0a92a, 1).fillEllipse(0, 0, 21, 11);
+        g.fillStyle(0xfbd77a, 0.9).fillEllipse(-4, -2, 8, 3);
+      } else if (f.food === 'proie') {
+        // insecte mort couché sur le dos, pattes en l'air
+        g.lineStyle(1.5, 0x3a2614, 1);
+        for (const sx of [-1, 1]) for (const dy of [-4, 0, 4]) g.lineBetween(sx * 5, dy, sx * 10, dy - 4);
+        g.fillStyle(0x6b4a2c, 1).fillEllipse(0, 0, 12, 16);
+        g.fillStyle(0x8a6440, 1).fillEllipse(0, 2, 8, 9);
+        g.fillStyle(0x3a2614, 1).fillCircle(0, -9, 3.5);
+      } else if (f.food === 'vitamine') {
+        g.fillStyle(0xffffff, 1).fillRoundedRect(-9, -4, 18, 8, 4);
+        g.fillStyle(0xe2553f, 1).fillRoundedRect(-9, -4, 9, 8, { tl: 4, bl: 4, tr: 0, br: 0 });
       } else {
+        // mouche
         g.fillStyle(0x23262a, 1).fillEllipse(0, 0, 9, 13);
         g.fillStyle(0xbfd8e6, 0.6).fillEllipse(-6, -2, 8, 5).fillEllipse(6, -2, 8, 5);
       }
