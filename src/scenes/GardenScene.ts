@@ -272,9 +272,9 @@ export class GardenScene extends Phaser.Scene {
   }
 
   private trophyCard(c: Phaser.GameObjects.Container, t: Trophy, y: number): void {
-    c.add(panel(this, 12, y, GAME_WIDTH - 24, 104, 0x332c22));
+    c.add(panel(this, 12, y, GAME_WIDTH - 24, 104, COLORS.panelLight));
     const g = this.add.graphics();
-    g.fillStyle(0x1a1510, 1).fillRoundedRect(22, y + 10, 84, 84, 10);
+    g.fillStyle(COLORS.panel, 1).fillRoundedRect(22, y + 10, 84, 84, 12);
     g.lineStyle(2, COLORS.warm, 1).strokeRoundedRect(22, y + 10, 84, 84, 10);
     c.add(g);
     ensureInsectTexture(this, FAMILIES[t.family], t.genome, 'adulte', 74).then((key) => {

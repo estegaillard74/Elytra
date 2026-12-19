@@ -129,14 +129,13 @@ export class HabitatScene extends Phaser.Scene {
     const fams = [...new Set(s.insects.filter((i) => i.alive && inEnclosure(s, i, e.id)).map((i) => i.family))];
     const comfortText = fams.length ? ` · confort ${Math.round(fams.reduce((n, f) => n + comfort(e, f), 0) / fams.length)}` : '';
     const name = label(this, TANK.x + (many ? 120 : 22), y - 9, `${e.name}${comfortText}`, { size: 14, bold: true, color: COLORS.text });
-    // étiquette sombre bordée de laiton, lisible sur un décor clair
+    // étiquette claire en pilule, lisible sur le décor
     const tag = this.add.graphics();
-    tag.fillStyle(0x1a0f08, 0.78).fillRoundedRect(name.x - 10, y - 16, name.width + 20, 32, 6);
-    tag.lineStyle(1, COLORS.warm, 0.9).strokeRoundedRect(name.x - 10, y - 16, name.width + 20, 32, 6);
+    tag.fillStyle(0xfafbf3, 0.92).fillRoundedRect(name.x - 12, y - 16, name.width + 24, 32, 16);
     layer.add([tag, name]);
     layer.add(button(this, TANK.x + TANK.w - 58, y, 'Aménager', () => {
       if (!this.sheet) openFurnish(this, this.here);
-    }, { w: 100, color: COLORS.warm, textColor: '#1C1208', fontSize: 14 }));
+    }, { w: 110, color: COLORS.warm, textColor: COLORS.text, fontSize: 14, noOutline: true }));
   }
 
   // ---------- Temps ----------
@@ -228,7 +227,7 @@ export class HabitatScene extends Phaser.Scene {
     items.push(
       label(this, 16, TRAY_Y, this.selectedFood ? `Touche l'enclos pour poser : ${FOOD_LABELS[this.selectedFood]}` : 'Nourriture : touche-la, puis touche l\'enclos', {
         size: 12,
-        color: COLORS.text,
+        color: '#FFFFFF',
       }).setShadow(1, 1, '#000', 3),
     );
     FOOD_KEYS.forEach((food, k) => {
