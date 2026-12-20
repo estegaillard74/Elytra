@@ -34,6 +34,13 @@ async function fontsReady(): Promise<void> {
 document.documentElement.style.background = document.body.style.background = THEME.pageBg;
 await fontsReady();
 
+/** Vrai si la zone du jeu est moins haute que le jeu (à la même largeur). */
+function tooShort(): boolean {
+  const box = document.getElementById('jeu')?.getBoundingClientRect();
+  if (!box || box.width < 100) return false;
+  return box.height < (GAME_HEIGHT * box.width) / GAME_WIDTH - 2;
+}
+
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'jeu',
@@ -41,7 +48,9 @@ const game = new Phaser.Game({
   scale: {
     // ENVELOP : remplit tout l'écran (jamais de bord) ; la hauteur du jeu est déjà calée sur l'écran,
     // donc presque rien n'est rogné.
-    mode: Phaser.Scale.ENVELOP,
+    // Si la place est plus courte que 780 (appli iPhone qui coupe le bas de l'écran), on réduit
+    // le jeu pour qu'il tienne en entier plutôt que de couper le bas.
+    mode: tooShort() ? Phaser.Scale.FIT : Phaser.Scale.ENVELOP,
     autoCenter: Phaser.Scale.CENTER_BOTH,
     width: GAME_WIDTH * RES,
     height: GAME_HEIGHT * RES,
