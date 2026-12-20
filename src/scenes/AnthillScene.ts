@@ -13,7 +13,15 @@ import { act, getState, isTestMode, persist, setState } from '../ui/store';
 import { button, label, panel, toast, topBar } from '../ui/widgets';
 
 /** Vue en coupe : les cases de la fourmilière. */
-export const GRID = { x: 27, y: 200, cw: 56, ch: 48 };
+/** Écran court (appli iPhone ≈ 700) : panneau du bas resserré et cases un peu moins hautes. */
+const COMPACT = GAME_HEIGHT < 844;
+const INFO_H = COMPACT ? 176 : 250;
+export const GRID = {
+  x: 27,
+  y: COMPACT ? 196 : 200,
+  cw: 56,
+  ch: COMPACT ? Math.min(48, Math.floor((GAME_HEIGHT - 196 - 10 - INFO_H - 8) / 8)) : 48,
+};
 const TICK_MS = 500;
 const SAVE_EVERY_MS = 10_000;
 
@@ -273,9 +281,9 @@ export class AnthillScene extends Phaser.Scene {
     const c = this.add.container(0, 0).setDepth(30);
     this.infoLayer = c;
     const top = TOP_BAR_HEIGHT + 34;
-    c.add(label(this, 116, top, `Reine niv. ${queenLevel(a)} · ${Math.floor(a.ants)} fourmis · ${Math.floor(a.brood)} bébés`, { size: 13, color: COLORS.accentText }));
+    c.add(label(this, 116, top, `Reine niv. ${queenLevel(a)} · ${Math.floor(a.ants)} fourmis · ${Math.floor(a.brood)} bébés`, { size: 13, color: COLORS.mutedOnBg }));
     const y0 = GRID.y + ROWS * GRID.ch + 10;
-    c.add(panel(this, 12, y0, GAME_WIDTH - 24, 250));
+    c.add(panel(this, 12, y0, GAME_WIDTH - 24, INFO_H));
     const n = harvestable(a);
     c.add(label(this, 26, y0 + 10, `Grenier : ${Math.floor(a.food)} / ${granaryCap(a)}`, { size: 15, bold: true, color: COLORS.warmText }));
     c.add(label(this, 26, y0 + 32, `+${fmt(gatherPerDay(a))} chassés, −${fmt(eatPerDay(a))} mangés par jour\nLes fourmis gardent ${reserve(a)} pour elles.`, { size: 11, color: COLORS.muted, width: 210 }));
@@ -283,15 +291,24 @@ export class AnthillScene extends Phaser.Scene {
     const counts = roleCounts(a);
     const extraSoldiers = a.ants * a.roles.soldats / 100 - counts.soldats;
     ROLE_IDS.forEach((role, k) => {
-      const y = y0 + 78 + k * 46;
       const note = role === 'soldats' && soldierCap(a) === 0 ? ' (caserne ?)' : role === 'soldats' && extraSoldiers > 0.5 ? ` (max ${soldierCap(a)})` : '';
+      if (COMPACT) {
+        // les trois rôles côte à côte
+        const x0 = 18 + k * 120;
+        c.add(label(this, x0 + 4, y0 + 68, `${ROLE_LABELS[role]} ${a.roles[role]} %`, { size: 13, bold: true, width: 116 }));
+        c.add(label(this, x0 + 4, y0 + 86, `${Math.floor(counts[role])} fourmis${note}`, { size: 10, color: COLORS.muted, width: 116 }));
+        c.add(button(this, x0 + 30, y0 + 126, '−', () => this.run((s) => nudgeRole(s, this.anthillId, role, -10)), { w: 52, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
+        c.add(button(this, x0 + 88, y0 + 126, '+', () => this.run((s) => nudgeRole(s, this.anthillId, role, 10)), { w: 52, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
+        return;
+      }
+      const y = y0 + 78 + k * 46;
       c.add(label(this, 26, y + 4, `${ROLE_LABELS[role]} ${a.roles[role]} %`, { size: 14, bold: true }));
       c.add(label(this, 26, y + 22, `${Math.floor(counts[role])} fourmis${note}`, { size: 11, color: COLORS.muted }));
       c.add(button(this, 266, y + 18, '−', () => this.run((s) => nudgeRole(s, this.anthillId, role, -10)), { w: 52, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
       c.add(button(this, 326, y + 18, '+', () => this.run((s) => nudgeRole(s, this.anthillId, role, 10)), { w: 52, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
     });
     const tasks = a.tasks.length ? `${a.tasks.length} chantier(s) en cours` : 'Touche la terre pour creuser';
-    c.add(label(this, 26, y0 + 218, `${tasks} · place ${Math.floor(a.ants)}/${housing(a)}`, { size: 11, color: COLORS.muted, width: 340 }));
+    c.add(label(this, 26, y0 + (COMPACT ? 154 : 218), `${tasks} · place ${Math.floor(a.ants)}/${housing(a)}`, { size: 11, color: COLORS.muted, width: 340 }));
   }
 
   // ---------- Fiche d'une case ----------
