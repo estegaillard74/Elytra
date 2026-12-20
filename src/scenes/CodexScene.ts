@@ -23,13 +23,13 @@ export class CodexScene extends Phaser.Scene {
     const { found, total } = codexProgress(s.codex);
     let y = TOP_BAR_HEIGHT + 14;
     add(label(this, 16, y, 'Carnet de découvertes', { serif: true, size: 22 }));
-    add(label(this, GAME_WIDTH - 16, y + 6, `${found} / ${total}`, { size: 16, bold: true, color: COLORS.warmText }).setOrigin(1, 0));
+    add(label(this, GAME_WIDTH - 16, y + 6, `${found} / ${total}`, { size: 16, bold: true, color: COLORS.titleOnBg }).setOrigin(1, 0));
     y += 34;
     const g = add(this.add.graphics());
     g.fillStyle(0x000000, 0.4).fillRoundedRect(16, y, GAME_WIDTH - 32, 10, 5);
     g.fillStyle(COLORS.warm, 1).fillRoundedRect(16, y, Math.max(10, ((GAME_WIDTH - 32) * found) / total), 10, 5);
     y += 18;
-    add(label(this, 16, y, '◆ peu commune · ★ rare · ♛ légendaire. Glisse pour voir la suite.', { size: 12, color: COLORS.muted }));
+    add(label(this, 16, y, '◆ peu commune · ★ rare · ♛ légendaire. Glisse pour voir la suite.', { size: 12, color: COLORS.mutedOnBg }));
     y += 24;
 
     for (const family of Object.values(FAMILIES)) {
@@ -60,9 +60,9 @@ export class CodexScene extends Phaser.Scene {
     add(label(this, 16, y, 'Ancêtres', { size: 15, bold: true }));
     y += 24;
     const ancestors = s.codex.ancestors.slice(-6).reverse();
-    if (!ancestors.length) add(label(this, 16, y, 'Personne pour l\'instant. Ceux qui partent sont gardés ici.', { size: 13, color: COLORS.muted, width: 358 }));
+    if (!ancestors.length) add(label(this, 16, y, 'Personne pour l\'instant. Ceux qui partent sont gardés ici.', { size: 13, color: COLORS.mutedOnBg, width: 358 }));
     ancestors.forEach((a, k) => {
-      add(label(this, 16, y + k * 20, `${a.name} · ${a.species} · jour ${a.diedDay + 1}`, { size: 13, color: COLORS.muted }));
+      add(label(this, 16, y + k * 20, `${a.name} · ${a.species} · jour ${a.diedDay + 1}`, { size: 13, color: COLORS.mutedOnBg }));
     });
     y += Math.max(1, ancestors.length) * 20 + 20;
     scrollable(this, c, y);

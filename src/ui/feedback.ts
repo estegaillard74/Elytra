@@ -4,6 +4,7 @@
  * d'Esteban (« Élytra – remarques des joueurs »), sans compte. Claude lit les réponses du formulaire.
  * Sans réseau, la remarque attend dans le téléphone et repart à la prochaine occasion.
  */
+import { CSS } from './theme';
 import type { GameState } from '../core/types';
 import { showSavePanel } from './savecode';
 
@@ -105,25 +106,25 @@ export function deviceName(ua: string): string {
 const STYLE = `
 .note-fond { position: fixed; inset: 0; background: rgba(20,32,16,.55); display: flex; align-items: flex-start;
   justify-content: center; z-index: 1000; padding: calc(env(safe-area-inset-top) + 24px) 14px 14px; box-sizing: border-box; }
-.note-boite { width: 100%; max-width: 380px; background: #FAFBF3; border-radius: 18px; padding: 16px;
-  box-shadow: 0 8px 30px rgba(0,0,0,.3); font-family: "Bricolage Grotesque", -apple-system, sans-serif; color: #1F2E1A; }
+.note-boite { width: 100%; max-width: 380px; background: ${CSS.panel}; border-radius: 18px; padding: 16px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.3); font-family: ${CSS.font}; color: ${CSS.text}; }
 .note-boite h2 { margin: 0 0 4px; font-size: 20px; }
-.note-boite p { margin: 0 0 12px; font-size: 13px; color: #5E6B52; }
+.note-boite p { margin: 0 0 12px; font-size: 13px; color: ${CSS.muted}; }
 .note-types { display: flex; gap: 8px; margin-bottom: 10px; }
-.note-types button { flex: 1; min-height: 44px; border-radius: 22px; border: 1px solid #C8D3B0; background: #EEF2E1;
-  font: inherit; font-size: 15px; color: #1F2E1A; }
-.note-types button[aria-pressed="true"] { background: #2C4A23; color: #F7F9EF; border-color: #2C4A23; font-weight: 700; }
-.note-boite textarea { width: 100%; box-sizing: border-box; min-height: 140px; border-radius: 12px; border: 1px solid #C8D3B0;
-  padding: 10px; font: inherit; font-size: 16px; background: #fff; color: #1F2E1A; resize: vertical; }
+.note-types button { flex: 1; min-height: 44px; border-radius: 22px; border: ${CSS.border}; background: ${CSS.panelLight};
+  font: inherit; font-size: 15px; color: ${CSS.text}; }
+.note-types button[aria-pressed="true"] { background: ${CSS.dark}; color: ${CSS.onDark}; border-color: ${CSS.dark}; font-weight: 700; }
+.note-boite textarea { width: 100%; box-sizing: border-box; min-height: 140px; border-radius: 12px; border: ${CSS.border};
+  padding: 10px; font: inherit; font-size: 16px; background: #fff; color: ${CSS.text}; resize: vertical; }
 .note-actions { display: flex; gap: 8px; margin-top: 12px; }
 .note-actions button { flex: 1; min-height: 46px; border-radius: 23px; border: none; font: inherit; font-size: 16px; font-weight: 700; }
-.note-prenom { width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 12px; border: 1px solid #C8D3B0;
-  padding: 0 10px; margin-bottom: 8px; font: inherit; font-size: 16px; background: #fff; color: #1F2E1A; }
-.note-annuler { background: #EEF2E1; color: #4E6B47; }
-.note-envoyer { background: #8FA98A; color: #1F2E1A; }
+.note-prenom { width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 12px; border: ${CSS.border};
+  padding: 0 10px; margin-bottom: 8px; font: inherit; font-size: 16px; background: #fff; color: ${CSS.text}; }
+.note-annuler { background: ${CSS.panelLight}; color: ${CSS.text}; }
+.note-envoyer { background: ${CSS.accent}; color: ${CSS.onAccent}; }
 .note-envoyer:disabled { opacity: .5; }
-.note-partie { width: 100%; margin-top: 14px; min-height: 44px; border-radius: 22px; border: 1px dashed #8FA98A;
-  background: transparent; font: inherit; font-size: 15px; color: #2C4A23; font-weight: 600; }
+.note-partie { width: 100%; margin-top: 14px; min-height: 44px; border-radius: 22px; border: 2px dashed ${CSS.line};
+  background: transparent; font: inherit; font-size: 15px; color: ${CSS.dark}; font-weight: 600; }
 `;
 
 /** Ouvre la fenêtre de remarque (au-dessus du jeu, en HTML pour avoir le vrai clavier de l'iPhone). */

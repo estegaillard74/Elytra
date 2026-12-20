@@ -93,7 +93,7 @@ export class GardenScene extends Phaser.Scene {
 
   private drawColonies(c: Phaser.GameObjects.Container, y: number): void {
     const s = getState(this);
-    c.add(label(this, 16, y, 'Des colonies qui travaillent pour toi, même jeu fermé.', { size: 13, color: COLORS.muted, width: 358 }));
+    c.add(label(this, 16, y, 'Des colonies qui travaillent pour toi, même jeu fermé.', { size: 13, color: COLORS.mutedOnBg, width: 358 }));
     y += 30;
     // la fourmilière : un jeu dans le jeu
     const ants = s.anthills?.[0];
@@ -132,7 +132,7 @@ export class GardenScene extends Phaser.Scene {
       c.add(button(this, 286, y + 180, max ? 'Reine au max' : `Améliorer (${200 * col.level})`, () => this.run((x) => upgradeColony(x, id), 'La reine grandit !'), { w: 160, disabled: max, color: COLORS.warm, textColor: '#1C1208', fontSize: 14 }));
     }
     y += 242;
-    c.add(label(this, 16, y, 'Le miel se donne aux scarabées, les insectes morts aux mantes : pose-les dans un enclos depuis l\'Habitat.', { size: 12, color: COLORS.muted, width: 358 }));
+    c.add(label(this, 16, y, 'Le miel se donne aux scarabées, les insectes morts aux mantes : pose-les dans un enclos depuis l\'Habitat.', { size: 12, color: COLORS.mutedOnBg, width: 358 }));
   }
 
   private drawColonyArt(c: Phaser.GameObjects.Container, id: ColonyId, x: number, y: number, level: number): void {
@@ -194,7 +194,7 @@ export class GardenScene extends Phaser.Scene {
       y += 6;
     }
     const list = this.adults();
-    c.add(label(this, 16, y, 'Envoyer en expédition (le temps passe même jeu fermé, il ne risque rien)', { size: 13, color: COLORS.muted, width: 358 }));
+    c.add(label(this, 16, y, 'Envoyer en expédition (le temps passe même jeu fermé, il ne risque rien)', { size: 13, color: COLORS.mutedOnBg, width: 358 }));
     y += 40;
     if (!list.length) {
       c.add(label(this, 16, y, 'Aucun adulte disponible.', { size: 15 }));
@@ -245,7 +245,7 @@ export class GardenScene extends Phaser.Scene {
   private drawTrophies(c: Phaser.GameObjects.Container, y: number): void {
     const s = getState(this);
     const room = [...(s.trophyRoom ?? [])].reverse();
-    c.add(label(this, 16, y, `Salle des trophées · ${room.length} conservé(s). Chacun attire les visiteurs.`, { size: 13, color: COLORS.muted, width: 358 }));
+    c.add(label(this, 16, y, `Salle des trophées · ${room.length} conservé(s). Chacun attire les visiteurs.`, { size: 13, color: COLORS.mutedOnBg, width: 358 }));
     y += 44;
     if (!room.length) {
       c.add(label(this, 16, y + 10, 'Personne pour l\'instant. Quand un insecte s\'éteint, il est conservé ici avec sa fiche : nom, victoires, parents.', { size: 14, width: 358 }));
@@ -306,7 +306,7 @@ export class GardenScene extends Phaser.Scene {
     y += 164;
     c.add(label(this, 16, y, 'Derniers jours', { size: 15, bold: true }));
     y += 26;
-    if (!v.log.length) c.add(label(this, 16, y, 'Les premiers visiteurs arrivent à la fin de la journée.', { size: 13, color: COLORS.muted, width: 358 }));
+    if (!v.log.length) c.add(label(this, 16, y, 'Les premiers visiteurs arrivent à la fin de la journée.', { size: 13, color: COLORS.mutedOnBg, width: 358 }));
     for (const entry of v.log) {
       c.add(panel(this, 12, y, GAME_WIDTH - 24, 64));
       c.add(label(this, 26, y + 8, `Jour ${entry.day + 1} · ${entry.coins} pièces`, { size: 14, bold: true }));

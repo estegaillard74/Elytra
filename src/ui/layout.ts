@@ -1,3 +1,5 @@
+import { THEME } from './theme';
+
 export const GAME_WIDTH = 390;
 /**
  * Hauteur du jeu : 844 points par défaut, mais calée sur la forme de l'écran du téléphone
@@ -29,33 +31,16 @@ function renderResolution(): number {
 }
 
 /**
- * Style « cabinet de curiosités » pour les menus : noyer, velours vert, laiton, étiquettes crème.
+ * Couleurs et polices de l'interface : viennent du thème choisi dans ui/theme.ts
+ * (un seul réglage, THEME_PAR_DEFAUT, pour revenir à l'ancien aspect).
  * Les enclos, eux, ont un décor réaliste et lumineux (render/habitatBackdrop.ts).
  */
-export const COLORS = {
-  bg: 0xe4ebd3,
-  panel: 0xfafbf3,
-  panelLight: 0xeef2e1,
-  line: 0xc8d3b0,
-  text: '#1F2E1A',
-  muted: '#5E6B52',
-  accent: 0x8fa98a,
-  accentText: '#4E6B47',
-  warm: 0x8fa98a,
-  warmText: '#4E6B47',
-  danger: 0xd2553f,
-  dangerText: '#B83A26',
-  faim: 0xe0a030,
-  bienEtre: 0x3f7fb0,
-  sante: 0x3f8a5a,
-  moss: 0x2c4a23,
-  /** Texte posé sur un bouton principal (accent / warm). */
-  onAccent: '#1F2E1A',
-};
+export const COLORS = { ...THEME.colors };
 
-/** Police du jeu (fichiers dans public/fonts, déclarés dans index.html) ; repli sur celle du téléphone. */
-export const FONT = '"Bricolage Grotesque", -apple-system, "Helvetica Neue", Arial, sans-serif';
-export const SERIF = FONT;
+/** Police du jeu ; repli sur celle du téléphone. */
+export const FONT = THEME.font;
+/** Police des titres. */
+export const SERIF = THEME.titleFont;
 
 /** Boutons de navigation de la barre du haut (centres), fixes pour les tests de bout en bout. */
 export const NAV = {
