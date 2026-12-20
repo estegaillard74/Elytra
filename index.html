@@ -29,9 +29,9 @@
   <body>
     <div id="jeu"></div>
     <script>
-      // Appli de l'écran d'accueil (iOS 26) : l'iPhone dessine la page sous l'heure mais annonce une zone
-      // protégée nulle et une page trop courte (bande vide en bas). On mesure nous-mêmes : le manque de
-      // hauteur = la zone de l'heure. Le jeu est alors posé juste dessous et descend jusqu'en bas de l'écran.
+      // Appli de l'écran d'accueil (iOS 26) : la page annoncée est plus courte que l'écran (bande vide en bas).
+      // On pose le jeu sous l'heure (zone protégée, ou le manque de hauteur si elle vaut 0) et on le fait
+      // descendre jusqu'en bas de l'écran.
       (function () {
         var jeu = document.getElementById('jeu');
         var probe = document.createElement('div');
@@ -43,10 +43,13 @@
         var screenH = Math.max(screen.height, screen.width);
         var gap = screenH - window.innerHeight;
         window.__elytraEcran = { envTop: envTop, innerH: window.innerHeight, screenH: screenH, standalone: standalone, fix: false };
-        if (standalone && envTop < 5 && gap >= 20 && gap <= 120) {
-          jeu.style.top = gap + 'px';
+        // mesures d'Esteban (iPhone, appli) : écran 874, page 812, zone heure 62 → la page s'arrête 62 trop tôt
+        if (standalone && gap >= 20 && gap <= 120) {
+          // + 16 : l'iPhone floute aussi une bande juste sous l'heure (vu sur ses captures, jusqu'à ~83 pt)
+          var top = (envTop >= 5 ? envTop : gap) + 16;
+          jeu.style.top = top + 'px';
           jeu.style.bottom = 'auto';
-          jeu.style.height = window.innerHeight + 'px';
+          jeu.style.height = (screenH - top) + 'px';
           window.__elytraEcran.fix = true;
         }
       })();
