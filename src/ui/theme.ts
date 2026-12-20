@@ -147,11 +147,10 @@ export const THEMES: Record<ThemeName, Theme> = {
     button: { radius: 14, outline: 3, relief: { dy: 4, color: 0x1f3b14, alpha: 1 }, shine: 0.25 },
     panel: { radius: 18, outline: 3, shadow: { dy: 5, alpha: 0.35 } },
     topBar: {
-      // barre vert jungle foncé : le voile de l'iPhone sous l'heure ne se voit pas dessus
-      bg: 0x1a5c2e,
+      bg: 0xfff6dc,
       bottomLine: 4,
-      money: '#FFD23F',
-      day: '#D8F0C8',
+      money: '#C2306A',
+      day: '#1F3B14',
       tool: 0x3fbf62,
       toolText: '#FFFFFF',
       nav: 0x3fbf62,
@@ -160,7 +159,7 @@ export const THEMES: Record<ThemeName, Theme> = {
       navActiveText: '#1F3B14',
       navOutline: true,
     },
-    pageBg: '#1A5C2E',
+    pageBg: '#2E9E4F',
   },
 };
 
