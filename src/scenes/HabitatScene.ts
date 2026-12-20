@@ -501,7 +501,10 @@ export class HabitatScene extends Phaser.Scene {
     if (mode === 'sell') return this.sellPanel(c, insect, top + 22);
     if (mode === 'move') return this.movePanel(c, insect, top + 22);
 
-    let y = top + 206;
+    // écran court (appli iPhone ≈ 700 de haut) : fiche plus serrée pour que les boutons ne couvrent rien
+    const compact = GAME_HEIGHT < 780;
+    const row = compact ? 18 : 22;
+    let y = top + (compact ? 198 : 206);
     const needs: [string, number, number][] = [
       ['Faim', insect.needs.faim, COLORS.faim],
       ['Bien-être', insect.needs.bienEtre, COLORS.bienEtre],
@@ -510,9 +513,9 @@ export class HabitatScene extends Phaser.Scene {
     for (const [name, value, color] of needs) {
       c.add(label(this, 28, y - 4, name, { size: 14 }));
       c.add(gauge(this, 120, y, 240, value, color));
-      y += 22;
+      y += row;
     }
-    y += 8;
+    y += compact ? 4 : 8;
     const stats = effectiveStats(insect, family);
     for (const key of STAT_KEYS) {
       c.add(label(this, 28, y, STAT_LABELS[key], { size: 14 }));
@@ -522,30 +525,36 @@ export class HabitatScene extends Phaser.Scene {
         c.add(gauge(this, 120, y + 4, 180, stats[key], COLORS.accent));
         c.add(label(this, 310, y, `${stats[key]}${insect.training[key] ? ` (+${insect.training[key]})` : ''}`, { size: 14, bold: true }));
       }
-      y += 22;
+      y += row;
     }
     if (insect.statsHidden) {
       c.add(label(this, 28, y, s.loupe ? 'Statistiques inconnues.' : `Statistiques inconnues : observe-le ${Math.max(0, Math.ceil(3 - insect.observedDays))} jour(s) ou achète la loupe.`, { size: 13, color: COLORS.muted, width: 330 }));
       y += 34;
     }
-    y += 6;
+    y += compact ? 4 : 6;
     const shown = expressed(family, insect.genome);
-    for (const locus of geneLoci(family)) {
+    // sans microscope sur écran court : gènes sur deux colonnes
+    const twoCols = compact && !s.microscope;
+    const geneRow = compact ? 17 : 20;
+    const geneSize = compact ? 13 : 14;
+    geneLoci(family).forEach((locus, k) => {
       const a = shown[locus.id];
-      c.add(label(this, 28, y, `${locus.label} : ${a.label}${a.mutant ? ' ★' : ''}`, { size: 14, color: a.mutant ? COLORS.warmText : COLORS.text }));
+      const gx = twoCols && k % 2 === 1 ? 200 : 28;
+      c.add(label(this, gx, y, `${locus.label} : ${a.label}${a.mutant ? ' ★' : ''}`, { size: geneSize, color: a.mutant ? COLORS.warmText : COLORS.text, width: twoCols ? 166 : 200 }));
       if (s.microscope) {
         const [x1, x2] = insect.genome[locus.id];
         const hidden = x1 === a.id ? x2 : x1;
         const text = hidden === a.id ? 'caché : même' : `caché : ${findAllele(locus, hidden).label}`;
-        c.add(label(this, 230, y, text, { size: 13, color: hidden === a.id ? COLORS.muted : COLORS.accentText }).setFontStyle('italic'));
+        c.add(label(this, 230, y, text, { size: compact ? 12 : 13, color: hidden === a.id ? COLORS.muted : COLORS.accentText }).setFontStyle('italic'));
       }
-      y += 20;
-    }
-    const power = label(this, 28, y + 2, `Pouvoir : ${sp.powerText}`, { size: 13, color: COLORS.warmText, width: 334 });
+      if (!twoCols || k % 2 === 1) y += geneRow;
+    });
+    if (twoCols && geneLoci(family).length % 2 === 1) y += geneRow;
+    const power = label(this, 28, y + 2, `Pouvoir : ${sp.powerText}`, { size: compact ? 12 : 13, color: COLORS.warmText, width: 334 });
     c.add(power);
     y += power.height + 10;
     // boutons en bas de la fiche, jamais par-dessus le texte
-    const by = GAME_HEIGHT - 132;
+    const by = GAME_HEIGHT - (compact ? 122 : 132);
     const hint = s.microscope
       ? 'Microscope : à droite, la version cachée de chaque gène. Elle peut passer au bébé !'
       : 'Microscope (Marché, après 3 naissances) : montrera ici les versions cachées.';
