@@ -8,7 +8,8 @@ import { GardenScene } from './scenes/GardenScene';
 import { HabitatScene } from './scenes/HabitatScene';
 import { MarketScene } from './scenes/MarketScene';
 import { RaceScene } from './scenes/RaceScene';
-import { GAME_HEIGHT, GAME_WIDTH, gameHeight, RES } from './ui/layout';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, gameHeight, RES } from './ui/layout';
+import { THEME } from './ui/theme';
 import { isTestMode, persist, RESUMED_EVENT, resume } from './ui/store';
 import type { GameState } from './core/types';
 import { checkForUpdate } from './ui/update';
@@ -26,15 +27,17 @@ class SharpCamera extends Phaser.Plugins.ScenePlugin {
 /** Attend les polices (livrées avec le jeu ; 1,5 s au plus, sinon celles du téléphone) pour que les textes du jeu les utilisent. */
 async function fontsReady(): Promise<void> {
   if (!document.fonts) return;
-  const load = Promise.all(['400 16px "Bricolage Grotesque"', '700 16px "Bricolage Grotesque"'].map((f) => document.fonts.load(f))).catch(() => undefined);
+  const load = Promise.all(THEME.fontsToLoad.map((f) => document.fonts.load(f))).catch(() => undefined);
   await Promise.race([load, new Promise((r) => setTimeout(r, 1500))]);
 }
+// fond de la page autour du jeu : celui du thème (utile quand on essaie un autre thème avec ?theme=…)
+document.documentElement.style.background = document.body.style.background = THEME.pageBg;
 await fontsReady();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'jeu',
-  backgroundColor: '#E4EBD3',
+  backgroundColor: COLORS.bg,
   scale: {
     // ENVELOP : remplit tout l'écran (jamais de bord) ; la hauteur du jeu est déjà calée sur l'écran,
     // donc presque rien n'est rogné.

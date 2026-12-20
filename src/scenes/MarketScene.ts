@@ -75,7 +75,7 @@ export class MarketScene extends Phaser.Scene {
       }));
     });
     let cy = y + 50 + 3 * 56 + 10;
-    c.add(label(this, 16, cy - 20, s.births < 3 ? `Microscope : se débloque après 3 naissances (${s.births}/3).` : 'Le microscope est débloqué.', { size: 12, color: COLORS.muted }));
+    c.add(label(this, 16, cy - 20, s.births < 3 ? `Microscope : se débloque après 3 naissances (${s.births}/3).` : 'Le microscope est débloqué.', { size: 12, color: COLORS.mutedOnBg }));
     c.add(label(this, 16, cy + 6, 'Insectes de la boutique (statistiques visibles)', { size: 15, bold: true }));
     cy += 36;
     for (const offer of shopInsects(s)) {
@@ -84,7 +84,7 @@ export class MarketScene extends Phaser.Scene {
     }
     const next = unlockedFamilies(s).length < 5;
     if (next) {
-      c.add(label(this, 16, cy, 'Plus de familles : le terrarium amène araignées et scorpions, la serre les grillons, criquets et sauterelles (Habitat › Aménager › Enclos).', { size: 12, color: COLORS.muted, width: 358 }));
+      c.add(label(this, 16, cy, 'Plus de familles : le terrarium amène araignées et scorpions, la serre les grillons, criquets et sauterelles (Habitat › Aménager › Enclos).', { size: 12, color: COLORS.mutedOnBg, width: 358 }));
       cy += 40;
     }
     return cy;
@@ -97,7 +97,7 @@ export class MarketScene extends Phaser.Scene {
       c.add(label(this, 16, y, 'Personne aujourd\'hui. Repasse plus tard.', { size: 15 }));
       return y + 30;
     }
-    c.add(label(this, 16, y, `Il repart à la fin du jour ${v.leavesDay}. Les « mystère » sont moins chers… et parfois exceptionnels.`, { size: 13, color: COLORS.muted, width: 358 }));
+    c.add(label(this, 16, y, `Il repart à la fin du jour ${v.leavesDay}. Les « mystère » sont moins chers… et parfois exceptionnels.`, { size: 13, color: COLORS.mutedOnBg, width: 358 }));
     let cy = y + 46;
     if (v.gift?.length) {
       c.add(panel(this, 12, cy, GAME_WIDTH - 24, 96, COLORS.panelLight));

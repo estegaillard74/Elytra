@@ -60,7 +60,7 @@ export class FightScene extends Phaser.Scene {
     g.fillStyle(0x3b3022, 1).fillEllipse(GAME_WIDTH / 2, 390, 360, 420);
     g.lineStyle(3, 0x6b5235, 1).strokeEllipse(GAME_WIDTH / 2, 390, 360, 420);
     label(this, 16, 14, `Combat · ${this.enemy.name}`, { serif: true, size: 22 });
-    label(this, 16, 46, this.match.bet ? `Mise : ${this.match.bet}` : 'Sans mise', { size: 14, color: COLORS.muted });
+    label(this, 16, 46, this.match.bet ? `Mise : ${this.match.bet}` : 'Sans mise', { size: 14, color: COLORS.mutedOnBg });
     ensureInsectTexture(this, FAMILIES[foe.family], foe.genome, 'adulte', 110).then((key) => {
       if (!this.sys.isActive()) return;
       this.sprites.enemy = insectImage(this, GAME_WIDTH / 2, ENEMY_Y, key).setRotation(Math.PI);
@@ -105,7 +105,7 @@ export class FightScene extends Phaser.Scene {
       }));
     });
     const talent = this.player.talent ? TALENT_LABELS[this.player.talent] : 'Pas de talent : il lui faudrait des cornes';
-    c.add(label(this, GAME_WIDTH / 2, GAME_HEIGHT - 34, talent, { size: 12, color: COLORS.muted, align: 'center' }).setOrigin(0.5, 0));
+    c.add(label(this, GAME_WIDTH / 2, GAME_HEIGHT - 34, talent, { size: 12, color: COLORS.mutedOnBg, align: 'center' }).setOrigin(0.5, 0));
   }
 
   private bump(target: Phaser.GameObjects.Image | null, dy: number): void {

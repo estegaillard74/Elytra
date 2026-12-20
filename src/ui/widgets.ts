@@ -4,6 +4,7 @@ import { effectiveStats, stage } from '../core/lifecycle';
 import { PERSONALITIES, personalityOf } from '../core/personality';
 import type { GameState, Insect } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
+import { THEME } from './theme';
 import { COLORS, FONT, GAME_HEIGHT, GAME_WIDTH, NAV, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
 import { deviceName, openFeedback } from './feedback';
 import { getState, setState } from './store';
@@ -40,15 +41,22 @@ export function button(
   const h = Math.max(44, opts.h ?? 44);
   const color = opts.disabled ? COLORS.panelLight : (opts.color ?? COLORS.accent);
   const g = scene.add.graphics();
-  const r = Math.min(h / 2, 22);
-  // petite ombre douce sous le bouton, puis le bouton en pilule
-  g.fillStyle(COLORS.moss, opts.disabled ? 0.05 : 0.12);
-  g.fillRoundedRect(-w / 2, -h / 2 + 2, w, h, r);
+  const st = THEME.button;
+  const r = st.radius === 'pilule' ? Math.min(h / 2, 22) : Math.min(h / 2, st.radius);
+  const outline = opts.noOutline ? 0 : st.outline;
+  // relief (ou ombre douce) sous le bouton, puis le bouton
+  g.fillStyle(st.relief.color, opts.disabled ? st.relief.alpha * 0.4 : st.relief.alpha);
+  g.fillRoundedRect(-w / 2, -h / 2 + st.relief.dy, w, h, r);
   g.fillStyle(color, opts.disabled ? 0.6 : 1);
   g.fillRoundedRect(-w / 2, -h / 2, w, h, r);
-  if (!opts.noOutline) {
-    g.lineStyle(1, COLORS.line, 1);
-    g.strokeRoundedRect(-w / 2 + 0.5, -h / 2 + 0.5, w - 1, h - 1, r);
+  if (st.shine > 0 && !opts.disabled) {
+    // reflet clair sur le haut
+    g.fillStyle(0xffffff, st.shine);
+    g.fillRoundedRect(-w / 2 + 6, -h / 2 + 4, w - 12, h * 0.32, Math.min(8, r));
+  }
+  if (outline > 0) {
+    g.lineStyle(outline, COLORS.line, 1);
+    g.strokeRoundedRect(-w / 2 + outline / 2, -h / 2 + outline / 2, w - outline, h - outline, r);
   }
   const t = scene.add
     .text(0, 0, label, {
@@ -122,10 +130,15 @@ export function gauge(scene: Phaser.Scene, x: number, y: number, w: number, valu
 
 export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, color = COLORS.panel): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();
+  const st = THEME.panel;
+  if (st.shadow.alpha > 0) {
+    g.fillStyle(COLORS.line, st.shadow.alpha);
+    g.fillRoundedRect(x, y + st.shadow.dy, w, h, st.radius);
+  }
   g.fillStyle(color, 1);
-  g.fillRoundedRect(x, y, w, h, 16);
-  g.lineStyle(1, COLORS.line, 1);
-  g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 16);
+  g.fillRoundedRect(x, y, w, h, st.radius);
+  g.lineStyle(st.outline, COLORS.line, 1);
+  g.strokeRoundedRect(x + st.outline / 2, y + st.outline / 2, w - st.outline, h - st.outline, st.radius);
   return g;
 }
 
@@ -189,14 +202,19 @@ export function formatMoney(n: number): string {
 /** Barre du haut : argent, jour, vitesse, navigation. Renvoie une fonction pour la rafraîchir. */
 export function topBar(scene: Phaser.Scene, current: string): () => void {
   const bg = scene.add.graphics().setDepth(500);
-  bg.fillStyle(COLORS.moss, 1);
+  const tb = THEME.topBar;
+  bg.fillStyle(tb.bg, 1);
   bg.fillRect(0, 0, GAME_WIDTH, TOP_BAR_HEIGHT);
+  if (tb.bottomLine > 0) {
+    bg.fillStyle(COLORS.line, 1);
+    bg.fillRect(0, TOP_BAR_HEIGHT - tb.bottomLine, GAME_WIDTH, tb.bottomLine);
+  }
   // pièce dorée devant l'argent
   bg.fillStyle(0xf2b33d, 1).fillCircle(24, 19, 9);
   bg.lineStyle(2, 0xa86a0e, 1).strokeCircle(24, 19, 6);
-  const money = label(scene, 40, 8, '', { size: 18, bold: true, color: '#FFFFFF' }).setDepth(501);
+  const money = label(scene, 40, 8, '', { size: 18, bold: true, color: tb.money }).setDepth(501);
   // le jour passe sous l'argent pour laisser la place au bouton « Guide »
-  const day = label(scene, 40, 31, '', { size: 13, color: '#CFDDBA' }).setDepth(501);
+  const day = label(scene, 40, 31, '', { size: 13, color: tb.day }).setDepth(501);
   let speedBtn: Phaser.GameObjects.Container | null = null;
   const drawSpeed = (s: GameState) => {
     speedBtn?.destroy();
@@ -211,7 +229,7 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
         setState(scene, { ...st, speed: next });
         refresh();
       },
-      { w: 64, h: 44, color: COLORS.moss, textColor: '#F7F9EF' },
+      { w: 64, h: 44, color: tb.tool, textColor: tb.toolText },
     ).setDepth(501);
   };
   // « Guide » : ouvre le guide du jeu (copie publique servie avec le jeu, dans guide/)
@@ -223,7 +241,7 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
     () => {
       window.open(new URL('guide/', location.href).href, '_blank');
     },
-    { w: 64, h: 44, color: COLORS.moss, textColor: '#F7F9EF', fontSize: 15 },
+    { w: 64, h: 44, color: tb.tool, textColor: tb.toolText, fontSize: 15 },
   ).setDepth(501);
   // « Note » : écrire une remarque sur le jeu (envoyée au formulaire Google d'Esteban, sans quitter le jeu)
   button(
@@ -246,13 +264,13 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
           },
         },
       }),
-    { w: 64, h: 44, color: COLORS.moss, textColor: '#F7F9EF', fontSize: 15 },
+    { w: 64, h: 44, color: tb.tool, textColor: tb.toolText, fontSize: 15 },
   ).setDepth(501);
   for (const item of NAV.items) {
     const active = item.key === current;
     button(scene, item.x, NAV.y, item.label, () => {
       if (!active) scene.scene.start(item.key);
-    }, { w: NAV.w, h: NAV.h, color: active ? COLORS.warm : COLORS.moss, textColor: active ? '#1F2E1A' : '#E8EFD9', fontSize: 14, noOutline: true }).setDepth(501);
+    }, { w: NAV.w, h: NAV.h, color: active ? tb.navActive : tb.nav, textColor: active ? tb.navActiveText : tb.navText, fontSize: 14, noOutline: !tb.navOutline }).setDepth(501);
   }
   let lastSpeed = -1;
   const refresh = () => {

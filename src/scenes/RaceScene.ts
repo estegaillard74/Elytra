@@ -83,7 +83,7 @@ export class RaceScene extends Phaser.Scene {
     g.lineStyle(4, 0xffffff, 0.9).lineBetween(16, FINISH_Y, GAME_WIDTH - 16, FINISH_Y);
     g.lineStyle(2, 0xffffff, 0.5).lineBetween(16, START_Y + 30, GAME_WIDTH - 16, START_Y + 30);
     label(this, 16, 14, `Course · ${this.match.opponent.name}`, { serif: true, size: 22 });
-    label(this, 16, 46, this.match.bet ? `Mise : ${this.match.bet}` : 'Sans mise', { size: 14, color: COLORS.muted });
+    label(this, 16, 46, this.match.bet ? `Mise : ${this.match.bet}` : 'Sans mise', { size: 14, color: COLORS.mutedOnBg });
   }
 
   /** Avant le départ : on voit les terrains et on choisit son couloir ; les adversaires prennent les autres. */

@@ -3,6 +3,7 @@
  * Sert surtout à passer d'une icône d'écran d'accueil iPhone à une autre (chaque icône a son propre
  * stockage, séparé de Safari) ou d'un appareil à un autre, sans rien perdre.
  */
+import { CSS } from './theme';
 import { deserialize, SAVE_KEY, serialize } from '../core/state';
 import type { GameState } from '../core/types';
 
@@ -80,19 +81,19 @@ export function storeImported(s: GameState, storage: Pick<Storage, 'getItem' | '
 }
 
 const STYLE = `
-.partie-code { width: 100%; box-sizing: border-box; min-height: 110px; border-radius: 12px; border: 1px solid #C8D3B0;
-  padding: 10px; font: 12px ui-monospace, Menlo, monospace; background: #fff; color: #1F2E1A; word-break: break-all; }
+.partie-code { width: 100%; box-sizing: border-box; min-height: 110px; border-radius: 12px; border: ${CSS.border};
+  padding: 10px; font: 12px ui-monospace, Menlo, monospace; background: #fff; color: ${CSS.text}; word-break: break-all; }
 .partie-ligne { display: flex; gap: 8px; margin-top: 10px; }
 .partie-ligne button, .partie-ligne label { flex: 1; min-height: 46px; border-radius: 23px; border: none; font: inherit;
   font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-align: center; }
-.partie-principal { background: #8FA98A; color: #1F2E1A; }
-.partie-second { background: #EEF2E1; color: #4E6B47; }
+.partie-principal { background: ${CSS.accent}; color: ${CSS.onAccent}; }
+.partie-second { background: ${CSS.panelLight}; color: ${CSS.text}; }
 .partie-principal:disabled, .partie-second:disabled { opacity: .5; }
 .partie-onglets { display: flex; gap: 8px; margin-bottom: 10px; }
-.partie-onglets button { flex: 1; min-height: 44px; border-radius: 22px; border: 1px solid #C8D3B0; background: #EEF2E1;
-  font: inherit; font-size: 15px; color: #1F2E1A; }
-.partie-onglets button[aria-pressed="true"] { background: #2C4A23; color: #F7F9EF; border-color: #2C4A23; font-weight: 700; }
-.partie-info { margin: 10px 0 0 !important; font-size: 14px !important; color: #2C4A23 !important; font-weight: 600; }
+.partie-onglets button { flex: 1; min-height: 44px; border-radius: 22px; border: ${CSS.border}; background: ${CSS.panelLight};
+  font: inherit; font-size: 15px; color: ${CSS.text}; }
+.partie-onglets button[aria-pressed="true"] { background: ${CSS.dark}; color: ${CSS.onDark}; border-color: ${CSS.dark}; font-weight: 700; }
+.partie-info { margin: 10px 0 0 !important; font-size: 14px !important; color: ${CSS.dark} !important; font-weight: 600; }
 .partie-erreur { color: #A2442A !important; }
 `;
 
