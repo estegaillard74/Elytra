@@ -43,13 +43,14 @@
         var screenH = Math.max(screen.height, screen.width);
         var gap = screenH - window.innerHeight;
         window.__elytraEcran = { envTop: envTop, innerH: window.innerHeight, screenH: screenH, standalone: standalone, fix: false };
-        // mesures d'Esteban (iPhone, appli) : écran 874, page 812, zone heure 62 → la page s'arrête 62 trop tôt
+        // mesures d'Esteban (iPhone, appli) : écran 874, page 812, zone heure 62 → l'iPhone ne dessine rien
+        // sous les 812 de la page (bande vide en bas, impossible à remplir). Le jeu tient donc dans la page.
         if (standalone && gap >= 20 && gap <= 120) {
-          // + 16 : l'iPhone floute aussi une bande juste sous l'heure (vu sur ses captures, jusqu'à ~83 pt)
-          var top = (envTop >= 5 ? envTop : gap) + 16;
+          // + 28 : l'iPhone floute aussi une bande sous l'heure (encore visible à + 16 sur ses captures)
+          var top = (envTop >= 5 ? envTop : gap) + 28;
           jeu.style.top = top + 'px';
           jeu.style.bottom = 'auto';
-          jeu.style.height = (screenH - top) + 'px';
+          jeu.style.height = (window.innerHeight - top) + 'px';
           window.__elytraEcran.fix = true;
         }
       })();
