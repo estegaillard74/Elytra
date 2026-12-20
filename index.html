@@ -24,35 +24,27 @@
       /* Le jeu est fixé à l'écran : juste sous l'heure et la batterie de l'iPhone, jusqu'en bas.
          Fixé, il ne peut pas remonter sous l'heure même si l'iPhone fait défiler la page (clavier, etc.). */
       #jeu { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top); bottom: 0; }
+      /* Appli de l'écran d'accueil : l'iPhone la lance un peu trop courte (bande vide en bas, de la hauteur de
+         la zone de l'heure). Une page en 100vh le pousse à l'agrandir à tout l'écran ~1 s après le lancement
+         (github.com/LivingSparks10/ios-pwa-status-bar-gap). Le jeu évite aussi la bande floue sous l'heure. */
+      @media (display-mode: standalone), (display-mode: fullscreen) {
+        html, body { height: 100vh; }
+        #jeu { top: calc(env(safe-area-inset-top) + 28px); }
+      }
     </style>
   </head>
   <body>
     <div id="jeu"></div>
     <script>
-      // Appli de l'écran d'accueil (iOS 26) : la page annoncée est plus courte que l'écran (bande vide en bas).
-      // On pose le jeu sous l'heure (zone protégée, ou le manque de hauteur si elle vaut 0) et on le fait
-      // descendre jusqu'en bas de l'écran.
+      // Mesures de l'écran au lancement (envoyées avec les remarques « Note » pour régler l'affichage sur iPhone).
       (function () {
-        var jeu = document.getElementById('jeu');
         var probe = document.createElement('div');
         probe.style.cssText = 'position:fixed;top:0;height:0;padding-top:env(safe-area-inset-top)';
         document.body.appendChild(probe);
         var envTop = parseFloat(getComputedStyle(probe).paddingTop) || 0;
         probe.remove();
         var standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-        var screenH = Math.max(screen.height, screen.width);
-        var gap = screenH - window.innerHeight;
-        window.__elytraEcran = { envTop: envTop, innerH: window.innerHeight, screenH: screenH, standalone: standalone, fix: false };
-        // mesures d'Esteban (iPhone, appli) : écran 874, page 812, zone heure 62 → l'iPhone ne dessine rien
-        // sous les 812 de la page (bande vide en bas, impossible à remplir). Le jeu tient donc dans la page.
-        if (standalone && gap >= 20 && gap <= 120) {
-          // + 28 : l'iPhone floute aussi une bande sous l'heure (encore visible à + 16 sur ses captures)
-          var top = (envTop >= 5 ? envTop : gap) + 28;
-          jeu.style.top = top + 'px';
-          jeu.style.bottom = 'auto';
-          jeu.style.height = (window.innerHeight - top) + 'px';
-          window.__elytraEcran.fix = true;
-        }
+        window.__elytraEcran = { envTop: envTop, innerH: window.innerHeight, screenH: Math.max(screen.height, screen.width), standalone: standalone, fix: false };
       })();
     </script>
     <script type="module" src="/src/main.ts"></script>

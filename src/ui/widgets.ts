@@ -203,7 +203,7 @@ export function formatMoney(n: number): string {
 function screenInfo(): string {
   const e = (window as unknown as { __elytraEcran?: { envTop: number; innerH: number; screenH: number; standalone: boolean; fix: boolean } }).__elytraEcran;
   if (!e) return '';
-  return `écran ${e.screenH}, page ${e.innerH}, zone heure ${e.envTop}, appli ${e.standalone ? 'oui' : 'non'}, calage ${e.fix ? 'oui' : 'non'}`;
+  return `écran ${e.screenH}, page ${e.innerH}, zone heure ${e.envTop}, appli ${e.standalone ? 'oui' : 'non'}, plein écran ${e.fix ? "oui" : "non"}`;
 }
 
 /** Barre du haut : argent, jour, vitesse, navigation. Renvoie une fonction pour la rafraîchir. */
