@@ -108,6 +108,10 @@ function onScreenResize(): void {
   }, 400);
 }
 window.addEventListener('resize', onScreenResize);
+// l'iPhone peut faire défiler la page (après le clavier de « Note », par exemple) : on la remet en place
+const backToTop = () => { if (window.scrollY !== 0) window.scrollTo(0, 0); };
+window.addEventListener('scroll', backToTop);
+document.addEventListener('focusout', () => setTimeout(backToTop, 50));
 window.visualViewport?.addEventListener('resize', onScreenResize);
 setTimeout(onScreenResize, 1200);
 
