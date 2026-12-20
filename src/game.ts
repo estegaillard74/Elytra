@@ -9,7 +9,7 @@ import { HabitatScene } from './scenes/HabitatScene';
 import { MarketScene } from './scenes/MarketScene';
 import { RaceScene } from './scenes/RaceScene';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, gameHeight, RES } from './ui/layout';
-import { THEME } from './ui/theme';
+import { hexCss, THEME } from './ui/theme';
 import { isTestMode, persist, RESUMED_EVENT, resume } from './ui/store';
 import type { GameState } from './core/types';
 import { checkForUpdate } from './ui/update';
@@ -32,6 +32,7 @@ async function fontsReady(): Promise<void> {
 }
 // fond de la page autour du jeu : celui du thème (utile quand on essaie un autre thème avec ?theme=…)
 document.documentElement.style.background = document.body.style.background = THEME.pageBg;
+document.documentElement.style.setProperty('--haut', hexCss(THEME.topBar.bg));
 await fontsReady();
 
 /** Vrai si la zone du jeu est moins haute que le jeu (à la même largeur). */

@@ -72,7 +72,7 @@ export interface Theme {
   pageBg: string;
 }
 
-const hexCss = (n: number) => `#${n.toString(16).padStart(6, '0').toUpperCase()}`;
+export const hexCss = (n: number) => `#${n.toString(16).padStart(6, '0').toUpperCase()}`;
 
 export const THEMES: Record<ThemeName, Theme> = {
   /** Ancien aspect (du 19/12/2026) : sauge, fond vert très clair, barre vert mousse, Bricolage Grotesque. */
