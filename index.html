@@ -21,8 +21,9 @@
       @font-face { font-family: 'Lilita One'; font-weight: 400; font-display: swap; src: url(fonts/lilita-one.woff2) format('woff2'); }
       /* La couleur du thème (ui/theme.ts, pageBg) passe sous l'heure et la batterie de l'iPhone. */
       html, body { margin: 0; height: 100%; background: %THEME_PAGE_BG%; overflow: hidden; touch-action: none; }
-      body { box-sizing: border-box; padding-top: env(safe-area-inset-top); }
-      #jeu { width: 100%; height: 100%; }
+      /* Le jeu est fixé à l'écran : juste sous l'heure et la batterie de l'iPhone, jusqu'en bas.
+         Fixé, il ne peut pas remonter sous l'heure même si l'iPhone fait défiler la page (clavier, etc.). */
+      #jeu { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top); bottom: 0; }
     </style>
   </head>
   <body>
