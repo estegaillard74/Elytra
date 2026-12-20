@@ -28,6 +28,29 @@
   </head>
   <body>
     <div id="jeu"></div>
+    <script>
+      // Appli de l'écran d'accueil (iOS 26) : l'iPhone dessine la page sous l'heure mais annonce une zone
+      // protégée nulle et une page trop courte (bande vide en bas). On mesure nous-mêmes : le manque de
+      // hauteur = la zone de l'heure. Le jeu est alors posé juste dessous et descend jusqu'en bas de l'écran.
+      (function () {
+        var jeu = document.getElementById('jeu');
+        var probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;top:0;height:0;padding-top:env(safe-area-inset-top)';
+        document.body.appendChild(probe);
+        var envTop = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+        probe.remove();
+        var standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+        var screenH = Math.max(screen.height, screen.width);
+        var gap = screenH - window.innerHeight;
+        window.__elytraEcran = { envTop: envTop, innerH: window.innerHeight, screenH: screenH, standalone: standalone, fix: false };
+        if (standalone && envTop < 5 && gap >= 20 && gap <= 120) {
+          jeu.style.top = gap + 'px';
+          jeu.style.bottom = 'auto';
+          jeu.style.height = window.innerHeight + 'px';
+          window.__elytraEcran.fix = true;
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
