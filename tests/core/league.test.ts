@@ -20,14 +20,14 @@ describe('ligue 1', () => {
     expect(LEAGUE1.raceReward).toBe(60);
     expect(LEAGUE1.fightReward).toBe(80);
   });
-  it('course : victoire = trophée + gain + mise ; défaite = mise perdue, pas de blessure', () => {
+  it('course : victoire = trophée + gain ; défaite = rien de perdu, pas de blessure', () => {
     const s = newGame(1, 0);
     const id = s.insects[0].id;
-    const won = applyRaceResult(s, id, true, 60, 20);
-    expect(won.money).toBe(580);
+    const won = applyRaceResult(s, id, true, 60);
+    expect(won.money).toBe(560);
     expect(won.insects[0].trophies).toBe(1);
-    const lost = applyRaceResult(s, id, false, 60, 20);
-    expect(lost.money).toBe(480);
+    const lost = applyRaceResult(s, id, false, 60);
+    expect(lost.money).toBe(500);
     expect(lost.insects[0].needs.sante).toBe(s.insects[0].needs.sante);
   });
   it('une épreuve par insecte et par jour, adulte en bonne santé', () => {

@@ -127,9 +127,9 @@ const STYLE = `
   background: transparent; font: inherit; font-size: 15px; color: ${CSS.dark}; font-weight: 600; }
 `;
 
-/** Ouvre la fenêtre de remarque (au-dessus du jeu, en HTML pour avoir le vrai clavier de l'iPhone). */
-export function openFeedback(ctx: FeedbackContext): void {
-  if (typeof document === 'undefined' || document.querySelector('.note-fond')) return;
+/** Fenêtre en HTML au-dessus du jeu (null si une autre est déjà ouverte). Toucher à côté la ferme. */
+export function noteBox(title: string): { boite: HTMLDivElement; close: () => void } | null {
+  if (typeof document === 'undefined' || document.querySelector('.note-fond')) return null;
   if (!document.getElementById('note-style')) {
     const st = document.createElement('style');
     st.id = 'note-style';
@@ -141,7 +141,25 @@ export function openFeedback(ctx: FeedbackContext): void {
   const boite = document.createElement('div');
   boite.className = 'note-boite';
   boite.setAttribute('role', 'dialog');
-  boite.setAttribute('aria-label', 'Écrire une remarque');
+  boite.setAttribute('aria-label', title);
+  const close = () => fond.remove();
+  fond.addEventListener('click', (e) => {
+    if (e.target === fond) close();
+  });
+  // les touchers dans la fenêtre ne doivent pas arriver au jeu dessous
+  for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup']) {
+    fond.addEventListener(ev, (e) => e.stopPropagation());
+  }
+  fond.appendChild(boite);
+  document.body.appendChild(fond);
+  return { boite, close };
+}
+
+/** Ouvre la fenêtre de remarque (au-dessus du jeu, en HTML pour avoir le vrai clavier de l'iPhone). */
+export function openFeedback(ctx: FeedbackContext): void {
+  const box = noteBox('Écrire une remarque');
+  if (!box) return;
+  const { boite, close } = box;
   const h2 = document.createElement('h2');
   h2.textContent = 'Une remarque sur le jeu ?';
   const p = document.createElement('p');
@@ -191,11 +209,7 @@ export function openFeedback(ctx: FeedbackContext): void {
   area.addEventListener('input', sync);
   sync();
 
-  const close = () => fond.remove();
   cancel.addEventListener('click', close);
-  fond.addEventListener('click', (e) => {
-    if (e.target === fond) close();
-  });
   send.addEventListener('click', () => {
     if (area.value.trim() === '' || send.disabled) return;
     const text = buildFeedbackText(kind, area.value, ctx, nameInput.value);
@@ -213,11 +227,6 @@ export function openFeedback(ctx: FeedbackContext): void {
       setTimeout(close, 2500);
     });
   });
-  // les touchers dans la fenêtre ne doivent pas arriver au jeu dessous
-  for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup']) {
-    fond.addEventListener(ev, (e) => e.stopPropagation());
-  }
-
   actions.append(cancel, send);
   boite.append(h2, p, types, nameInput, area, actions);
   if (ctx.save) {
@@ -229,8 +238,6 @@ export function openFeedback(ctx: FeedbackContext): void {
     partie.addEventListener('click', () => showSavePanel(boite, save.current, save.onImport, close));
     boite.appendChild(partie);
   }
-  fond.appendChild(boite);
-  document.body.appendChild(fond);
   area.focus();
 }
 

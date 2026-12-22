@@ -3,7 +3,10 @@ import { FAMILIES } from '../core/families';
 import { stage } from '../core/lifecycle';
 import { saveGame } from '../core/state';
 import { applyOffline } from '../core/time';
+import { cueFor } from '../core/cues';
+import { advanceTutorial } from '../core/tutorial';
 import type { GameState } from '../core/types';
+import { playCue } from './sound';
 
 export function getState(scene: Phaser.Scene): GameState {
   return scene.registry.get('state') as GameState;
@@ -11,8 +14,9 @@ export function getState(scene: Phaser.Scene): GameState {
 
 /** Remplace l'état partagé et sauvegarde (avec l'heure, pour le temps hors ligne). */
 export function setState(scene: Phaser.Scene, s: GameState, save = true): void {
-  scene.registry.set('state', s);
-  if (save) persist(s);
+  const next = advanceTutorial(s);
+  scene.registry.set('state', next);
+  if (save || next !== s) persist(next);
 }
 
 export function persist(s: GameState): void {
@@ -31,9 +35,14 @@ export function isTestMode(): boolean {
 /** Exécute une action du cœur ; en cas de refus, montre le message et renvoie false. */
 export function act(scene: Phaser.Scene, f: (s: GameState) => GameState, onError: (msg: string) => void): boolean {
   try {
-    setState(scene, f(getState(scene)));
+    const before = getState(scene);
+    const after = f(before);
+    setState(scene, after);
+    const cue = cueFor(before, after);
+    if (cue) playCue(cue);
     return true;
   } catch (e) {
+    playCue('refus');
     onError(e instanceof Error ? e.message : String(e));
     return false;
   }

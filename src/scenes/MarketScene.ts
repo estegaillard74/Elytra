@@ -38,7 +38,7 @@ export class MarketScene extends Phaser.Scene {
       c.add(button(this, 100 + k * 190, y0, tab === 'boutique' ? 'Boutique' : 'Vendeur de passage', () => {
         this.tab = tab;
         this.draw();
-      }, { w: 176, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 15 }));
+      }, { w: 176, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 15, target: active ? undefined : `market-${tab}` }));
     });
     const bottom = this.tab === 'boutique' ? this.drawShop(c, y0 + 40) : this.drawVendor(c, y0 + 40);
     scrollable(this, c, bottom, keep);
@@ -72,6 +72,7 @@ export class MarketScene extends Phaser.Scene {
         disabled: owned,
         color: COLORS.panelLight,
         textColor: COLORS.text,
+        target: `market-${key}`,
       }));
     });
     let cy = y + 50 + 3 * 56 + 10;

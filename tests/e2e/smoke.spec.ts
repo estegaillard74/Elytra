@@ -35,6 +35,7 @@ test('la sauvegarde se fait quand on quitte l\'onglet', async ({ page }) => {
 });
 
 const NAV_Y = 76;
+const TOOL_X = { sound: 200, guide: 253, note: 310 };
 const NAV_X = { Habitat: 42, Market: 118, Garden: 195, Arena: 272, Codex: 348 };
 
 test('naviguer entre les écrans sans erreur', async ({ page }) => {
@@ -68,7 +69,7 @@ test('une course et un combat se jouent jusqu\'au bout', async ({ page }) => {
   await page.mouse.click(195, 490); // retour à l'arène
   await page.waitForTimeout(800);
   // combat contre le niveau 1 avec l'autre insecte
-  await page.mouse.click(312, 118 + 38 + 30); // changer d'insecte
+  await page.mouse.click(312, 118 + 38 + 56); // changer d'insecte
   await page.waitForTimeout(500);
   await page.mouse.click(326, 118 + 38 + 126 + 28 + 246 + 28 + 37);
   await page.waitForTimeout(1000);
@@ -204,7 +205,7 @@ test('le bouton « Note » envoie la remarque au formulaire Google, sans quitter
   });
   await page.goto('./?test=1');
   await page.waitForTimeout(1500);
-  await page.mouse.click(390 - 118, 26);
+  await page.mouse.click(TOOL_X.note, 26);
   await expect(page.locator('.note-boite')).toBeVisible();
   await expect(page.locator('.note-envoyer')).toBeDisabled();
   await page.locator('.note-types button', { hasText: 'Bug' }).click();
@@ -232,7 +233,7 @@ test('« Ma partie » : copier le code de sa partie puis la recharger ailleurs',
     const g = (window as unknown as { __elytra: { registry: { get: (k: string) => { money: number }; set: (k: string, v: unknown) => void } } }).__elytra;
     g.registry.set('state', { ...g.registry.get('state'), money: 4321 });
   });
-  await page.mouse.click(390 - 118, 26);
+  await page.mouse.click(TOOL_X.note, 26);
   await page.locator('.note-partie').click();
   await expect(page.locator('.note-boite h2')).toHaveText('Ma partie');
   await expect(page.locator('.partie-principal')).toBeEnabled();
@@ -248,7 +249,7 @@ test('« Ma partie » : copier le code de sa partie puis la recharger ailleurs',
   const errors2 = watchErrors(p2);
   await p2.goto('./?test=1');
   await p2.waitForTimeout(1500);
-  await p2.mouse.click(390 - 118, 26);
+  await p2.mouse.click(TOOL_X.note, 26);
   await p2.locator('.note-partie').click();
   await p2.locator('.partie-onglets button', { hasText: 'Charger' }).click();
   await p2.locator('.partie-code').fill('pas un code');
@@ -274,9 +275,148 @@ test('le bouton « Guide » ouvre le guide du jeu dans un nouvel onglet', async 
   const errors = watchErrors(page);
   await page.goto('./?test=1');
   await page.waitForTimeout(1500);
-  const [guide] = await Promise.all([context.waitForEvent('page'), page.mouse.click(390 - 190, 26)]);
+  const [guide] = await Promise.all([context.waitForEvent('page'), page.mouse.click(TOOL_X.guide, 26)]);
   await guide.waitForLoadState('domcontentloaded');
   expect(new URL(guide.url()).pathname).toBe('/guide/');
   await expect(guide.locator('h1')).toContainText('Élytra');
+  expect(errors).toEqual([]);
+});
+
+type Obj = { name: string; active: boolean; x: number; y: number; width: number; height: number; list?: Obj[]; getWorldTransformMatrix: () => { tx: number; ty: number } };
+/** Boutons affichés dans l'écran en cours : nom et rectangle, en coordonnées du jeu. */
+const buttons = (page: Page) =>
+  page.evaluate(() => {
+    const out: { name: string; x: number; y: number; w: number; h: number }[] = [];
+    const visit = (o: Obj) => {
+      if (o.name.startsWith('bouton ')) {
+        const m = o.getWorldTransformMatrix();
+        out.push({ name: o.name.slice(7), x: m.tx, y: m.ty, w: o.width, h: o.height });
+      }
+      o.list?.forEach(visit);
+    };
+    const g = (window as unknown as { __elytra: { scene: { getScenes: (a: boolean) => { children: { list: Obj[] } }[] } } }).__elytra;
+    g.scene.getScenes(true)[0].children.list.forEach(visit);
+    return out;
+  });
+/** Touche le bouton affiché dont le nom commence par `name` (le dernier, sauf si `index` dit autre chose). */
+async function tap(page: Page, name: string, index = -1): Promise<void> {
+  await page.waitForTimeout(400); // deux touchers trop rapprochés n'en font qu'un
+  const found = (await buttons(page)).filter((b) => b.name.startsWith(name));
+  expect(found.length, `bouton « ${name} »`).toBeGreaterThan(0);
+  const b = found.at(index)!;
+  await page.mouse.click(b.x, b.y);
+  await page.waitForTimeout(300);
+}
+const step = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __elytra: { registry: { get: (k: string) => { tutorial?: { step: string } } } } }).__elytra.registry.get('state').tutorial?.step);
+
+for (const height of [700, 844]) {
+  test(`« Aménager » : aucun bouton ne dépasse du panneau (${height} de haut)`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height });
+    await page.goto('./?test=1');
+    await page.waitForTimeout(1500);
+    await tap(page, 'Aménager');
+    for (const tab of ['Sol', 'Plantes', 'Décor', 'Climat', 'Enclos']) {
+      await tap(page, tab);
+      const all = await buttons(page);
+      const inPanel = all.slice(all.findIndex((b) => b.name === 'Fermer'));
+      expect(inPanel.length).toBeGreaterThan(5);
+      for (const b of inPanel) {
+        expect(b.x - b.w / 2, `${tab} : ${b.name}, à gauche`).toBeGreaterThanOrEqual(16);
+        expect(b.x + b.w / 2, `${tab} : ${b.name}, à droite`).toBeLessThanOrEqual(374);
+        expect(b.y + b.h / 2, `${tab} : ${b.name}, en bas`).toBeLessThanOrEqual(height - 14);
+      }
+    }
+  });
+
+  test(`la première partie guidée se joue jusqu'au bout (${height} de haut)`, async ({ page }, info) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: 390, height });
+    await page.goto('./?test=1&tuto=1');
+    await page.waitForTimeout(1800);
+    const shot = (n: string) => page.screenshot({ path: info.outputPath(`${n}.png`) });
+    await shot('1-accueil');
+    await tap(page, 'Commencer');
+    expect(await step(page)).toBe('acheter');
+    await shot('2-marche');
+    await tap(page, 'Marché');
+    await shot('3-pomme');
+    await tap(page, 'Pomme');
+    expect(await step(page)).toBe('nourrir');
+    await tap(page, 'Habitat');
+    await shot('4-choisir');
+    await tap(page, 'Pomme');
+    await shot('5-poser');
+    await page.mouse.click(200, 420);
+    await page.waitForTimeout(400);
+    expect(await step(page)).toBe('pondre');
+    await shot('6-insecte');
+    const bug = await page.evaluate(() => {
+      const w = [...(window as unknown as { __elytra: { scene: { getScene: (k: string) => { walkers: Map<string, { sprite: { x: number; y: number } }> } } } }).__elytra.scene.getScene('Habitat').walkers.values()][0];
+      return { x: w.sprite.x, y: w.sprite.y };
+    });
+    await page.mouse.click(bug.x, bug.y);
+    await page.waitForTimeout(500);
+    await shot('7-fiche');
+    await tap(page, 'Croiser');
+    await shot('8-partenaire');
+    await tap(page, 'Scarabée');
+    await shot('9-pondre');
+    await tap(page, 'Pondre');
+    expect(['course', 'eclosion']).toContain(await step(page));
+    await shot('10-arene');
+    await tap(page, 'Arène');
+    await shot('11-courir');
+    await tap(page, 'Courir', 0);
+    await shot('12-couloir');
+    await tap(page, 'Ici');
+    await shot('13-sprint');
+    await page.waitForTimeout(800);
+    await tap(page, 'SPRINT');
+    await page.waitForTimeout(6000);
+    await shot('14-fin-course');
+    await tap(page, 'Retour');
+    await tap(page, 'Habitat');
+    await page.waitForTimeout(2000);
+    expect(await step(page)).toBe('fin');
+    await shot('15-eclosion');
+    await page.waitForTimeout(5000);
+    await shot('16-bravo');
+    await tap(page, 'C\'est parti');
+    expect(await step(page)).toBeUndefined();
+    await page.reload();
+    await page.waitForTimeout(1500);
+    expect(await step(page)).toBeUndefined();
+    expect(errors).toEqual([]);
+  });
+}
+
+test('la première partie guidée peut être passée', async ({ page }) => {
+  await page.goto('./?test=1&tuto=1');
+  await page.waitForTimeout(1500);
+  await tap(page, 'Commencer');
+  await page.mouse.click(300, 190); // « Passer le guide » : demande confirmation
+  await page.waitForTimeout(300);
+  expect(await step(page)).toBe('acheter');
+  await page.mouse.click(300, 190);
+  await page.waitForTimeout(300);
+  expect(await step(page)).toBeUndefined();
+});
+
+test('le réglage du son se garde d\'une fois sur l\'autre', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./?test=1');
+  await page.waitForTimeout(1500);
+  await page.mouse.click(TOOL_X.sound, 26);
+  await expect(page.locator('.note-boite h2')).toHaveText('Son');
+  await page.locator('input[name=effets]').fill('40');
+  await page.reload();
+  await page.waitForTimeout(1500);
+  await page.mouse.click(TOOL_X.sound, 26);
+  await expect(page.locator('input[name=effets]')).toHaveValue('40');
+  await page.locator('.note-boite button', { hasText: 'Tout couper' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('elytra.sons'))).toBe('{"effets":0,"ambiance":0}');
+  await page.locator('.note-boite button', { hasText: 'OK' }).click();
+  await expect(page.locator('.note-boite')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

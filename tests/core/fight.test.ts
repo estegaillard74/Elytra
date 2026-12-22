@@ -63,22 +63,18 @@ describe('tours', () => {
 });
 
 describe('applyFightResult', () => {
-  it('défaite : santé −20 jamais sous 10, jamais de mort, mise perdue', () => {
+  it('défaite : santé −20 jamais sous 10, jamais de mort, pas d\'argent perdu', () => {
     const s = newGame(1, 0);
     s.insects[0].needs.sante = 15;
-    const after = applyFightResult(s, s.insects[0].id, false, 80, 50);
+    const after = applyFightResult(s, s.insects[0].id, false, 80);
     expect(after.insects[0].needs.sante).toBe(10);
     expect(after.insects[0].alive).toBe(true);
-    expect(after.money).toBe(450);
+    expect(after.money).toBe(500);
   });
-  it('victoire : trophée, gain et mise doublée', () => {
+  it('victoire : trophée et gain', () => {
     const s = newGame(1, 0);
-    const after = applyFightResult(s, s.insects[0].id, true, 80, 50);
+    const after = applyFightResult(s, s.insects[0].id, true, 80);
     expect(after.insects[0].trophies).toBe(1);
-    expect(after.money).toBe(500 + 80 + 50);
-  });
-  it('mise plus grande que l\'argent refusée', () => {
-    const s = newGame(1, 0);
-    expect(() => applyFightResult(s, s.insects[0].id, true, 80, 600)).toThrow('Pas assez d\'argent');
+    expect(after.money).toBe(500 + 80);
   });
 });

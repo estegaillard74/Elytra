@@ -11,6 +11,8 @@ import type { Insect } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState, isTestMode } from '../ui/store';
+import { playCue } from '../ui/sound';
+import { setTarget } from '../ui/targets';
 import { button, label, panel, toast } from '../ui/widgets';
 import type { Match } from './ArenaScene';
 
@@ -83,7 +85,7 @@ export class RaceScene extends Phaser.Scene {
     g.lineStyle(4, 0xffffff, 0.9).lineBetween(16, FINISH_Y, GAME_WIDTH - 16, FINISH_Y);
     g.lineStyle(2, 0xffffff, 0.5).lineBetween(16, START_Y + 30, GAME_WIDTH - 16, START_Y + 30);
     label(this, 16, 14, `Course · ${this.match.opponent.name}`, { serif: true, size: 22 });
-    label(this, 16, 46, this.match.bet ? `Mise : ${this.match.bet}` : 'Sans mise', { size: 14, color: COLORS.mutedOnBg });
+    label(this, 16, 46, `Gain : ${this.reward()} pièces`, { size: 14, color: COLORS.mutedOnBg });
   }
 
   /** Avant le départ : on voit les terrains et on choisit son couloir ; les adversaires prennent les autres. */
@@ -106,13 +108,14 @@ export class RaceScene extends Phaser.Scene {
     const friend = hasFriendNearby(st, this.insects[0]) ? friendsOf(st, this.insects[0])[0] : undefined;
     c.add(label(this, 16, 68, `Choisis ton couloir : le terrain change la vitesse.${friend ? `\n${friend.insect.name} l'encourage : +5 % de vitesse !` : ''}`, { size: 14, width: 360 }));
     [0, 1, 2].forEach((lane) => {
-      c.add(button(this, LANE_X[lane], START_Y + 66, 'Ici', () => this.start(lane as 0 | 1 | 2), { w: 96 }));
+      c.add(button(this, LANE_X[lane], START_Y + 66, 'Ici', () => this.start(lane as 0 | 1 | 2), { w: 96, target: this.lanes[lane] === Math.max(...this.lanes) ? 'race-couloir' : undefined }));
     });
   }
 
   private start(lane: 0 | 1 | 2): void {
     this.ui?.destroy();
     act(this, (x) => markCompeted(x, this.match.insectId), () => {});
+    playCue('depart');
     this.race = newRace(this.racers, lane, this.rng, this.lanes);
     this.placeSprites();
     const c = this.add.container(0, 0).setDepth(50);
@@ -120,9 +123,11 @@ export class RaceScene extends Phaser.Scene {
     c.add(button(this, GAME_WIDTH / 2, START_Y + 66, 'SPRINT', () => {
       if (this.race && !this.race.sprintUsed) {
         this.race = triggerSprint(this.race);
+        playCue('sprint');
+        setTarget(this, 'race-sprint', null);
         toast(this, `Sprint à ${Math.round(this.race.sprintPower * 100)} % !`, 400);
       }
-    }, { w: 200, h: 52, color: COLORS.warm, textColor: '#1C1208', fontSize: 20 }));
+    }, { w: 200, h: 52, color: COLORS.warm, textColor: '#1C1208', fontSize: 20, target: 'race-sprint' }));
     this.gaugeGfx = this.add.graphics().setDepth(51);
   }
 
@@ -152,17 +157,17 @@ export class RaceScene extends Phaser.Scene {
     this.gaugeGfx?.destroy();
     const place = this.race.finished.indexOf(this.racers[0].id) + 1 || this.racers.length;
     const won = place === 1;
-    const bet = Math.min(this.match.bet, getState(this).money);
-    act(this, (s) => applyRaceResult(s, this.match.insectId, won, this.reward(), bet), (m) => toast(this, m));
+    act(this, (s) => applyRaceResult(s, this.match.insectId, won, this.reward()), (m) => toast(this, m));
+    if (!won) playCue('defaite');
     this.ui?.destroy();
     const c = this.add.container(0, 0).setDepth(100);
     c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
     c.add(panel(this, 30, 300, GAME_WIDTH - 60, 230));
     c.add(label(this, 50, 320, won ? 'Victoire !' : `${place}ᵉ place`, { serif: true, size: 28, color: won ? COLORS.warmText : COLORS.text }));
     const lines = won
-      ? [`+${this.reward()} pièces`, bet ? `Mise gagnée : +${bet}` : '', 'Un trophée de plus !']
-      : ['Pas cette fois.', bet ? `Mise perdue : −${bet}` : '', 'Entraîne sa vitesse et son endurance.'];
-    c.add(label(this, 50, 370, lines.filter(Boolean).join('\n'), { size: 16, width: 290 }));
-    c.add(button(this, GAME_WIDTH / 2, 490, 'Retour à l\'arène', () => this.scene.start('Arena'), { w: 220 }));
+      ? [`+${this.reward()} pièces`, 'Un trophée de plus !']
+      : ['Pas cette fois.', 'Entraîne sa vitesse et son endurance.'];
+    c.add(label(this, 50, 370, lines.join('\n'), { size: 16, width: 290 }));
+    c.add(button(this, GAME_WIDTH / 2, 490, 'Retour à l\'arène', () => this.scene.start('Arena'), { w: 220, target: 'race-retour' }));
   }
 }

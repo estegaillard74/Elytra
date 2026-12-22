@@ -214,18 +214,16 @@ export function resolveTurn(
   return { player: p, enemy: e, log, winner };
 }
 
-/** Fin de combat : trophée et gains, ou blessure (jamais mortelle) et mise perdue. */
-export function applyFightResult(s: GameState, insectId: string, won: boolean, reward: number, bet: number): GameState {
-  if (bet < 0 || bet > s.money) throw new Error('Pas assez d\'argent');
+/** Fin de combat : trophée et gains, ou blessure (jamais mortelle). */
+export function applyFightResult(s: GameState, insectId: string, won: boolean, reward: number): GameState {
   const out = structuredClone(s);
   const insect = out.insects.find((i) => i.id === insectId);
   if (!insect) throw new Error('Insecte introuvable');
   if (won) {
     insect.trophies += 1;
-    out.money += reward + bet;
+    out.money += reward;
   } else {
     insect.needs.sante = Math.max(Math.min(insect.needs.sante, DEFEAT_HEALTH_FLOOR), insect.needs.sante - DEFEAT_HEALTH_LOSS);
-    out.money -= bet;
   }
   return out;
 }

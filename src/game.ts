@@ -14,12 +14,15 @@ import { isTestMode, persist, RESUMED_EVENT, resume } from './ui/store';
 import type { GameState } from './core/types';
 import { checkForUpdate } from './ui/update';
 import { sendFeedback } from './ui/feedback';
+import { initSound } from './ui/sound';
+import { attachTutorial } from './ui/tutorialOverlay';
 
-/** Chaque écran garde ses coordonnées 390 × 844 : la caméra agrandit tout de RES (net sur Retina). */
+/** Pour chaque écran : coordonnées 390 × 844 agrandies de RES par la caméra (net sur Retina), et première partie guidée. */
 class SharpCamera extends Phaser.Plugins.ScenePlugin {
   boot(): void {
     this.systems?.events.on(Phaser.Scenes.Events.CREATE, () => {
       this.scene?.cameras.main.setZoom(RES).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+      if (this.scene) attachTutorial(this.scene);
     });
   }
 }
@@ -56,9 +59,13 @@ const game = new Phaser.Game({
     width: GAME_WIDTH * RES,
     height: GAME_HEIGHT * RES,
   },
+  // les sons sont fabriqués dans ui/sound.ts
+  audio: { noAudio: true },
   plugins: { scene: [{ key: 'sharpCamera', plugin: SharpCamera }] },
   scene: [BootScene, HabitatScene, MarketScene, GardenScene, AnthillScene, ArenaScene, RaceScene, FightScene, CodexScene],
 });
+
+initSound();
 
 if (isTestMode()) (window as unknown as { __elytra: Phaser.Game }).__elytra = game;
 
