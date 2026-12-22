@@ -10,6 +10,8 @@ export interface Racer {
   speedFactor?: number;
   /** Multiplicateur de la puissance du sprint (caractère fonceur). 1 par défaut. */
   sprintFactor?: number;
+  /** Adversaire : chance de sprinter et puissance de son sprint (ligues supérieures). */
+  ai?: { chance: number; power: number };
 }
 
 export interface RaceState {
@@ -62,7 +64,7 @@ export function newRace(racers: Racer[], playerLane: 0 | 1 | 2, rng: Rng, lanes?
     sprintUsed: false,
     sprintPower: 0,
     aiSprintAt: racers.map((r) =>
-      !r.isPlayer && rng.chance(AI_SPRINT_CHANCE) ? AI_SPRINT_FROM_M + rng.int(0, 40) : null,
+      !r.isPlayer && rng.chance(r.ai?.chance ?? AI_SPRINT_CHANCE) ? AI_SPRINT_FROM_M + rng.int(0, 40) : null,
     ),
     aiSprintLeft: racers.map(() => 0),
     time: 0,
@@ -97,7 +99,7 @@ export function stepRace(r: RaceState, racers: Racer[], dt: number, _rng: Rng): 
         out.aiSprintLeft[i] = SPRINT_S;
       }
       if (out.aiSprintLeft[i] > 0) {
-        speed *= 1 + SPRINT_BONUS * AI_SPRINT_POWER * (racer.sprintFactor ?? 1);
+        speed *= 1 + SPRINT_BONUS * (racer.ai?.power ?? AI_SPRINT_POWER) * (racer.sprintFactor ?? 1);
         out.aiSprintLeft[i] = Math.max(0, out.aiSprintLeft[i] - dt);
       }
     }

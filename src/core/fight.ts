@@ -28,7 +28,42 @@ export interface Fighter {
   /** Tours de poison restants, et dégâts par tour. */
   poison?: number;
   poisonDmg?: number;
+  /** Façon de se battre d'un adversaire. Absente : il choisit au hasard, sans coup fort. */
+  style?: FightStyle;
+  /** Tours avant d'annoncer son prochain coup fort. */
+  charge?: number;
+  /** Coup fort annoncé : il part au prochain tour. */
+  strong?: boolean;
+  /** Il vient d'esquiver un coup fort : sa prochaine attaque touche à coup sûr et fait plus mal. */
+  opening?: boolean;
 }
+
+/** Façon de se battre des adversaires de l'arène. */
+export type FightStyle = 'equilibre' | 'prudent' | 'vif' | 'brutal' | 'ruse';
+
+export interface StyleInfo {
+  label: string;
+  text: string;
+  /** Chances d'attaquer, de se protéger et d'esquiver ; le reste est pour le talent. */
+  attack: number;
+  defend: number;
+  dodge: number;
+  /** Nombre de tours (de / à) entre deux coups forts. */
+  every: [number, number];
+  /** Puissance du coup fort. */
+  strong: number;
+}
+
+export const STYLES: Record<FightStyle, StyleInfo> = {
+  equilibre: { label: 'Équilibré', text: 'Un peu de tout.', attack: 0.6, defend: 0.15, dodge: 0.1, every: [3, 4], strong: 1.8 },
+  prudent: { label: 'Prudent', text: 'Se protège beaucoup et se soigne.', attack: 0.4, defend: 0.35, dodge: 0.1, every: [3, 4], strong: 2 },
+  vif: { label: 'Vif', text: 'Esquive souvent et frappe fort à répétition.', attack: 0.5, defend: 0.05, dodge: 0.25, every: [2, 3], strong: 1.6 },
+  brutal: { label: 'Brutal', text: 'Coups forts terribles, mais il se protège peu.', attack: 0.75, defend: 0.05, dodge: 0.05, every: [3, 4], strong: 2.4 },
+  ruse: { label: 'Rusé', text: 'Utilise son talent dès qu\'il le peut.', attack: 0.35, defend: 0.15, dodge: 0.1, every: [3, 5], strong: 1.8 },
+};
+
+/** Riposte après avoir esquivé un coup fort. */
+export const OPENING_FACTOR = 1.3;
 
 export const TALENT_COOLDOWN = 3;
 const CHARGE_FACTOR = 1.8;
@@ -116,13 +151,30 @@ export function damage(attacker: Fighter): number {
   return Math.round(d);
 }
 
-function enemyChoice(enemy: Fighter, rng: Rng): FightAction {
+/** Prépare un adversaire de l'arène : sa façon de se battre, ses points de vie et son premier coup fort. */
+export function withStyle(f: Fighter, style: FightStyle, rng: Rng, hp = 1): Fighter {
+  const maxHp = Math.round(f.maxHp * hp);
+  return { ...f, maxHp, hp: maxHp, style, charge: rng.int(...STYLES[style].every) - 1, strong: false };
+}
+
+function enemyChoice(enemy: Fighter, rng: Rng): Move {
   const roll = rng.next();
+  if (enemy.style) {
+    if (enemy.strong) return 'fort';
+    const st = STYLES[enemy.style];
+    if (roll < st.attack) return 'attaquer';
+    if (roll < st.attack + st.defend) return 'defendre';
+    if (roll < st.attack + st.defend + st.dodge) return 'esquiver';
+    return availableActions(enemy).includes('talent') ? 'talent' : 'attaquer';
+  }
   if (roll < 0.6) return 'attaquer';
   if (roll < 0.8) return 'defendre';
   if (roll < 0.9) return 'esquiver';
   return availableActions(enemy).includes('talent') ? 'talent' : 'attaquer';
 }
+
+/** Ce que fait un combattant pendant un tour (le coup fort est réservé aux adversaires). */
+type Move = FightAction | 'fort';
 
 const TALENT_LOG: Record<TalentId, string> = {
   charge: 'charge, tête en avant !',
@@ -134,7 +186,7 @@ const TALENT_LOG: Record<TalentId, string> = {
 };
 
 /** Les coups de `a` sur `d`, selon l'action de chacun. */
-function strike(a: Fighter, d: Fighter, aAction: FightAction, dAction: FightAction, rng: Rng, log: string[]): void {
+function strike(a: Fighter, d: Fighter, aAction: Move, dAction: Move, rng: Rng, log: string[]): void {
   if (aAction === 'esquiver' || aAction === 'defendre') return;
   const isTalent = aAction === 'talent';
   const kind = isTalent ? talentKind(a) : null;
@@ -142,7 +194,20 @@ function strike(a: Fighter, d: Fighter, aAction: FightAction, dAction: FightActi
   const canDodge = kind !== 'bond' && a.power !== 'pince';
   const canBlock = kind !== 'bond' && kind !== 'jet';
   let chance = hitChance(a, d);
-  if (dAction === 'esquiver' && canDodge) chance *= d.personality ? dodgeFactor(d.personality) : DODGE_FACTOR;
+  if (aAction === 'fort') {
+    log.push(`${a.name} lance son coup fort !`);
+    // l'esquive annoncée marche toujours, et ouvre une riposte
+    if (dAction === 'esquiver') {
+      d.opening = true;
+      log.push(`${d.name} l'évite de justesse : riposte prête !`);
+      return;
+    }
+  }
+  const riposte = a.opening === true;
+  if (riposte) {
+    a.opening = false;
+    chance = 1;
+  } else if (dAction === 'esquiver' && canDodge) chance *= d.personality ? dodgeFactor(d.personality) : DODGE_FACTOR;
   const blows = kind === 'eclair' ? 2 : 1;
   if (kind) log.push(`${a.name} ${TALENT_LOG[kind]}`);
   for (let k = 0; k < blows && d.hp > 0; k++) {
@@ -151,6 +216,8 @@ function strike(a: Fighter, d: Fighter, aAction: FightAction, dAction: FightActi
       continue;
     }
     let dmg = damage(a);
+    if (riposte) dmg *= OPENING_FACTOR;
+    if (aAction === 'fort' && a.style) dmg *= STYLES[a.style].strong;
     if (kind === 'charge') dmg *= a.power === 'chargeForte' ? CHARGE_STRONG : CHARGE_FACTOR;
     if (kind === 'eclair' && a.power === 'eclairFort') dmg *= 1.25;
     if (kind === 'bond') dmg *= 1.2;
@@ -184,8 +251,14 @@ export function resolveTurn(
   const e = { ...enemy, stats: { ...enemy.stats } };
   const log: string[] = [];
   const stuck = { p: (p.stunned ?? 0) > 0, e: (e.stunned ?? 0) > 0 };
-  const pAction: FightAction | 'rien' = stuck.p ? 'rien' : playerAction;
-  const eAction: FightAction | 'rien' = stuck.e ? 'rien' : enemyChoice(e, rng);
+  const pAction: Move | 'rien' = stuck.p ? 'rien' : playerAction;
+  const eAction: Move | 'rien' = stuck.e ? 'rien' : enemyChoice(e, rng);
+  if (e.strong && stuck.e) log.push(`${e.name} perd son élan : pas de coup fort.`);
+  if (e.style) {
+    // le coup fort est parti (ou perdu) : on compte jusqu'au suivant
+    if (e.strong) e.charge = rng.int(...STYLES[e.style].every);
+    e.strong = false;
+  }
   for (const [f, action] of [[p, pAction], [e, eAction]] as const) {
     if (action === 'rien') {
       log.push(`${f.name} ne peut pas bouger ce tour-ci.`);
@@ -206,6 +279,13 @@ export function resolveTurn(
       f.hp = Math.max(0, f.hp - (f.poisonDmg ?? 0));
       f.poison = (f.poison ?? 0) - 1;
       log.push(`Le poison fait −${f.poisonDmg} PV à ${f.name}.`);
+    }
+  }
+  if (e.style && e.hp > 0 && p.hp > 0) {
+    e.charge = (e.charge ?? 0) - 1;
+    if (e.charge <= 0) {
+      e.strong = true;
+      log.push(`${e.name} prépare un coup fort !`);
     }
   }
   const winner = e.hp <= 0 ? 'player' : p.hp <= 0 ? 'enemy' : null;

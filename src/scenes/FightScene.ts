@@ -1,17 +1,19 @@
 import Phaser from 'phaser';
 import { FAMILIES } from '../core/families';
 import { CHEER_DAMAGE, hasFriendNearby } from '../core/affinity';
-import { ACTION_LABELS, applyFightResult, availableActions, makeFighter, resolveTurn, startFight, type FightAction, type Fighter } from '../core/fight';
+import { ACTION_LABELS, applyFightResult, availableActions, makeFighter, resolveTurn, startFight, STYLES, withStyle, type FightAction, type Fighter } from '../core/fight';
 import { HEAT_DAMAGE, hasPower, HOT_ENCLOSURE, TALENT_LABELS } from '../core/powers';
 import { enclosureOf, heat } from '../core/enclosure';
-import { LEAGUE1, markCompeted } from '../core/league';
+import { applyTeamResult, LEAGUES, leagueWins, markCompeted, recordWin, WINS_FOR_CHAMPION, type Opponent } from '../core/league';
+import { speciesOf } from '../core/genetics';
+import type { GameState, Insect } from '../core/types';
 import { Rng } from '../core/rng';
 import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState } from '../ui/store';
 import { playCue } from '../ui/sound';
 import { button, label, panel, toast } from '../ui/widgets';
-import type { Match } from './ArenaScene';
+import type { FightMatch } from './ArenaScene';
 
 const ACTIONS: FightAction[] = ['attaquer', 'esquiver', 'defendre', 'talent'];
 // Mise en page calée sur la hauteur de l'écran (tient de 700 à 1000) : du bas vers le haut,
@@ -27,7 +29,7 @@ const ENEMY_Y = ARENA_Y - ARENA_H * 0.32;
 const PLAYER_Y = ARENA_Y + ARENA_H * 0.32;
 
 export class FightScene extends Phaser.Scene {
-  private match!: Match;
+  private match!: FightMatch;
   private player!: Fighter;
   private enemy!: Fighter;
   private rng = new Rng(1);
@@ -35,51 +37,89 @@ export class FightScene extends Phaser.Scene {
   private dynamic: Phaser.GameObjects.Container | null = null;
   private sprites: { player: Phaser.GameObjects.Image | null; enemy: Phaser.GameObjects.Image | null } = { player: null, enemy: null };
   private over = false;
+  /** Rang de ceux qui se battent en ce moment, dans chaque équipe. */
+  private mine = 0;
+  private theirs = 0;
+  private fallen: string[] = [];
+  private info!: Phaser.GameObjects.Text;
+  private heading!: Phaser.GameObjects.Text;
+  /** Entre deux adversaires : les boutons attendent. */
+  private pause = false;
 
   constructor() {
     super('Fight');
   }
 
   create(): void {
-    this.match = this.registry.get('match') as Match;
+    this.match = this.registry.get('match') as FightMatch;
     const s = getState(this);
-    const me = s.insects.find((i) => i.id === this.match.insectId);
-    if (!me) return void this.scene.start('Arena');
-    act(this, (x) => markCompeted(x, me.id), () => {});
-    this.player = makeFighter(me, FAMILIES[me.family]);
-    const cheered = hasFriendNearby(s, me);
-    // le scorpion des sables aime la chaleur
-    const hot = hasPower(me, 'chaleur') && heat(enclosureOf(s, me)) >= HOT_ENCLOSURE;
-    const bonus = (cheered ? CHEER_DAMAGE : 1) * (hot ? HEAT_DAMAGE : 1);
-    if (bonus !== 1) this.player.bonus = bonus;
-    const foe = this.match.opponent;
-    this.enemy = makeFighter(foe, FAMILIES[foe.family]);
-    const start = startFight(this.player, this.enemy);
-    this.player = start.player;
-    this.enemy = start.enemy;
+    const team = this.match.team.filter((id) => s.insects.some((i) => i.id === id));
+    if (team.length < this.match.team.length) return void this.scene.start('Arena');
+    act(this, (x) => team.reduce(markCompeted, x), () => {});
     this.rng = new Rng((Date.now() ^ 0x27d4eb2d) >>> 0);
-    this.log = [
-      `${this.player.name} entre dans l'arène face à ${this.enemy.name}.${cheered ? ' Un ami l\'encourage : +10 % de dégâts !' : ''}${hot ? ' Il fait chaud : il est en forme !' : ''}`,
-      ...start.log,
-    ];
     this.over = false;
+    this.pause = false;
     this.dynamic = null;
     this.sprites = { player: null, enemy: null };
+    this.mine = 0;
+    this.theirs = 0;
+    this.fallen = [];
+    this.log = [];
 
     const g = this.add.graphics();
     g.fillStyle(0x3b3022, 1).fillEllipse(GAME_WIDTH / 2, ARENA_Y, 360, ARENA_H);
     g.lineStyle(3, 0x6b5235, 1).strokeEllipse(GAME_WIDTH / 2, ARENA_Y, 360, ARENA_H);
-    label(this, 16, 14, `Combat · ${this.enemy.name}`, { serif: true, size: 22 });
-    label(this, 16, 46, `Gain : ${LEAGUE1.fightReward} pièces`, { size: 14, color: COLORS.mutedOnBg });
-    ensureInsectTexture(this, FAMILIES[foe.family], foe.genome, 'adulte', 110).then((key) => {
-      if (!this.sys.isActive()) return;
-      this.sprites.enemy = insectImage(this, GAME_WIDTH / 2, ENEMY_Y, key).setRotation(Math.PI);
-    });
-    ensureInsectTexture(this, FAMILIES[me.family], me.genome, 'adulte', 110).then((key) => {
-      if (!this.sys.isActive()) return;
-      this.sprites.player = insectImage(this, GAME_WIDTH / 2, PLAYER_Y, key);
-    });
+    this.heading = label(this, 16, 14, '', { serif: true, size: 22 });
+    this.info = label(this, 16, 46, '', { size: 14, color: COLORS.mutedOnBg });
+    this.player = this.enter(this.myInsect());
+    this.enemy = this.enterFoe(this.match.foes[0]);
+    const style = STYLES[this.match.foes[0].style];
+    this.log.push(`${this.enemy.name} : ${style.label.toLowerCase()}. ${style.text}`);
+    this.face();
     this.draw();
+  }
+
+  private myInsect(): Insect {
+    return getState(this).insects.find((i) => i.id === this.match.team[this.mine])!;
+  }
+
+  /** Un insecte du joueur entre dans l'arène, avec ses encouragements. */
+  private enter(me: Insect): Fighter {
+    const s = getState(this);
+    const f = makeFighter(me, FAMILIES[me.family]);
+    const cheered = hasFriendNearby(s, me);
+    // le scorpion des sables aime la chaleur
+    const hot = hasPower(me, 'chaleur') && heat(enclosureOf(s, me)) >= HOT_ENCLOSURE;
+    const bonus = (cheered ? CHEER_DAMAGE : 1) * (hot ? HEAT_DAMAGE : 1);
+    if (bonus !== 1) f.bonus = bonus;
+    this.log.push(`${f.name} entre dans l'arène.${cheered ? ' Un ami l\'encourage : +10 % de dégâts !' : ''}${hot ? ' Il fait chaud : il est en forme !' : ''}`);
+    this.sprite('player', me);
+    return f;
+  }
+
+  private enterFoe(o: Opponent): Fighter {
+    this.sprite('enemy', o.insect);
+    return withStyle(makeFighter(o.insect, FAMILIES[o.insect.family]), o.style, this.rng, o.hp);
+  }
+
+  /** Deux insectes se font face : pouvoirs du début de combat (peur, poils urticants). */
+  private face(): void {
+    const start = startFight(this.player, this.enemy);
+    this.player = start.player;
+    this.enemy = start.enemy;
+    this.log.push(...start.log);
+  }
+
+  private sprite(side: 'player' | 'enemy', insect: Insect): void {
+    this.sprites[side]?.destroy();
+    this.sprites[side] = null;
+    ensureInsectTexture(this, FAMILIES[insect.family], insect.genome, 'adulte', 110).then((key) => {
+      // un autre a pu entrer pendant le chargement du dessin
+      const current = side === 'player' ? this.match.team[this.mine] : this.match.foes[this.theirs]?.insect.id;
+      if (!this.sys.isActive() || current !== insect.id || this.sprites[side]) return;
+      const img = insectImage(this, GAME_WIDTH / 2, side === 'player' ? PLAYER_Y : ENEMY_Y, key);
+      this.sprites[side] = side === 'enemy' ? img.setRotation(Math.PI) : img;
+    });
   }
 
   private hpBar(c: Phaser.GameObjects.Container, f: Fighter, y: number, mine: boolean): void {
@@ -96,11 +136,15 @@ export class FightScene extends Phaser.Scene {
     this.dynamic?.destroy();
     const c = this.add.container(0, 0).setDepth(20);
     this.dynamic = c;
+    const { team, foes } = this.match;
+    this.heading.setText(`Combat · ${this.enemy.name}`);
+    this.info.setText(foes.length > 1 ? `Adversaire ${Math.min(this.theirs + 1, foes.length)} sur ${foes.length}${team.length > 1 ? ` · ton équipe : ${team.length - this.mine} debout` : ''}` : `Gain : ${this.match.reward} pièces`);
     this.hpBar(c, this.enemy, 76, false);
     this.hpBar(c, this.player, PLAYER_BAR_Y, true);
     c.add(panel(this, 12, LOG_Y, GAME_WIDTH - 24, 64));
     c.add(label(this, 24, LOG_Y + 8, this.log.slice(-3).join('\n'), { size: 12, width: GAME_WIDTH - 48, color: COLORS.text }));
-    if (this.over) return;
+    if (this.over || this.pause) return;
+    this.warning(c);
     const allowed = availableActions(this.player);
     ACTIONS.forEach((a, k) => {
       const ready = allowed.includes(a);
@@ -118,13 +162,29 @@ export class FightScene extends Phaser.Scene {
     c.add(label(this, GAME_WIDTH / 2, TALENT_Y, talent, { size: 12, color: COLORS.mutedOnBg, align: 'center' }).setOrigin(0.5, 0));
   }
 
+  /** Au milieu de l'arène : le coup fort qui arrive, ou la riposte prête. */
+  private warning(c: Phaser.GameObjects.Container): void {
+    const strong = this.enemy.strong && !this.enemy.stunned;
+    if (!strong && !this.player.opening) return;
+    const text = strong ? 'Coup fort au prochain tour : esquive !' : 'Riposte prête : attaque !';
+    const t = label(this, 0, 0, text, { size: 15, bold: true, color: '#FFFFFF' }).setOrigin(0.5);
+    const g = this.add.graphics();
+    g.fillStyle(strong ? COLORS.danger : COLORS.moss, 0.95).fillRoundedRect(-t.width / 2 - 14, -18, t.width + 28, 36, 18);
+    const pill = this.add.container(GAME_WIDTH / 2, ARENA_Y, [g, t]).setName(strong ? 'alerte' : 'riposte');
+    c.add(pill);
+    if (strong) this.tweens.add({ targets: pill, scale: 1.06, duration: 350, yoyo: true, repeat: -1 });
+  }
+
   private bump(target: Phaser.GameObjects.Image | null, dy: number): void {
     if (!target) return;
+    // on repart toujours de sa place, même si le coup d'avant n'est pas fini
+    this.tweens.killTweensOf(target);
+    target.y = target === this.sprites.player ? PLAYER_Y : ENEMY_Y;
     this.tweens.add({ targets: target, y: target.y + dy, duration: 120, yoyo: true });
   }
 
   private turn(action: FightAction): void {
-    if (this.over) return;
+    if (this.over || this.pause) return;
     const before = { p: this.player.hp, e: this.enemy.hp };
     const r = resolveTurn(this.player, this.enemy, action, this.rng);
     this.player = r.player;
@@ -135,22 +195,76 @@ export class FightScene extends Phaser.Scene {
     if (this.enemy.hp < before.e) playCue('coup');
     if (this.player.hp < before.p) this.time.delayedCall(160, () => playCue('touche'));
     if (this.enemy.hp === before.e && this.player.hp === before.p) playCue('esquive');
-    if (r.winner) this.end(r.winner === 'player');
+    if (r.winner) this.next(r.winner === 'player');
     this.draw();
+  }
+
+  /** Un insecte est à terre : le suivant de son équipe entre, ou le combat est fini. */
+  private next(won: boolean): void {
+    if (won) this.theirs += 1;
+    else this.fallen.push(this.match.team[this.mine++]);
+    if (this.theirs >= this.match.foes.length) return this.end(true);
+    if (this.mine >= this.match.team.length) return this.end(false);
+    this.pause = true;
+    this.time.delayedCall(900, () => {
+      this.pause = false;
+      if (won) this.enemy = this.enterFoe(this.match.foes[this.theirs]);
+      else this.player = this.enter(this.myInsect());
+      if (won) this.log.push(`${this.enemy.name} entre à son tour. ${STYLES[this.match.foes[this.theirs].style].text}`);
+      this.face();
+      this.draw();
+    });
   }
 
   private end(won: boolean): void {
     this.over = true;
-    act(this, (s) => applyFightResult(s, this.match.insectId, won, LEAGUE1.fightReward), (m) => toast(this, m));
+    const { kind, league, team, foes, reward } = this.match;
+    const first = this.firstWin();
+    act(this, (s) => {
+      const after = team.length > 1 ? applyTeamResult(s, team, this.fallen, won, reward) : applyFightResult(s, team[0], won, reward);
+      return won ? recordWin(after, kind, league, foes[0].insect.name) : after;
+    }, (m) => toast(this, m));
     if (!won) playCue('defaite');
     const c = this.add.container(0, 0).setDepth(100);
     c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
-    c.add(panel(this, 30, GAME_HEIGHT / 2 - 115, GAME_WIDTH - 60, 230));
-    c.add(label(this, 50, GAME_HEIGHT / 2 - 95, won ? 'Victoire !' : 'Défaite', { serif: true, size: 28, color: won ? COLORS.warmText : COLORS.dangerText }));
-    const lines = won
-      ? [`+${LEAGUE1.fightReward} pièces`, 'Un trophée de plus !']
-      : ['Il est blessé (santé −20) mais se remettra.', 'Soigne-le avant le prochain combat.'];
-    c.add(label(this, 50, GAME_HEIGHT / 2 - 45, lines.join('\n'), { size: 16, width: 290 }));
-    c.add(button(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 75, 'Retour à l\'arène', () => this.scene.start('Arena'), { w: 220 }));
+    const y0 = GAME_HEIGHT / 2 - 145;
+    c.add(panel(this, 30, y0, GAME_WIDTH - 60, 290));
+    const title = !won ? 'Défaite' : kind === 'final' ? 'Tu es le champion !' : kind === 'champion' ? 'Champion battu !' : 'Victoire !';
+    c.add(label(this, 50, y0 + 20, title, { serif: true, size: 28, color: won ? COLORS.warmText : COLORS.dangerText }));
+    c.add(label(this, 50, y0 + 70, (won ? this.winLines(first) : this.lossLines()).join('\n'), { size: 16, width: 290 }));
+    c.add(button(this, GAME_WIDTH / 2, y0 + 250, 'Retour à l\'arène', () => this.scene.start('Arena'), { w: 220 }));
   }
+
+  /** Première victoire contre ce champion (à lire avant de la noter). */
+  private firstWin(): boolean {
+    const a = getState(this).arena;
+    return this.match.kind === 'final' ? !a?.finals : this.match.league === (a?.champions ?? 0);
+  }
+
+  private winLines(first: boolean): string[] {
+    const { kind, league, reward, team } = this.match;
+    const lines = [`+${reward} pièces`, team.length > 1 ? 'Un trophée pour chacun de ton équipe !' : 'Un trophée de plus !'];
+    if (kind === 'final' && first) lines.push('Tu as battu les cinq champions à la suite. Tu as fini la route des champions !');
+    if (kind === 'champion' && first) {
+      const { family, species } = LEAGUES[league].gift;
+      lines.push(`Il t'offre deux œufs : ${speciesOf(FAMILIES[family], { espece: [species, species] }).label}.`);
+      lines.push(league + 1 < LEAGUES.length ? `La ligue ${league + 2} · ${LEAGUES[league + 1].label} est ouverte !` : 'Le tournoi final est ouvert !');
+    }
+    if (kind === 'fight') lines.push(...championHint(getState(this), league));
+    return lines;
+  }
+
+  private lossLines(): string[] {
+    return this.match.team.length > 1
+      ? ['Ton équipe est blessée (santé −20) mais se remettra.', 'Soigne-la et entraîne-la avant de revenir.']
+      : ['Il est blessé (santé −20) mais se remettra.', 'Soigne-le avant le prochain combat.'];
+  }
+}
+
+/** Après une épreuve gagnée : ce qu'il reste à faire avant le champion de la ligue. */
+export function championHint(s: GameState, league: number): string[] {
+  if (league < (s.arena?.champions ?? 0)) return [];
+  const left = WINS_FOR_CHAMPION - leagueWins(s, league);
+  if (left > 0) return [`Encore ${left} victoire${left > 1 ? 's' : ''} contre d'autres adversaires pour défier le champion.`];
+  return ['Tu peux défier le champion de la ligue !'];
 }

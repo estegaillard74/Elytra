@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { FAMILIES } from '../core/families';
 import { raceSprintBonus } from '../core/powers';
-import { applyRaceResult, LEAGUE1, markCompeted } from '../core/league';
+import { applyRaceResult, LEAGUES, markCompeted, recordWin } from '../core/league';
 import { effectiveStats } from '../core/lifecycle';
 import { drawLanes, newRace, stepRace, triggerSprint, type RaceState, type Racer } from '../core/race';
 import { Rng } from '../core/rng';
@@ -14,7 +14,8 @@ import { act, getState, isTestMode } from '../ui/store';
 import { playCue } from '../ui/sound';
 import { setTarget } from '../ui/targets';
 import { button, label, panel, toast } from '../ui/widgets';
-import type { Match } from './ArenaScene';
+import type { RaceMatch } from './ArenaScene';
+import { championHint } from './FightScene';
 
 const START_Y = GAME_HEIGHT - 154; // 690 sur un écran de 844
 const FINISH_Y = 150;
@@ -27,7 +28,7 @@ const TERRAIN: Record<string, { name: string; color: number }> = {
 };
 
 export class RaceScene extends Phaser.Scene {
-  private match!: Match;
+  private match!: RaceMatch;
   private racers: Racer[] = [];
   private insects: Insect[] = [];
   private race: RaceState | null = null;
@@ -43,7 +44,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.match = this.registry.get('match') as Match;
+    this.match = this.registry.get('match') as RaceMatch;
     const s = getState(this);
     const me = s.insects.find((i) => i.id === this.match.insectId);
     if (!me) return void this.scene.start('Arena');
@@ -55,6 +56,7 @@ export class RaceScene extends Phaser.Scene {
       isPlayer: k === 0,
       speedFactor: (k === 0 && hasFriendNearby(s, i) ? CHEER_SPEED : 1),
       sprintFactor: sprintFactor(personalityOf(i)) * raceSprintBonus(i),
+      ai: LEAGUES[this.match.league].ai,
     }));
     this.rng = new Rng((Date.now() ^ 0x5bd1e995) >>> 0);
     this.lanes = drawLanes(this.rng);
@@ -85,7 +87,7 @@ export class RaceScene extends Phaser.Scene {
     g.lineStyle(4, 0xffffff, 0.9).lineBetween(16, FINISH_Y, GAME_WIDTH - 16, FINISH_Y);
     g.lineStyle(2, 0xffffff, 0.5).lineBetween(16, START_Y + 30, GAME_WIDTH - 16, START_Y + 30);
     label(this, 16, 14, `Course · ${this.match.opponent.name}`, { serif: true, size: 22 });
-    label(this, 16, 46, `Gain : ${this.reward()} pièces`, { size: 14, color: COLORS.mutedOnBg });
+    label(this, 16, 46, `Gain : ${this.match.reward} pièces`, { size: 14, color: COLORS.mutedOnBg });
   }
 
   /** Avant le départ : on voit les terrains et on choisit son couloir ; les adversaires prennent les autres. */
@@ -147,27 +149,26 @@ export class RaceScene extends Phaser.Scene {
     if (this.race.finished.includes(this.racers[0].id) || this.race.finished.length === this.racers.length || this.race.time > 60) this.finish();
   }
 
-  private reward(): number {
-    return this.match.reward ?? LEAGUE1.raceReward;
-  }
-
   private finish(): void {
     if (!this.race) return;
     this.done = true;
     this.gaugeGfx?.destroy();
     const place = this.race.finished.indexOf(this.racers[0].id) + 1 || this.racers.length;
     const won = place === 1;
-    act(this, (s) => applyRaceResult(s, this.match.insectId, won, this.reward()), (m) => toast(this, m));
+    act(this, (s) => {
+      const after = applyRaceResult(s, this.match.insectId, won, this.match.reward);
+      return won ? recordWin(after, 'race', this.match.league, this.match.opponent.name) : after;
+    }, (m) => toast(this, m));
     if (!won) playCue('defaite');
     this.ui?.destroy();
     const c = this.add.container(0, 0).setDepth(100);
     c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
-    c.add(panel(this, 30, 300, GAME_WIDTH - 60, 230));
+    c.add(panel(this, 30, 300, GAME_WIDTH - 60, 240));
     c.add(label(this, 50, 320, won ? 'Victoire !' : `${place}ᵉ place`, { serif: true, size: 28, color: won ? COLORS.warmText : COLORS.text }));
     const lines = won
-      ? [`+${this.reward()} pièces`, 'Un trophée de plus !']
+      ? [`+${this.match.reward} pièces`, 'Un trophée de plus !', ...championHint(getState(this), this.match.league)]
       : ['Pas cette fois.', 'Entraîne sa vitesse et son endurance.'];
     c.add(label(this, 50, 370, lines.join('\n'), { size: 16, width: 290 }));
-    c.add(button(this, GAME_WIDTH / 2, 490, 'Retour à l\'arène', () => this.scene.start('Arena'), { w: 220, target: 'race-retour' }));
+    c.add(button(this, GAME_WIDTH / 2, 500, 'Retour à l\'arène', () => this.scene.start('Arena'), { w: 220, target: 'race-retour' }));
   }
 }

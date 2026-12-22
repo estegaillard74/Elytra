@@ -206,6 +206,15 @@ export interface Codex {
 /** Étapes de la première partie guidée (voir core/tutorial.ts). */
 export type TutorialStep = 'bienvenue' | 'acheter' | 'nourrir' | 'pondre' | 'course' | 'eclosion' | 'fin';
 
+export interface ArenaProgress {
+  /** Épreuves gagnées au moins une fois (clé « ligue:adversaire »). */
+  wins: string[];
+  /** Champions battus : la ligue suivante est ouverte. */
+  champions: number;
+  /** Tournois finaux remportés. */
+  finals: number;
+}
+
 export interface GameState {
   version: 1;
   seed: number;
@@ -235,6 +244,8 @@ export interface GameState {
   anthills?: Anthill[];
   trophyRoom?: Trophy[];
   visits?: Visits;
+  /** Arène : épreuves gagnées, champions battus et tournois finaux remportés. */
+  arena?: ArenaProgress;
   expeditions?: Expedition[];
   expeditionsDone?: number;
   /** Première partie guidée ; absent quand elle est finie ou passée. */
