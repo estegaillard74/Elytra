@@ -11,7 +11,7 @@ const trained = (s: GameState) => total(s, (i) => i.training.force + i.training.
 /** Son à jouer après une action, d'après ce qu'elle a changé dans la partie (null : rien de plus que le toucher). */
 export function cueFor(before: GameState, after: GameState): Cue | null {
   if (after.births > before.births) return 'ponte';
-  if (after.insects.length === before.insects.length && total(after, (i) => i.trophies) > total(before, (i) => i.trophies)) return 'victoire';
+  if (after.insects.length >= before.insects.length && total(after, (i) => i.trophies) > total(before, (i) => i.trophies)) return 'victoire';
   if (after.money > before.money) return 'piece';
   if (after.money < before.money) return 'achat';
   if (after.droppings.length < before.droppings.length) return 'nettoyer';

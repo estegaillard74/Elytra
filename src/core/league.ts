@@ -1,8 +1,9 @@
 import { FAMILIES } from './families';
+import { applyFightResult, type FightStyle } from './fight';
 import { stage } from './lifecycle';
 import { Rng } from './rng';
 import { makeRandomInsect } from './state';
-import { STAT_KEYS, type FamilyId, type GameState, type Insect } from './types';
+import { STAT_KEYS, type ArenaProgress, type FamilyId, type GameState, type Insect } from './types';
 
 export const LEAGUE1 = { raceReward: 60, fightReward: 80, minStat: 25, maxStat: 45, minHealth: 30 };
 
@@ -42,6 +43,224 @@ export function markCompeted(s: GameState, id: string): GameState {
   return out;
 }
 
+// ---------- Les cinq ligues ----------
+
+/** Un adversaire écrit à l'avance : son niveau est la moyenne de ses qualités de naissance. */
+interface Foe {
+  name: string;
+  family: FamilyId;
+  species: string;
+  level: number;
+  style?: FightStyle;
+}
+
+export interface League {
+  id: string;
+  label: string;
+  raceReward: number;
+  fightReward: number;
+  championReward: number;
+  /** Points de vie des combattants (×) : plus on monte, plus ils sont coriaces. */
+  hp: number;
+  /** Sprint des adversaires de course. */
+  ai?: { chance: number; power: number };
+  /** Le champion se bat le dernier, après ses équipiers. */
+  champion: Foe & { style: FightStyle };
+  mates: Foe[];
+  /** Combat de champion : combien d'insectes, de combien de familles au moins. */
+  team: number;
+  families: number;
+  /** Espèce des deux œufs offerts la première fois que son champion est battu. */
+  gift: { family: FamilyId; species: string };
+  race: Foe[];
+  fight: Foe[];
+}
+
+const foe = (name: string, family: FamilyId, species: string, level: number, style?: FightStyle): Foe => ({ name, family, species, level, style });
+
+export const LEAGUES: League[] = [
+  {
+    id: 'bocal', label: 'Bocal', raceReward: LEAGUE1.raceReward, fightReward: LEAGUE1.fightReward, championReward: 300, hp: 1,
+    champion: { name: 'Vieux Chêne', family: 'scarabee', species: 'rhino', level: 46, style: 'prudent' },
+    mates: [], team: 1, families: 1,
+    gift: { family: 'scarabee', species: 'cerfVolant' },
+    // les adversaires de cette ligue sont tirés au sort au début de la partie (leagueOpponents)
+    race: [], fight: [],
+  },
+  {
+    id: 'terrarium', label: 'Terrarium', raceReward: 90, fightReward: 120, championReward: 600, hp: 1.1,
+    ai: { chance: 0.8, power: 0.7 },
+    champion: { name: 'Dame Soie', family: 'araignee', species: 'mygaleRose', level: 62, style: 'ruse' },
+    mates: [], team: 1, families: 1,
+    gift: { family: 'araignee', species: 'mygaleBleue' },
+    race: [foe('Zigzag', 'araignee', 'sauteuse', 46), foe('Vent de sable', 'scorpion', 'sables', 51), foe('Flèche', 'mante', 'fantome', 56)],
+    fight: [foe('Velue', 'araignee', 'loup', 46, 'equilibre'), foe('Pince-fer', 'scorpion', 'bleu', 51, 'prudent'), foe('Gros Rhino', 'scarabee', 'rhino', 56, 'brutal')],
+  },
+  {
+    id: 'serre', label: 'Serre', raceReward: 130, fightReward: 170, championReward: 1000, hp: 1.2,
+    ai: { chance: 0.9, power: 0.8 },
+    champion: { name: 'Reine Ressort', family: 'sauteur', species: 'courtiliere', level: 72, style: 'vif' },
+    mates: [foe('Bourdine', 'araignee', 'fleur', 64, 'ruse'), foe('Lierre', 'mante', 'feuilleMorte', 67, 'equilibre')],
+    team: 3, families: 2,
+    gift: { family: 'sauteur', species: 'feuille' },
+    race: [foe('Trèfle', 'sauteur', 'verte', 57), foe('Cavaleur', 'sauteur', 'voyageur', 62), foe('Éclair vert', 'sauteur', 'grillonBois', 67)],
+    fight: [foe('Fumerolle', 'scarabee', 'bombardier', 57, 'ruse'), foe('Ronce', 'mante', 'geante', 62, 'brutal'), foe('Cisaille', 'scarabee', 'cerfVolant', 67, 'equilibre')],
+  },
+  {
+    id: 'mare', label: 'Mare', raceReward: 180, fightReward: 230, championReward: 1600, hp: 1.25,
+    ai: { chance: 1, power: 0.9 },
+    champion: { name: 'Lame d\'Eau', family: 'mante', species: 'licorne', level: 82, style: 'brutal' },
+    mates: [foe('Roseau', 'sauteur', 'feuille', 74, 'vif'), foe('Vase', 'scorpion', 'empereur', 77, 'prudent')],
+    team: 3, families: 2,
+    gift: { family: 'mante', species: 'orchidee' },
+    race: [foe('Libellune', 'mante', 'fantome', 68), foe('Ricochet', 'sauteur', 'verte', 73), foe('Nénuphar', 'araignee', 'sauteuse', 78)],
+    fight: [foe('Croque-boue', 'sauteur', 'courtiliere', 68, 'brutal'), foe('Ombre bleue', 'araignee', 'mygaleBleue', 73, 'ruse'), foe('Yeux d\'or', 'mante', 'ocelles', 78, 'vif')],
+  },
+  {
+    id: 'montagne', label: 'Montagne', raceReward: 240, fightReward: 300, championReward: 2500, hp: 1.3,
+    ai: { chance: 1, power: 1 },
+    champion: { name: 'Roi des Cimes', family: 'scorpion', species: 'queueFeu', level: 94, style: 'ruse' },
+    mates: [foe('Avalanche', 'scarabee', 'hercule', 86, 'brutal'), foe('Brume', 'araignee', 'veuve', 88, 'ruse')],
+    team: 3, families: 3,
+    gift: { family: 'scorpion', species: 'queueFeu' },
+    race: [foe('Bourrasque', 'sauteur', 'voyageur', 79), foe('Chamois', 'sauteur', 'verte', 84), foe('Foudre', 'mante', 'ocelles', 89)],
+    fight: [foe('Givre', 'mante', 'licorne', 80, 'vif'), foe('Précipice', 'scarabee', 'atlas', 87, 'brutal'), foe('Roc', 'scarabee', 'goliath', 82, 'prudent')],
+  },
+];
+
+/** Tournoi final : les cinq champions à la suite, sans repos, avec la même équipe. */
+export const FINAL = { label: 'Tournoi final', team: 3, families: 3, reward: 5000, level: 80, hp: 1.3 };
+/** Épreuves à gagner dans une ligue (sur six) pour pouvoir défier son champion. */
+export const WINS_FOR_CHAMPION = 4;
+/** Part du gain quand on rebat un champion ou le tournoi final. */
+export const REMATCH = 0.25;
+
+export type MatchKind = 'race' | 'fight' | 'champion' | 'final';
+
+export function arenaOf(s: GameState): ArenaProgress {
+  return s.arena ?? { wins: [], champions: 0, finals: 0 };
+}
+
+/** Un adversaire écrit à l'avance devient un insecte, toujours le même. */
+function build(f: Foe, seed: number): Insect {
+  const rng = new Rng(seed >>> 0);
+  const insect = makeRandomInsect({ nextId: 0, day: 0 } as GameState, rng, f.family, { ageDays: 10, species: f.species });
+  for (const k of STAT_KEYS) insect.inherited[k] = Math.min(100, f.level + rng.int(-3, 3));
+  return { ...insect, id: `ligue-${f.name}`, name: f.name };
+}
+
+export interface Opponent {
+  insect: Insect;
+  style: FightStyle;
+  /** Points de vie (×). */
+  hp: number;
+}
+
+export function raceOpponents(s: GameState, league: number): Insect[] {
+  if (league === 0) return leagueOpponents(s).race;
+  return LEAGUES[league].race.map((f, k) => build(f, league * 100 + k));
+}
+
+export function fightOpponents(s: GameState, league: number): Opponent[] {
+  if (league === 0) return leagueOpponents(s).fight.map((insect) => ({ insect, style: 'equilibre' as const, hp: 1 }));
+  return LEAGUES[league].fight.map((f, k) => ({ insect: build(f, league * 100 + 10 + k), style: f.style ?? 'equilibre', hp: LEAGUES[league].hp }));
+}
+
+/** L'équipe du champion, dans l'ordre où elle se bat (le champion en dernier). */
+export function championTeam(league: number): Opponent[] {
+  const l = LEAGUES[league];
+  return [...l.mates, l.champion].map((f, k) => ({ insect: build(f, league * 100 + 20 + k), style: f.style ?? 'equilibre', hp: l.hp }));
+}
+
+export function finalTeam(): Opponent[] {
+  // ils se sont entraînés depuis la dernière fois
+  return LEAGUES.map((l, k) => ({
+    insect: build({ ...l.champion, level: Math.max(l.champion.level, FINAL.level + 4 * k) }, 900 + k),
+    style: l.champion.style,
+    hp: FINAL.hp,
+  }));
+}
+
+/** Ligues ouvertes : la première, puis une de plus par champion battu. Le tournoi final après les cinq. */
+export function isOpen(s: GameState, league: number): boolean {
+  return league <= arenaOf(s).champions;
+}
+
+const winKey = (league: number, name: string) => `${LEAGUES[league].id}:${name}`;
+
+export function hasBeaten(s: GameState, league: number, name: string): boolean {
+  return arenaOf(s).wins.includes(winKey(league, name));
+}
+
+/** Épreuves gagnées dans une ligue (hors champion), sur six. */
+export function leagueWins(s: GameState, league: number): number {
+  const prefix = `${LEAGUES[league].id}:`;
+  return arenaOf(s).wins.filter((w) => w.startsWith(prefix)).length;
+}
+
+export function canChallenge(s: GameState, league: number): boolean {
+  return isOpen(s, league) && (league < arenaOf(s).champions || leagueWins(s, league) >= WINS_FOR_CHAMPION);
+}
+
+/** Gain d'une épreuve : un champion déjà battu rapporte moins. */
+export function matchReward(s: GameState, kind: MatchKind, league: number): number {
+  const a = arenaOf(s);
+  if (kind === 'final') return Math.round(FINAL.reward * (a.finals > 0 ? REMATCH : 1));
+  const l = LEAGUES[league];
+  if (kind === 'champion') return Math.round(l.championReward * (league < a.champions ? REMATCH : 1));
+  return kind === 'race' ? l.raceReward : l.fightReward;
+}
+
+/** Ce qu'il faut pour un combat : le nombre d'insectes et de familles. */
+export function teamRule(kind: MatchKind, league: number): { size: number; families: number } {
+  if (kind === 'final') return { size: FINAL.team, families: FINAL.families };
+  if (kind === 'champion') return { size: LEAGUES[league].team, families: LEAGUES[league].families };
+  return { size: 1, families: 1 };
+}
+
+export function checkTeam(s: GameState, ids: string[], rule: { size: number; families: number }): { ok: true } | { ok: false; reason: string } {
+  if (new Set(ids).size !== rule.size) return { ok: false, reason: `Choisis ${rule.size} insecte${rule.size > 1 ? 's' : ''}` };
+  for (const id of ids) {
+    const c = canCompete(s, id);
+    if (!c.ok) return c;
+  }
+  const families = new Set(ids.map((id) => s.insects.find((i) => i.id === id)!.family)).size;
+  if (families < rule.families) return { ok: false, reason: `Il faut au moins ${rule.families} familles différentes` };
+  return { ok: true };
+}
+
+/** Œufs offerts par un champion : un mâle et une femelle, un peu plus doués que des œufs ordinaires. */
+export const GIFT_BONUS_PER_LEAGUE = 8;
+
+function giveEggs(out: GameState, league: number): void {
+  const rng = Rng.fromState(out.rngState);
+  const { family, species } = LEAGUES[league].gift;
+  for (const sex of ['M', 'F'] as const) {
+    const egg = makeRandomInsect(out, rng, family, { sex, species });
+    for (const k of STAT_KEYS) egg.inherited[k] = Math.min(100, egg.inherited[k] + GIFT_BONUS_PER_LEAGUE * (league + 1));
+    egg.ageDays = 0;
+    egg.bornDay = out.day;
+    egg.name = 'Œuf';
+    egg.enclosureId = out.enclosures[0].id;
+    out.insects.push(egg);
+  }
+  out.rngState = rng.state;
+}
+
+/** Note une victoire : épreuve gagnée, champion battu (ligue suivante ouverte, œufs offerts) ou tournoi remporté. */
+export function recordWin(s: GameState, kind: MatchKind, league: number, name: string): GameState {
+  const out = structuredClone(s);
+  const a = (out.arena = structuredClone(arenaOf(s)));
+  if (kind === 'final') a.finals += 1;
+  else if (kind === 'champion') {
+    if (league === a.champions) {
+      a.champions += 1;
+      giveEggs(out, league);
+    }
+  } else if (!a.wins.includes(winKey(league, name))) a.wins.push(winKey(league, name));
+  return out;
+}
+
 /** Fin de course : pas de blessure ; gagner donne un trophée et le gain, perdre ne coûte rien. */
 export function applyRaceResult(s: GameState, insectId: string, won: boolean, reward: number): GameState {
   const out = structuredClone(s);
@@ -50,6 +269,20 @@ export function applyRaceResult(s: GameState, insectId: string, won: boolean, re
   if (won) {
     insect.trophies += 1;
     out.money += reward;
+  }
+  return out;
+}
+
+/** Fin d'un combat d'équipe : un trophée pour chacun, ou des blessures pour ceux qui sont tombés. */
+export function applyTeamResult(s: GameState, ids: string[], fallen: string[], won: boolean, reward: number): GameState {
+  let out = structuredClone(s);
+  if (won) out.money += reward;
+  for (const id of ids) {
+    if (won) {
+      const insect = out.insects.find((i) => i.id === id);
+      if (insect) insect.trophies += 1;
+    }
+    if (fallen.includes(id)) out = applyFightResult(out, id, false, 0);
   }
   return out;
 }

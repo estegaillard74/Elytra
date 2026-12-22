@@ -66,7 +66,7 @@ test('une course et un combat se jouent jusqu\'au bout', async ({ page }) => {
   await page.waitForTimeout(8000);
   const money = await page.evaluate(() => (window as unknown as { __elytra: { registry: { get: (k: string) => { money: number } } } }).__elytra.registry.get('state').money);
   expect(money).toBeGreaterThanOrEqual(500);
-  await page.mouse.click(195, 490); // retour à l'arène
+  await page.mouse.click(195, 500); // retour à l'arène
   await page.waitForTimeout(800);
   // combat contre le niveau 1 avec l'autre insecte
   await page.mouse.click(312, 118 + 38 + 56); // changer d'insecte
@@ -420,3 +420,116 @@ test('le réglage du son se garde d\'une fois sur l\'autre', async ({ page }) =>
   await expect(page.locator('.note-boite')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+type Arena = { registry: { get: (k: string) => any; set: (k: string, v: unknown) => void }; scene: { getScene: (k: string) => any; start: (k: string) => void; getScenes: (a: boolean) => { sys: { settings: { key: string } } }[] } };
+/** Prépare une partie avancée : quatre insectes très forts de trois familles, et ce qui est déjà gagné. */
+const strongTeam = (page: Page, champions: number, wins: string[]) =>
+  page.evaluate(([champs, won]) => {
+    const g = (window as unknown as { __elytra: Arena }).__elytra;
+    const s = structuredClone(g.registry.get('state'));
+    const gift = s.vendor?.gift ?? [];
+    const base = s.insects[0];
+    const genomes: Record<string, unknown> = {
+      mante: { espece: ['pres', 'pres'], couleur: ['vert', 'vert'], pattes: ['normales', 'normales'], taille: ['moyenne', 'moyenne'], ailes: ['courtes', 'courtes'] },
+      scorpion: { espece: ['pierres', 'pierres'], couleur: ['noir', 'noir'], pinces: ['larges', 'larges'], queue: ['normale', 'normale'], taille: ['moyenne', 'moyenne'] },
+    };
+    const strong = (id: string, name: string, family: string) => ({
+      ...structuredClone(base), id, name, family, genome: genomes[family] ?? base.genome, inherited: { force: 100, vitesse: 100, endurance: 100, agilite: 100 }, lastMatchDay: undefined,
+    });
+    s.insects = [strong('x1', 'Gros Bill', 'scarabee'), strong('x2', 'Sabrina', 'mante'), strong('x3', 'Piquant', 'scorpion'), strong('x4', 'Remplaçant', 'scarabee'), ...gift];
+    s.arena = { champions: champs, finals: 0, wins: won };
+    g.registry.set('state', s);
+  }, [champions, wins] as const);
+const arena = (page: Page) => page.evaluate(() => (window as unknown as { __elytra: Arena }).__elytra.registry.get('state').arena);
+
+/** Joue le combat en cours comme quelqu'un qui lit l'écran : esquive les coups forts, sinon talent ou attaque. */
+async function fightToEnd(page: Page, onStrong?: () => Promise<unknown>): Promise<void> {
+  let shown = false;
+  for (let k = 0; k < 400; k++) {
+    const st = await page.evaluate(() => {
+      const f = (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Fight');
+      if (f.over) return 'fini';
+      if (f.pause) return 'attente';
+      const a = f.enemy.strong && !f.enemy.stunned ? 'esquiver' : f.player.talentCooldown === 0 && f.player.talent ? 'talent' : 'attaquer';
+      return a;
+    });
+    if (st === 'fini') return;
+    if (st === 'esquiver' && onStrong && !shown) {
+      shown = true;
+      await onStrong();
+    }
+    if (st !== 'attente') await page.evaluate((a) => (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Fight').turn(a), st);
+    await page.waitForTimeout(st === 'attente' ? 200 : 15);
+  }
+  throw new Error('le combat ne finit pas');
+}
+
+for (const height of [700, 844]) {
+  test(`ligues : champion en équipe, ligue suivante ouverte, tournoi final (${height} de haut)`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: 390, height });
+    await page.goto('./?test=1');
+    await page.waitForTimeout(1500);
+    const shot = async (n: string) => {
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: info.outputPath(`${n}.png`) });
+    };
+    const bottom = async () => {
+      await page.mouse.move(195, 500);
+      await page.mouse.wheel(0, 3000);
+      await page.waitForTimeout(200);
+    };
+    await page.mouse.click(NAV_X.Arena, NAV_Y);
+    await page.waitForTimeout(500);
+    await shot('1-ligue1');
+    await bottom();
+    await shot('2-champion-ferme');
+    await page.mouse.move(195, 500);
+    await page.mouse.wheel(0, -3000);
+    await tap(page, '>');
+    await shot('3-ligue-fermee');
+
+    await page.mouse.click(NAV_X.Habitat, NAV_Y);
+    await page.waitForTimeout(500);
+    await strongTeam(page, 2, ['serre:Trèfle', 'serre:Cavaleur', 'serre:Fumerolle', 'serre:Ronce']);
+    await page.evaluate(() => { (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Arena').page = null; });
+    await page.mouse.click(NAV_X.Arena, NAV_Y);
+    await page.waitForTimeout(500);
+    await shot('4-ligue3');
+    await bottom();
+    await shot('5-champion');
+    await tap(page, 'Défier');
+    await shot('6-equipe');
+    // retirer un insecte : on ne peut plus partir ; le remettre : c'est bon
+    await tap(page, 'N° 1');
+    expect((await buttons(page)).some((b) => b.name === 'N° 3')).toBe(false);
+    await tap(page, 'Choisir', 0);
+    await tap(page, 'Au combat');
+    await shot('7-combat');
+    await fightToEnd(page, () => shot('8-coup-fort'));
+    await shot('9-gagne');
+    expect((await arena(page)).champions).toBe(3);
+    await tap(page, 'Retour');
+    await shot('10-ligue4');
+
+    // tournoi final
+    await page.mouse.click(NAV_X.Habitat, NAV_Y);
+    await page.waitForTimeout(500);
+    await strongTeam(page, 5, []);
+    await page.mouse.click(NAV_X.Arena, NAV_Y);
+    await page.waitForTimeout(500);
+    await shot('11-final');
+    await tap(page, 'Défier');
+    await tap(page, 'Au combat');
+    await page.evaluate(() => {
+      const f = (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Fight');
+      f.player.hp = f.player.maxHp = 5000;
+      f.draw();
+    });
+    await fightToEnd(page);
+    await shot('12-fin');
+    expect((await arena(page)).finals).toBe(1);
+    expect(errors).toEqual([]);
+  });
+}
