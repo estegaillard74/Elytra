@@ -62,11 +62,11 @@ export function openFurnish(scene: Phaser.Scene, enclosureId: string, tab: Tab =
     c.add(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setInteractive());
     c.add(panel(scene, 10, top, GAME_WIDTH - 20, GAME_HEIGHT - top - 10));
     c.add(label(scene, 26, top + 14, `Aménager · ${e.name}`, { serif: true, size: 20, width: 240 }));
-    c.add(button(scene, GAME_WIDTH - 62, top + 28, 'Fermer', close, { w: 92, color: COLORS.panelLight, textColor: COLORS.text }));
+    c.add(button(scene, GAME_WIDTH - 62, top + 28, 'Fermer', close, { w: 92, color: COLORS.panelLight, textColor: COLORS.text, target: 'fermer' }));
 
     // confort pour chaque famille présente (ou pour toutes)
     const fams = familiesHere(s, e.id);
-    let y = top + 56;
+    let y = top + 64;
     for (const f of fams) {
       const v = comfort(e, f);
       c.add(label(scene, 26, y - 4, `Confort ${FAMILY_SHORT[f]}`, { size: 13 }));
@@ -79,10 +79,10 @@ export function openFurnish(scene: Phaser.Scene, enclosureId: string, tab: Tab =
 
     TABS.forEach(([t, name], k) => {
       const active = t === current;
-      c.add(button(scene, 46 + k * 74, y + 22, name, () => {
+      c.add(button(scene, 55 + k * 70, y + 22, name, () => {
         current = t;
         draw();
-      }, { w: 70, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 13 }));
+      }, { w: 66, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 13 }));
     });
     y += 56;
 
@@ -100,10 +100,10 @@ export function openFurnish(scene: Phaser.Scene, enclosureId: string, tab: Tab =
       const on = installed.includes(it.id);
       const likes = it.likedBy.map((f) => `♥ ${FAMILY_SHORT[f]}`).join(' ');
       const text = `${it.label}\n${on ? 'installé' : it.price ? `${it.price} pièces` : 'gratuit'}${likes ? ` · ${likes}` : ''}`;
-      c.add(button(scene, 98 + (k % 2) * 194, y + 30 + Math.floor(k / 2) * 62, text, () => {
+      c.add(button(scene, 107 + (k % 2) * 176, y + 30 + Math.floor(k / 2) * 62, text, () => {
         if (on && current !== 'substrat') doAct((x) => uninstall(x, e.id, it.id), `${it.label} retiré(e).`);
         else if (!on) doAct((x) => install(x, e.id, it.id), `${it.label} installé(e) !`);
-      }, { w: 186, h: 56, fontSize: 12, color: on ? COLORS.accent : COLORS.panelLight, textColor: on ? '#0B1A17' : COLORS.text }));
+      }, { w: 170, h: 56, fontSize: 12, color: on ? COLORS.accent : COLORS.panelLight, textColor: on ? '#0B1A17' : COLORS.text }));
     });
   };
 

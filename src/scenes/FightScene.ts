@@ -9,6 +9,7 @@ import { Rng } from '../core/rng';
 import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState } from '../ui/store';
+import { playCue } from '../ui/sound';
 import { button, label, panel, toast } from '../ui/widgets';
 import type { Match } from './ArenaScene';
 
@@ -69,7 +70,7 @@ export class FightScene extends Phaser.Scene {
     g.fillStyle(0x3b3022, 1).fillEllipse(GAME_WIDTH / 2, ARENA_Y, 360, ARENA_H);
     g.lineStyle(3, 0x6b5235, 1).strokeEllipse(GAME_WIDTH / 2, ARENA_Y, 360, ARENA_H);
     label(this, 16, 14, `Combat · ${this.enemy.name}`, { serif: true, size: 22 });
-    label(this, 16, 46, this.match.bet ? `Mise : ${this.match.bet}` : 'Sans mise', { size: 14, color: COLORS.mutedOnBg });
+    label(this, 16, 46, `Gain : ${LEAGUE1.fightReward} pièces`, { size: 14, color: COLORS.mutedOnBg });
     ensureInsectTexture(this, FAMILIES[foe.family], foe.genome, 'adulte', 110).then((key) => {
       if (!this.sys.isActive()) return;
       this.sprites.enemy = insectImage(this, GAME_WIDTH / 2, ENEMY_Y, key).setRotation(Math.PI);
@@ -131,22 +132,25 @@ export class FightScene extends Phaser.Scene {
     this.log.push(...r.log);
     if (this.enemy.hp < before.e) this.bump(this.sprites.enemy, -14);
     if (this.player.hp < before.p) this.bump(this.sprites.player, 14);
+    if (this.enemy.hp < before.e) playCue('coup');
+    if (this.player.hp < before.p) this.time.delayedCall(160, () => playCue('touche'));
+    if (this.enemy.hp === before.e && this.player.hp === before.p) playCue('esquive');
     if (r.winner) this.end(r.winner === 'player');
     this.draw();
   }
 
   private end(won: boolean): void {
     this.over = true;
-    const bet = Math.min(this.match.bet, getState(this).money);
-    act(this, (s) => applyFightResult(s, this.match.insectId, won, LEAGUE1.fightReward, bet), (m) => toast(this, m));
+    act(this, (s) => applyFightResult(s, this.match.insectId, won, LEAGUE1.fightReward), (m) => toast(this, m));
+    if (!won) playCue('defaite');
     const c = this.add.container(0, 0).setDepth(100);
     c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
     c.add(panel(this, 30, GAME_HEIGHT / 2 - 115, GAME_WIDTH - 60, 230));
     c.add(label(this, 50, GAME_HEIGHT / 2 - 95, won ? 'Victoire !' : 'Défaite', { serif: true, size: 28, color: won ? COLORS.warmText : COLORS.dangerText }));
     const lines = won
-      ? [`+${LEAGUE1.fightReward} pièces`, bet ? `Mise gagnée : +${bet}` : '', 'Un trophée de plus !']
-      : ['Il est blessé (santé −20) mais se remettra.', bet ? `Mise perdue : −${bet}` : '', 'Soigne-le avant le prochain combat.'];
-    c.add(label(this, 50, GAME_HEIGHT / 2 - 45, lines.filter(Boolean).join('\n'), { size: 16, width: 290 }));
+      ? [`+${LEAGUE1.fightReward} pièces`, 'Un trophée de plus !']
+      : ['Il est blessé (santé −20) mais se remettra.', 'Soigne-le avant le prochain combat.'];
+    c.add(label(this, 50, GAME_HEIGHT / 2 - 45, lines.join('\n'), { size: 16, width: 290 }));
     c.add(button(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 75, 'Retour à l\'arène', () => this.scene.start('Arena'), { w: 220 }));
   }
 }

@@ -17,6 +17,8 @@ import { STAT_KEYS, STAT_LABELS, type Enclosure, type FoodId, type GameState, ty
 import { ensureInsectTexture, insectImage, svgDataUrl } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, RES, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState, isTestMode, persist, RESUMED_EVENT, setState } from '../ui/store';
+import { playCue } from '../ui/sound';
+import { setTarget } from '../ui/targets';
 import { button, formatMoney, gauge, label, panel, toast, topBar } from '../ui/widgets';
 
 const TANK_H = GAME_HEIGHT - TOP_BAR_HEIGHT - 10 - 158; // 572 sur un écran de 844, la nourriture dessous
@@ -46,6 +48,7 @@ export class HabitatScene extends Phaser.Scene {
   private droppingSprites = new Map<string, Phaser.GameObjects.Container>();
   private selectedFood: FoodId | null = null;
   private trayLayer: Phaser.GameObjects.Container | null = null;
+  private tank!: Phaser.GameObjects.Zone;
   private sheet: Phaser.GameObjects.Container | null = null;
   private sheetId: string | null = null;
   private refreshBar: () => void = () => {};
@@ -75,14 +78,14 @@ export class HabitatScene extends Phaser.Scene {
     this.drawTank();
     this.drawEnclosureBar();
     this.refreshBar = topBar(this, 'Habitat');
-    this.drawTray();
-    this.syncWorld();
-    this.showAbsence();
-
     const tank = this.add.zone(TANK.x + TANK.w / 2, TANK.y + TANK.h / 2, TANK.w, TANK.h).setInteractive();
     // worldX/worldY : coordonnées du jeu (p.x/p.y sont en pixels d'écran, multipliés par le zoom Retina)
     tank.on('pointerup', (p: Phaser.Input.Pointer) => this.tapTank(p.worldX, p.worldY));
     tank.setDepth(1);
+    this.tank = tank;
+    this.drawTray();
+    this.syncWorld();
+    this.showAbsence();
 
     const onResume = () => {
       this.refreshBar();
@@ -156,12 +159,18 @@ export class HabitatScene extends Phaser.Scene {
     const died = s.insects.filter((i) => alive.has(i.id) && !i.alive);
     if (died.length) s = buryDead(s);
     setState(this, s, hatched.length > 0 || died.length > 0);
+    if (s.foods.length < before.foods.length) playCue('manger');
+    if (hatched.length) playCue('eclosion');
+    if (died.length) playCue('adieu');
     for (const baby of hatched) {
       toast(this, `Un œuf a éclos : ${speciesName(FAMILIES[baby.family], baby.genome)} !`, 600);
       const w = this.walkers.get(baby.id);
       if (w?.sprite) this.tweens.add({ targets: w.sprite, scale: { from: 0.3 / RES, to: 1 / RES }, duration: 600, ease: 'Back.Out' });
     }
-    if (codexProgress(s.codex).found > found) this.time.delayedCall(1200, () => toast(this, 'Nouveau dans le carnet !', 560));
+    if (codexProgress(s.codex).found > found) this.time.delayedCall(1200, () => {
+      toast(this, 'Nouveau dans le carnet !', 560);
+      playCue('decouverte');
+    });
     if (!before.mantisGiftDone && s.mantisGiftDone) {
       this.time.delayedCall(2600, () => toast(this, 'Un vendeur de passage t\'offre un couple de mantes ! Va au Marché.', 600));
     }
@@ -232,6 +241,7 @@ export class HabitatScene extends Phaser.Scene {
     this.trayLayer?.destroy();
     const s = getState(this);
     const items: Phaser.GameObjects.GameObject[] = [];
+    setTarget(this, 'enclos', this.selectedFood === 'pomme' ? this.tank : null);
     items.push(
       label(this, 16, TRAY_Y, this.selectedFood ? `Touche l'enclos pour poser : ${FOOD_LABELS[this.selectedFood]}` : 'Nourriture : touche-la, puis touche l\'enclos', {
         size: 12,
@@ -250,6 +260,7 @@ export class HabitatScene extends Phaser.Scene {
           h: 44,
           fontSize: 13,
           disabled: count === 0,
+          target: `tray-${food}`,
           color: selected ? COLORS.warm : COLORS.panelLight,
           textColor: selected ? '#1C1208' : COLORS.text,
         }),
@@ -318,10 +329,13 @@ export class HabitatScene extends Phaser.Scene {
       const y = old?.y ?? Phaser.Math.Between(BOUNDS.y1 + 60, BOUNDS.y2);
       old?.destroy();
       const sprite = insectImage(this, x, y, key).setInteractive({ useHandCursor: true });
-      sprite.on('pointerup', () => {
+      sprite.on('pointerup', (p: Phaser.Input.Pointer) => {
+        // partie guidée : « touche l'enclos pour poser la pomme » marche aussi sur un insecte
+        if (this.selectedFood && getState(this).tutorial?.step === 'nourrir') return this.tapTank(p.worldX, p.worldY);
         if (!this.sheet) this.openSheet(insect.id);
       });
       w.sprite = sprite;
+      if (insect.alive && st !== 'larve') setTarget(this, st === 'oeuf' ? 'oeuf' : 'insecte', sprite);
       w.stage = st;
       w.tx = x;
       w.ty = y;
@@ -479,7 +493,7 @@ export class HabitatScene extends Phaser.Scene {
     const top = TOP_BAR_HEIGHT + 8;
     const dim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setInteractive();
     c.add([dim, panel(this, 10, top, GAME_WIDTH - 20, GAME_HEIGHT - top - 10)]);
-    c.add(button(this, GAME_WIDTH - 62, top + 32, 'Fermer', () => this.closeSheet(), { w: 92, color: COLORS.panelLight, textColor: COLORS.text }));
+    c.add(button(this, GAME_WIDTH - 62, top + 32, 'Fermer', () => this.closeSheet(), { w: 92, color: COLORS.panelLight, textColor: COLORS.text, target: 'fermer' }));
 
     ensureInsectTexture(this, family, insect.genome, st, 120).then((key) => {
       if (this.sheet === c && this.sys.isActive()) c.add(insectImage(this, 84, top + 84, key));
@@ -574,7 +588,7 @@ export class HabitatScene extends Phaser.Scene {
     ];
     row2.push(['Déménager', () => this.openSheet(id, 'move'), alive && s.enclosures.length > 1]);
     row1.forEach(([text, f, ok], k) => c.add(button(this, 70 + k * 125, by, text, f, { w: 114, disabled: !ok, fontSize: 14 })));
-    row2.forEach(([text, f, ok], k) => c.add(button(this, 70 + k * 125, by + 56, text, f, { w: 114, disabled: !ok, fontSize: 14 })));
+    row2.forEach(([text, f, ok], k) => c.add(button(this, 70 + k * 125, by + 56, text, f, { w: 114, disabled: !ok, fontSize: 14, target: text === 'Croiser' ? 'croiser' : undefined })));
   }
 
   private movePanel(c: Phaser.GameObjects.Container, insect: Insect, top: number): void {
@@ -642,6 +656,7 @@ export class HabitatScene extends Phaser.Scene {
           button(this, GAME_WIDTH / 2, top + 236 + k * 54, check.ok ? `${p.name}` : `${p.name} — ${check.reason}`, () => this.openSheet(insect.id, 'breed', p.id), {
             w: 330,
             disabled: !check.ok,
+            target: 'partenaire',
             fontSize: 14,
           }),
         );
@@ -668,7 +683,7 @@ export class HabitatScene extends Phaser.Scene {
         this.syncWorld();
         toast(this, 'Un œuf a été pondu !', 600);
       }
-    }, { w: 220 }));
+    }, { w: 220, target: 'pondre' }));
     c.add(button(this, GAME_WIDTH / 2, GAME_HEIGHT - 60, 'Retour', () => this.openSheet(insect.id, 'breed'), { w: 160, color: COLORS.panelLight, textColor: COLORS.text }));
   }
 }

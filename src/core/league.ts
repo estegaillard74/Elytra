@@ -42,17 +42,14 @@ export function markCompeted(s: GameState, id: string): GameState {
   return out;
 }
 
-/** Fin de course : pas de blessure ; gagner donne un trophée, le gain et la mise doublée. */
-export function applyRaceResult(s: GameState, insectId: string, won: boolean, reward: number, bet: number): GameState {
-  if (bet < 0 || bet > s.money) throw new Error('Pas assez d\'argent');
+/** Fin de course : pas de blessure ; gagner donne un trophée et le gain, perdre ne coûte rien. */
+export function applyRaceResult(s: GameState, insectId: string, won: boolean, reward: number): GameState {
   const out = structuredClone(s);
   const insect = out.insects.find((i) => i.id === insectId);
   if (!insect) throw new Error('Insecte introuvable');
   if (won) {
     insect.trophies += 1;
-    out.money += reward + bet;
-  } else {
-    out.money -= bet;
+    out.money += reward;
   }
   return out;
 }

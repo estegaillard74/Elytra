@@ -95,6 +95,7 @@ export function newGame(seed: number, nowMs: number): GameState {
     codex: emptyCodex(),
     lastSeenMs: nowMs,
     nextId: 1,
+    tutorial: { step: 'bienvenue' },
   };
   const rng = Rng.fromState(seed);
   s.insects.push(makeRandomInsect(s, rng, 'scarabee', { sex: 'M' }));

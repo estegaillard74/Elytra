@@ -203,6 +203,9 @@ export interface Codex {
   ancestors: { name: string; family: FamilyId; species: string; diedDay: number }[];
 }
 
+/** Étapes de la première partie guidée (voir core/tutorial.ts). */
+export type TutorialStep = 'bienvenue' | 'acheter' | 'nourrir' | 'pondre' | 'course' | 'eclosion' | 'fin';
+
 export interface GameState {
   version: 1;
   seed: number;
@@ -234,4 +237,6 @@ export interface GameState {
   visits?: Visits;
   expeditions?: Expedition[];
   expeditionsDone?: number;
+  /** Première partie guidée ; absent quand elle est finie ou passée. */
+  tutorial?: { step: TutorialStep; pommes?: number };
 }

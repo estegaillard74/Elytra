@@ -189,14 +189,15 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
 <section id="debut"><div class="wrap">
 <h2>Démarrer une partie</h2>
 <p>Tu commences avec <b>500 pièces</b>, un <b>couple de scarabées adultes</b> (un mâle, une femelle) et <b>2 pommes</b> déjà posées dans le bocal. Tes deux premiers insectes sont tout de suite inscrits au carnet.</p>
+<div class="note green"><b>Première partie guidée :</b> une nouvelle partie te montre quoi toucher, en cinq étapes : acheter une pomme, la poser, croiser tes scarabées, faire une course, voir l'œuf éclore. Ce premier œuf éclot en une vingtaine de secondes. Tu peux passer le guide à tout moment.</div>
 <div class="grid">
  <div class="card"><h3>Habitat</h3><p>Tes enclos (au début, le bocal). Tu y poses la nourriture, nettoies les déchets, <b>aménages</b> l'enclos et touches un insecte pour ouvrir sa <b>fiche</b> : besoins, caractère, amis, statistiques, gènes, et les boutons Vitamine, Entraîner, Renommer, Croiser, Vendre (ou Loupe), Déménager.</p></div>
  <div class="card"><h3>Marché</h3><p>Deux onglets : la <b>Boutique</b> (nourriture, objets, insectes aux statistiques visibles) et le <b>Vendeur de passage</b> (offres du jour, insectes mystère, cadeaux).</p></div>
- <div class="card"><h3>Arène</h3><p>La <b>Ligue 1 · Bocal</b> : 3 adversaires en course, 3 en combat, du plus facile au plus dur. Choix de l'insecte et de la mise.</p></div>
+ <div class="card"><h3>Arène</h3><p>La <b>Ligue 1 · Bocal</b> : 3 adversaires en course, 3 en combat, du plus facile au plus dur. Tu choisis l'insecte qui concourt.</p></div>
  <div class="card"><h3>Jardin</h3><p>Les <b>colonies</b> (la fourmilière en coupe, la ruche), les <b>expéditions</b>, la <b>salle des trophées</b> et les <b>visiteurs</b>.</p></div>
  <div class="card"><h3>Carnet</h3><p>Toutes les espèces et versions de gènes que tu as vues, plus la liste des <b>ancêtres</b> disparus.</p></div>
 </div>
-<div class="note green">En haut de l'écran : ton argent et le <b>jour</b> en cours, puis les boutons <b>Guide</b> (il ouvre ce guide), <b>Note</b> et <b>vitesse</b> (×1, ×2, ×4) qui accélère tout le temps du jeu. En bas, les cinq écrans. Ta partie est sauvegardée automatiquement dans le navigateur, et le jeu se met à jour tout seul quand une nouvelle version sort.</div>
+<div class="note green">En haut de l'écran : ton argent et le <b>jour</b> en cours, puis le <b>haut-parleur</b> (volume des effets et de l'ambiance, ou tout couper), <b>Guide</b> (il ouvre ce guide), <b>Note</b> et <b>vitesse</b> (×1, ×2, ×4) qui accélère tout le temps du jeu. En bas, les cinq écrans. Ta partie est sauvegardée automatiquement dans le navigateur, et le jeu se met à jour tout seul quand une nouvelle version sort.</div>
 <h3>Donner ton avis : le bouton Note</h3>
 <p>Le bouton <b>Note</b> ouvre une petite fenêtre : choisis <b>Remarque</b>, <b>Bug</b> ou <b>Idée</b>, mets ton prénom si tu veux, écris, puis <b>Envoyer</b>. C'est envoyé directement à Esteban, sans quitter le jeu (l'écran et le jour sont ajoutés tout seuls). Sans réseau, la remarque est gardée et part plus tard.</p>
 <h3>Garder ou changer de téléphone : « Ma partie »</h3>
@@ -866,10 +867,10 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
 
 <section id="arene"><div class="wrap">
 <h2>L'Arène · Ligue 1 · Bocal</h2>
-<p>Choisis ton insecte et ta mise, puis un adversaire. Les adversaires sont toujours les mêmes pour une partie et vont du plus facile au plus dur (qualités entre 25 et 45).</p>
+<p>Choisis ton insecte, puis un adversaire. Les adversaires sont toujours les mêmes pour une partie et vont du plus facile au plus dur (qualités entre 25 et 45).</p>
 <div class="grid">
  <div class="card"><h3>Pour concourir</h3><p>Être <b>adulte</b>, avoir au moins <b>30 de santé</b>, et pas encore concouru <b>aujourd'hui</b> : <b>un match par jour</b> et par insecte (course ou combat).</p></div>
- <div class="card"><h3>Les mises</h3><p>0, 10, 25, 50 ou 100 pièces (jamais plus que ce que tu as). Gagné : tu récupères ta mise <b>plus</b> la même somme. Perdu : la mise est perdue.</p></div>
+ <div class="card"><h3>Sans risque</h3><p>Participer est <b>gratuit</b> et perdre ne coûte <b>aucune pièce</b>.</p></div>
  <div class="card"><h3>Les gains</h3><p>Course gagnée : <b>+60</b> pièces. Combat gagné : <b>+80</b>. Et <b>un trophée</b> pour l'insecte (+20 à sa valeur).</p></div>
 </div>
 <table class="stack"><thead><tr><th>Épreuve</th><th>Adversaire 1</th><th>Adversaire 2</th><th>Adversaire 3</th></tr></thead><tbody>
@@ -891,7 +892,7 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
  <div class="card"><h3>La fatigue</h3><p>Après <b>60 mètres</b>, un insecte qui a <b>moins de 40 d'endurance</b> ralentit de 15 %. Entraîne l'endurance !</p></div>
  <div class="card"><h3>Les adversaires</h3><p>Ils sprintent parfois (6 fois sur 10), quelque part entre 50 et 90 mètres, avec un sprint à +36 %.</p></div>
 </div>
-<p>Perdre une course ne blesse pas : seule la mise est perdue.</p>
+<p>Perdre une course ne blesse pas et ne coûte rien.</p>
 </div></section>
 
 <section id="combat"><div class="wrap">
@@ -909,7 +910,7 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
 <tr><td><b>Talent</b></td><td>Puis <b>3 tours</b> de recharge. <b>Charge</b> (scarabée à cornes ou mandibules) : dégâts ×1,8. <b>Éclair</b> (mante) : deux attaques de suite. <b>Toile</b> (araignée) : un coup un peu plus faible (×0,7), et l'adversaire perd son prochain tour. <b>Dard</b> (scorpion) : un coup ×0,7 qui empoisonne <b>3 tours</b> (4 + Force ÷ 20 PV par tour). <b>Bond</b> (sauteur) : dégâts ×1,2, impossible à esquiver ou à bloquer. Certaines espèces changent leur talent (voir le bestiaire). Un scarabée <b>sans cornes ni mandibules</b> n'a pas de talent.</td></tr>
 </tbody></table>
 <p>L'adversaire attaque 6 fois sur 10, se protège 2 fois sur 10, esquive 1 fois sur 10 et utilise son talent le reste du temps.</p>
-<div class="note red"><b>Défaite :</b> l'insecte abandonne, il n'est jamais tué. Il perd <b>20 de santé</b> (sans descendre sous 10) et ta mise est perdue. Soigne-le avant de recommencer : il faut 30 de santé pour concourir.</div>
+<div class="note red"><b>Défaite :</b> l'insecte abandonne, il n'est jamais tué. Il perd <b>20 de santé</b> (sans descendre sous 10). Soigne-le avant de recommencer : il faut 30 de santé pour concourir.</div>
 <div class="note green"><b>Calcul rapide :</b> Force 40 → 13 dégâts. Une Charge en fait 23. Contre un adversaire à 80 PV, il faut environ 6 coups normaux.</div>
 </div></section>
 
@@ -1034,7 +1035,7 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
  <li>Entraîne chaque adulte <b>une fois par jour</b> : c'est gratuit et ça monte jusqu'à +20.</li>
  <li>Croise tes meilleurs entre eux : la moyenne monte un peu à chaque génération.</li>
  <li>Si rien de nouveau ne naît, continue : la chance de mutation grimpe jusqu'à 30 %.</li>
- <li>Commence l'arène par Brindille et Caillou, sans mise, puis augmente.</li>
+ <li>Commence l'arène par Brindille et Caillou, les plus faciles, puis monte.</li>
  <li>Un mystère pas cher peut cacher un exceptionnel à +30 partout : la loupe se rentabilise vite.</li>
  <li>Pour les courses, Vitesse et Endurance (40 ou plus). Pour les combats, Force, Endurance et Agilité.</li>
  <li>Aménage chaque enclos pour sa famille (sol aimé, bonne chaleur, bonne humidité) : bien-être plus stable et jumeaux possibles à 75 de confort.</li>
@@ -1060,7 +1061,7 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
 <div class="chips"><span>Équipements</span><span>Écosystème vivant</span><span>Paris et combats entre amis</span><span>Carte du monde réelle</span><span>Couveuse réglable</span><span>Puzzles génétiques</span><span>Mode survie</span></div>
 </div></section>
 
-<footer><div class="wrap">Mise à jour le 19/12/2026 au soir. Partie 1 écrite d'après le code du jeu Élytra (version du 19/12/2026, avec « Ma partie »), partie 2 tirée de la boîte à idées. Les dessins sont produits par le moteur de rendu du jeu. Jouer : <a href="https://estegaillard74.github.io/Elytra/">estegaillard74.github.io/Elytra</a></div></footer>
+<footer><div class="wrap">Mise à jour le 22/12/2026. Partie 1 écrite d'après le code du jeu Élytra (version du 22/12/2026, avec la partie guidée et les sons), partie 2 tirée de la boîte à idées. Les dessins sont produits par le moteur de rendu du jeu. Jouer : <a href="https://estegaillard74.github.io/Elytra/">estegaillard74.github.io/Elytra</a></div></footer>
 <script>
 {
 const links=[...document.querySelectorAll('nav a')];

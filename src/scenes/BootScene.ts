@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { loadGame, newGame } from '../core/state';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, RES, SERIF } from '../ui/layout';
-import { resume, setState } from '../ui/store';
+import { skipTutorial } from '../core/tutorial';
+import { isTestMode, resume, setState } from '../ui/store';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -17,8 +18,10 @@ export class BootScene extends Phaser.Scene {
     } catch {
       saved = null;
     }
+    // en mode test, la partie guidée ne s'affiche que si on la demande (?test=1&tuto=1)
+    const guided = !isTestMode() || new URLSearchParams(location.search).has('tuto');
     const start = saved ?? newGame((now ^ 0x9e3779b9) >>> 0, now);
-    const { state, absence } = resume(start, now);
+    const { state, absence } = resume(guided ? start : skipTutorial(start), now);
     if (saved && absence) this.registry.set('absence', absence);
     setState(this, state);
     this.scene.start('Habitat');

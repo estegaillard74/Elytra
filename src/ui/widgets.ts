@@ -7,6 +7,9 @@ import { ensureInsectTexture, insectImage } from '../render/textures';
 import { THEME } from './theme';
 import { COLORS, FONT, GAME_HEIGHT, GAME_WIDTH, NAV, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
 import { deviceName, openFeedback } from './feedback';
+import { playCue, soundSettings } from './sound';
+import { openSoundPanel } from './soundPanel';
+import { setTarget } from './targets';
 import { getState, setState } from './store';
 import { BUILD_ID } from './update';
 
@@ -26,6 +29,8 @@ export interface ButtonOpts {
   fontSize?: number;
   disabled?: boolean;
   bold?: boolean;
+  /** Nom du bouton pour la première partie guidée (voir ui/targets.ts). */
+  target?: string;
 }
 
 /** Bouton arrondi touchable (au moins 44 px de haut). */
@@ -71,7 +76,8 @@ export function button(
     .setOrigin(0.5);
   const zone = scene.add.zone(0, 0, w, h);
   const c = scene.add.container(x, y, [g, t, zone]);
-  c.setSize(w, h);
+  c.setSize(w, h).setName(`bouton ${label}`);
+  if (opts.target && !opts.disabled) setTarget(scene, opts.target, c);
   if (!opts.disabled) {
     zone.setInteractive({ useHandCursor: true });
     zone.on('pointerdown', () => c.setScale(0.96));
@@ -82,6 +88,7 @@ export function button(
       const now = performance.now();
       if (now - lastTapAt < TAP_LOCK_MS) return;
       lastTapAt = now;
+      playCue('tap');
       onTap();
     });
   }
@@ -206,7 +213,10 @@ function screenInfo(): string {
   return `écran ${e.screenH}, page ${e.innerH}, zone heure ${e.envTop}, appli ${e.standalone ? 'oui' : 'non'}, plein écran ${e.fix ? "oui" : "non"}`;
 }
 
-/** Barre du haut : argent, jour, vitesse, navigation. Renvoie une fonction pour la rafraîchir. */
+/** Outils de la barre du haut (centres et largeurs), fixes pour les tests de bout en bout. */
+const TOOLS = { sound: { x: 200, w: 44 }, guide: { x: 253, w: 58 }, note: { x: 310, w: 50 }, speed: { x: 361, w: 46 } } as const;
+
+/** Barre du haut : argent, jour, son, vitesse, navigation. Renvoie une fonction pour la rafraîchir. */
 export function topBar(scene: Phaser.Scene, current: string): () => void {
   const bg = scene.add.graphics().setDepth(500);
   const tb = THEME.topBar;
@@ -227,7 +237,7 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
     speedBtn?.destroy();
     speedBtn = button(
       scene,
-      GAME_WIDTH - 46,
+      TOOLS.speed.x,
       26,
       `×${s.speed}`,
       () => {
@@ -236,24 +246,38 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
         setState(scene, { ...st, speed: next });
         refresh();
       },
-      { w: 64, h: 44, color: tb.tool, textColor: tb.toolText },
+      { w: TOOLS.speed.w, h: 44, color: tb.tool, textColor: tb.toolText },
     ).setDepth(501);
   };
+  // haut-parleur : ouvre le réglage du son
+  const speaker = scene.add.graphics();
+  const drawSpeaker = () => {
+    const { effets, ambiance } = soundSettings();
+    const ink = Phaser.Display.Color.HexStringToColor(tb.toolText).color;
+    speaker.clear().fillStyle(ink, 1).fillRect(-11, -4, 6, 8).fillTriangle(-9, 0, 1, -10, 1, 10);
+    speaker.lineStyle(2.5, ink, 1);
+    if (effets + ambiance === 0) speaker.lineBetween(5, -5, 13, 5).lineBetween(13, -5, 5, 5);
+    else for (const r of [6, 11]) speaker.beginPath().arc(2, 0, r, -0.8, 0.8).strokePath();
+  };
+  drawSpeaker();
+  button(scene, TOOLS.sound.x, 26, '', () => openSoundPanel(() => speaker.active && drawSpeaker()), { w: TOOLS.sound.w, h: 44, color: tb.tool })
+    .setDepth(501)
+    .add(speaker);
   // « Guide » : ouvre le guide du jeu (copie publique servie avec le jeu, dans guide/)
   button(
     scene,
-    GAME_WIDTH - 190,
+    TOOLS.guide.x,
     26,
     'Guide',
     () => {
       window.open(new URL('guide/', location.href).href, '_blank');
     },
-    { w: 64, h: 44, color: tb.tool, textColor: tb.toolText, fontSize: 15 },
+    { w: TOOLS.guide.w, h: 44, color: tb.tool, textColor: tb.toolText, fontSize: 15 },
   ).setDepth(501);
   // « Note » : écrire une remarque sur le jeu (envoyée au formulaire Google d'Esteban, sans quitter le jeu)
   button(
     scene,
-    GAME_WIDTH - 118,
+    TOOLS.note.x,
     26,
     'Note',
     () =>
@@ -271,13 +295,13 @@ export function topBar(scene: Phaser.Scene, current: string): () => void {
           },
         },
       }),
-    { w: 64, h: 44, color: tb.tool, textColor: tb.toolText, fontSize: 15 },
+    { w: TOOLS.note.w, h: 44, color: tb.tool, textColor: tb.toolText, fontSize: 15 },
   ).setDepth(501);
   for (const item of NAV.items) {
     const active = item.key === current;
     button(scene, item.x, NAV.y, item.label, () => {
       if (!active) scene.scene.start(item.key);
-    }, { w: NAV.w, h: NAV.h, color: active ? tb.navActive : tb.nav, textColor: active ? tb.navActiveText : tb.navText, fontSize: 14, noOutline: !tb.navOutline }).setDepth(501);
+    }, { w: NAV.w, h: NAV.h, color: active ? tb.navActive : tb.nav, textColor: active ? tb.navActiveText : tb.navText, fontSize: 14, noOutline: !tb.navOutline, target: `nav-${item.key}` }).setDepth(501);
   }
   let lastSpeed = -1;
   const refresh = () => {
