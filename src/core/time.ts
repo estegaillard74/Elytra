@@ -6,6 +6,7 @@ import { comfortRate, comfortOf, enclosureOf, inEnclosure } from './enclosure';
 import { coloniesTick, visitorsTick } from './garden';
 import { advanceInsect, stage } from './lifecycle';
 import { FAMILIES } from './families';
+import { ordersTick } from './orders';
 import { powerOf } from './powers';
 import { Rng } from './rng';
 import { nextId, randomSpot } from './state';
@@ -37,12 +38,13 @@ function comfortFor(s: GameState, insect: GameState['insects'][number]): number 
   return comfortRate(comfortOf(s, insect)) * (hasFriendNearby(s, insect) ? FRIEND_COMFORT : 1);
 }
 
-/** Ce qui vit autour des insectes : amitiés, colonies, visiteurs. */
+/** Ce qui vit autour des insectes : amitiés, colonies, visiteurs, clients. */
 function worldTick(s: GameState, days: number, before: number, rng: Rng): void {
   affinityTick(s, days);
   coloniesTick(s, days);
   anthillTick(s, days);
   visitorsTick(s, Math.floor(s.day) - Math.floor(before), rng);
+  ordersTick(s, Math.floor(s.day) - Math.floor(before), rng);
 }
 
 /** Mouches attrapées par une toile ou une fleur : 3 au plus par enclos. */

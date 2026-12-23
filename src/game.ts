@@ -8,6 +8,7 @@ import { GardenScene } from './scenes/GardenScene';
 import { HabitatScene } from './scenes/HabitatScene';
 import { MarketScene } from './scenes/MarketScene';
 import { RaceScene } from './scenes/RaceScene';
+import { TrainScene } from './scenes/TrainScene';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, gameHeight, RES } from './ui/layout';
 import { hexCss, THEME } from './ui/theme';
 import { isTestMode, persist, RESUMED_EVENT, resume } from './ui/store';
@@ -62,7 +63,7 @@ const game = new Phaser.Game({
   // les sons sont fabriqués dans ui/sound.ts
   audio: { noAudio: true },
   plugins: { scene: [{ key: 'sharpCamera', plugin: SharpCamera }] },
-  scene: [BootScene, HabitatScene, MarketScene, GardenScene, AnthillScene, ArenaScene, RaceScene, FightScene, CodexScene],
+  scene: [BootScene, HabitatScene, MarketScene, GardenScene, AnthillScene, ArenaScene, RaceScene, FightScene, TrainScene, CodexScene],
 });
 
 initSound();

@@ -4,9 +4,9 @@ import { effectiveStats } from './lifecycle';
 import { damageFactor, dodgeFactor, personalityOf, type PersonalityId } from './personality';
 import type { Rng } from './rng';
 import { powerOf, talentOf } from './powers';
-import type { Family, FamilyId, GameState, Insect, PowerId, Stats, TalentId } from './types';
+import type { Family, FamilyId, GameState, Insect, PowerId, Stats, TalentId, TechniqueId } from './types';
 
-export type FightAction = 'attaquer' | 'esquiver' | 'defendre' | 'talent';
+export type FightAction = 'attaquer' | 'esquiver' | 'defendre' | 'talent' | 'technique';
 
 export interface Fighter {
   id: string;
@@ -23,6 +23,8 @@ export interface Fighter {
   hp: number;
   maxHp: number;
   talentCooldown: number;
+  /** Technique apprise d'un champion ; retirée dès qu'elle a servi (une fois par combat). */
+  technique?: TechniqueId;
   /** Tours où il ne peut rien faire (toile, peur, assommé). */
   stunned?: number;
   /** Tours de poison restants, et dégâts par tour. */
@@ -36,6 +38,8 @@ export interface Fighter {
   strong?: boolean;
   /** Il vient d'esquiver un coup fort : sa prochaine attaque touche à coup sûr et fait plus mal. */
   opening?: boolean;
+  /** Puissance de cette riposte (×1,3 si absente, plus après un contre-bond). */
+  openingPower?: number;
 }
 
 /** Façon de se battre des adversaires de l'arène. */
@@ -70,6 +74,11 @@ const CHARGE_FACTOR = 1.8;
 const CHARGE_STRONG = 2.2;
 const POISON_TURNS = 3;
 const DODGE_FACTOR = 0.4;
+/** Techniques des champions (voir core/techniques.ts). */
+const SHELL_HEAL = 0.25;
+const LEAP_FACTOR = 2;
+const BLADE_FACTOR = 0.9;
+const PEAK_POISON = { turns: 4, dmg: 8 };
 const DEFEND_FACTOR = 0.5;
 const DEFEND_HEAL = 5;
 const DEFEAT_HEALTH_LOSS = 20;
@@ -80,6 +89,7 @@ export const ACTION_LABELS: Record<FightAction, string> = {
   esquiver: 'Esquiver',
   defendre: 'Se protéger',
   talent: 'Talent',
+  technique: 'Technique',
 };
 
 export function makeFighter(insect: Insect, family: Family): Fighter {
@@ -93,6 +103,7 @@ export function makeFighter(insect: Insect, family: Family): Fighter {
     stats,
     hasHorns: family.id === 'scarabee' && expressed(family, insect.genome).cornes?.id !== 'aucune',
     talent,
+    technique: insect.technique,
     power: powerOf(insect),
     personality: personalityOf(insect),
     hp: maxHp,
@@ -134,6 +145,7 @@ function talentKind(f: Fighter): TalentId {
 export function availableActions(f: Fighter): FightAction[] {
   const out: FightAction[] = ['attaquer', 'esquiver', 'defendre'];
   if (f.talentCooldown === 0 && hasTalent(f)) out.push('talent');
+  if (f.technique) out.push('technique');
   return out;
 }
 
@@ -173,8 +185,8 @@ function enemyChoice(enemy: Fighter, rng: Rng): Move {
   return availableActions(enemy).includes('talent') ? 'talent' : 'attaquer';
 }
 
-/** Ce que fait un combattant pendant un tour (le coup fort est réservé aux adversaires). */
-type Move = FightAction | 'fort';
+/** Ce que fait un combattant pendant un tour (le coup fort est réservé aux adversaires ; « intouchable » : contre-bond). */
+type Move = FightAction | 'fort' | 'intouchable';
 
 const TALENT_LOG: Record<TalentId, string> = {
   charge: 'charge, tête en avant !',
@@ -187,7 +199,12 @@ const TALENT_LOG: Record<TalentId, string> = {
 
 /** Les coups de `a` sur `d`, selon l'action de chacun. */
 function strike(a: Fighter, d: Fighter, aAction: Move, dAction: Move, rng: Rng, log: string[]): void {
-  if (aAction === 'esquiver' || aAction === 'defendre') return;
+  if (aAction === 'esquiver' || aAction === 'defendre' || aAction === 'intouchable') return;
+  const special = aAction === 'technique' ? a.technique : undefined;
+  if (dAction === 'intouchable') {
+    log.push(`${d.name} bondit hors de portée.`);
+    return;
+  }
   const isTalent = aAction === 'talent';
   const kind = isTalent ? talentKind(a) : null;
   // le bond ne laisse ni esquiver ni se protéger ; la pince empêche d'esquiver ; le jet traverse la protection
@@ -208,7 +225,8 @@ function strike(a: Fighter, d: Fighter, aAction: Move, dAction: Move, rng: Rng, 
     a.opening = false;
     chance = 1;
   } else if (dAction === 'esquiver' && canDodge) chance *= d.personality ? dodgeFactor(d.personality) : DODGE_FACTOR;
-  const blows = kind === 'eclair' ? 2 : 1;
+  if (special) chance = 1;
+  const blows = kind === 'eclair' || special === 'lames' ? 2 : 1;
   if (kind) log.push(`${a.name} ${TALENT_LOG[kind]}`);
   for (let k = 0; k < blows && d.hp > 0; k++) {
     if (!rng.chance(chance)) {
@@ -216,12 +234,13 @@ function strike(a: Fighter, d: Fighter, aAction: Move, dAction: Move, rng: Rng, 
       continue;
     }
     let dmg = damage(a);
-    if (riposte) dmg *= OPENING_FACTOR;
+    if (riposte) dmg *= a.openingPower ?? OPENING_FACTOR;
     if (aAction === 'fort' && a.style) dmg *= STYLES[a.style].strong;
     if (kind === 'charge') dmg *= a.power === 'chargeForte' ? CHARGE_STRONG : CHARGE_FACTOR;
     if (kind === 'eclair' && a.power === 'eclairFort') dmg *= 1.25;
     if (kind === 'bond') dmg *= 1.2;
     if (kind === 'jet') dmg *= 1.4;
+    if (special === 'lames') dmg *= BLADE_FACTOR;
     if (kind === 'toile' || kind === 'dard') dmg *= 0.7;
     if (dAction === 'defendre' && canBlock) dmg *= DEFEND_FACTOR;
     if (d.power === 'encaisse') dmg *= 0.75;
@@ -237,7 +256,13 @@ function strike(a: Fighter, d: Fighter, aAction: Move, dAction: Move, rng: Rng, 
       d.poisonDmg = Math.round((a.power === 'veninFort' ? 8 : 4) + a.stats.force / 20);
       log.push(`${d.name} est empoisonné.`);
     }
+    if (special === 'venin') {
+      d.poison = PEAK_POISON.turns;
+      d.poisonDmg = Math.round(PEAK_POISON.dmg + a.stats.force / 20);
+      log.push(`${d.name} reçoit le venin des cimes.`);
+    }
   }
+  if (riposte) delete a.openingPower;
 }
 
 export function resolveTurn(
@@ -251,8 +276,25 @@ export function resolveTurn(
   const e = { ...enemy, stats: { ...enemy.stats } };
   const log: string[] = [];
   const stuck = { p: (p.stunned ?? 0) > 0, e: (e.stunned ?? 0) > 0 };
-  const pAction: Move | 'rien' = stuck.p ? 'rien' : playerAction;
-  const eAction: Move | 'rien' = stuck.e ? 'rien' : enemyChoice(e, rng);
+  let pAction: Move | 'rien' = stuck.p ? 'rien' : playerAction;
+  let eAction: Move | 'rien' = stuck.e ? 'rien' : enemyChoice(e, rng);
+  const technique = pAction === 'technique' ? p.technique : undefined;
+  if (technique === 'carapace') {
+    p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * SHELL_HEAL));
+    log.push(`${p.name} rentre dans sa carapace et reprend des forces.`);
+    pAction = 'defendre';
+  } else if (technique === 'contre') {
+    p.opening = true;
+    p.openingPower = LEAP_FACTOR;
+    log.push(`${p.name} prend son élan : riposte prête !`);
+    pAction = 'intouchable';
+  } else if (technique === 'fil') {
+    log.push(`${p.name} entoure ${e.name} d'un fil de soie.`);
+    // ce tour et le suivant : la fin du tour lui en retire un
+    e.stunned = (e.stunned ?? 0) + 2;
+    stuck.e = true;
+    eAction = 'rien';
+  }
   if (e.strong && stuck.e) log.push(`${e.name} perd son élan : pas de coup fort.`);
   if (e.style) {
     // le coup fort est parti (ou perdu) : on compte jusqu'au suivant
@@ -269,8 +311,9 @@ export function resolveTurn(
       log.push(`${f.name} se prépare à esquiver.`);
     }
   }
-  if (pAction !== 'rien') strike(p, e, pAction, eAction === 'rien' ? 'attaquer' : eAction, rng, log);
+  if (pAction !== 'rien' && technique !== 'fil') strike(p, e, pAction, eAction === 'rien' ? 'attaquer' : eAction, rng, log);
   if (e.hp > 0 && eAction !== 'rien') strike(e, p, eAction, pAction === 'rien' ? 'attaquer' : pAction, rng, log);
+  if (technique) delete p.technique;
   for (const [f, action, wasStuck] of [[p, pAction, stuck.p], [e, eAction, stuck.e]] as const) {
     if (action === 'talent') f.talentCooldown = TALENT_COOLDOWN;
     else f.talentCooldown = Math.max(0, f.talentCooldown - 1);

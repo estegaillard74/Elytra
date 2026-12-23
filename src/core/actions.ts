@@ -9,6 +9,7 @@ import { feed, stage, train } from './lifecycle';
 import { Rng } from './rng';
 import { hasPower, withPowerIn } from './powers';
 import { makeRandomInsect, nextId } from './state';
+import type { DrillScore } from './training';
 import { STAT_KEYS, type FamilyId, type FoodId, type GameState, type Insect, type Offer, type StatKey } from './types';
 
 const HUNGRY_BELOW = 70;
@@ -125,9 +126,9 @@ export function doBreed(s: GameState, motherId: string, fatherId: string): GameS
   return out;
 }
 
-export function doTrain(s: GameState, id: string, stat: StatKey): GameState {
+export function doTrain(s: GameState, id: string, stat: StatKey, score?: DrillScore): GameState {
   const out = clone(s);
-  const trained = withRng(out, (rng) => train(find(out, id), stat, Math.floor(out.day), rng));
+  const trained = withRng(out, (rng) => train(find(out, id), stat, Math.floor(out.day), rng, score));
   out.insects = out.insects.map((i) => (i.id === id ? trained : i));
   return out;
 }

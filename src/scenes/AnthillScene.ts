@@ -375,7 +375,7 @@ export class AnthillScene extends Phaser.Scene {
         reine: `La reine pond jusqu'à ${2 + 2 * lvl} œufs par jour.`,
         nurserie: `Jusqu'à ${broodCap(a)} bébés à la fois.`,
         grenier: `Le grenier garde jusqu'à ${granaryCap(a)} insectes morts.`,
-        caserne: `Loge jusqu'à ${soldierCap(a)} soldats. Ils défendront la colonie pendant les guerres (bientôt).`,
+        caserne: `Loge jusqu'à ${soldierCap(a)} soldats. Chacun fait rapporter 1 % d'insectes en plus.`,
       };
       c.add(label(this, 26, y0 + 100, now[cell.k], { size: 13, color: COLORS.accentText, width: 330 }));
       const max = lvl >= MAX_ROOM_LEVEL;

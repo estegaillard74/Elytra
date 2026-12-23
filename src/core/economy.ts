@@ -21,6 +21,13 @@ export const SHOP_PRICE: Record<FamilyId, number> = { scarabee: 120, mante: 150,
 
 /** Chances qu'un insecte du vendeur soit de chaque rareté (jamais de légendaire). */
 export const VENDOR_RARITY: [Rarity, number][] = [['commune', 0.62], ['peu-commune', 0.32], ['rare', 0.06]];
+/** Chaque champion battu fait la réputation de l'éleveur : le vendeur apporte plus d'espèces rares. */
+const RARE_PER_CHAMPION = 0.04;
+
+export function vendorRarity(s: GameState): [Rarity, number][] {
+  const extra = RARE_PER_CHAMPION * (s.arena?.champions ?? 0);
+  return VENDOR_RARITY.map(([r, w]) => [r, r === 'rare' ? w + extra : r === 'commune' ? w - extra : w]);
+}
 export const REVEAL_COST = 15;
 export const OBSERVE_DAYS = 3;
 export const MICROSCOPE_BIRTHS = 3;
@@ -93,7 +100,7 @@ export function rollVendor(s: GameState, rng: Rng): VendorVisit {
   for (let k = 0; k < VENDOR_OFFERS; k++) {
     const family = rng.pick(families);
     const mystery = rng.chance(MYSTERY_CHANCE);
-    const species = pickSpecies(family, rng, VENDOR_RARITY);
+    const species = pickSpecies(family, rng, vendorRarity(s));
     const insect = makeRandomInsect(s, rng, family, { allowMutant: true, statsHidden: mystery, species });
     if (mystery && rng.chance(EXCEPTIONAL_CHANCE)) {
       insect.exceptional = true;

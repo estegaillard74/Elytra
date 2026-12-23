@@ -76,6 +76,9 @@ export interface Family {
 
 export type TalentId = 'charge' | 'eclair' | 'toile' | 'dard' | 'bond' | 'jet';
 
+/** Coup spécial appris d'un champion (voir core/techniques.ts). */
+export type TechniqueId = 'carapace' | 'fil' | 'contre' | 'lames' | 'venin';
+
 export interface Needs {
   faim: number;
   bienEtre: number;
@@ -107,6 +110,8 @@ export interface Insect {
   personality?: PersonalityId;
   /** Enclos où il vit (le premier si absent). */
   enclosureId?: string;
+  /** Technique apprise d'un champion. */
+  technique?: TechniqueId;
   /** En expédition jusqu'à cette heure (vraie heure, en ms). */
   awayUntilMs?: number;
 }
@@ -127,6 +132,8 @@ export interface Expedition {
   place: ExpeditionPlace;
   startMs: number;
   endMs: number;
+  /** Parti chercher l'œuf légendaire de sa famille. */
+  legend?: boolean;
 }
 
 /** Un insecte disparu, conservé dans la salle des trophées. */
@@ -213,6 +220,19 @@ export interface ArenaProgress {
   champions: number;
   /** Tournois finaux remportés. */
   finals: number;
+  /** Tournoi sans fin : record d'adversaires battus à la suite. */
+  best?: number;
+}
+
+/** Commande d'un client : un adulte de cette famille qui montre ces caractères. */
+export interface Order {
+  id: string;
+  client: string;
+  family: FamilyId;
+  /** Gène et version demandés. */
+  needs: [string, string][];
+  /** Prime ajoutée au prix. */
+  bonus: number;
 }
 
 export interface GameState {
@@ -246,6 +266,9 @@ export interface GameState {
   visits?: Visits;
   /** Arène : épreuves gagnées, champions battus et tournois finaux remportés. */
   arena?: ArenaProgress;
+  /** Commandes de clients affichées au marché, et nombre livré. */
+  orders?: Order[];
+  ordersDone?: number;
   expeditions?: Expedition[];
   expeditionsDone?: number;
   /** Première partie guidée ; absent quand elle est finie ou passée. */

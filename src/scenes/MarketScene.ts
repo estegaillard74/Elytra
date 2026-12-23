@@ -1,19 +1,24 @@
 import Phaser from 'phaser';
-import { doBuy, doClaimGift } from '../core/actions';
+import { doBuy, doClaimGift, rescueIfStuck } from '../core/actions';
 import { SHOP_ITEMS, shopInsects, unlockedFamilies } from '../core/economy';
 import { FAMILIES, RARITY_LABELS } from '../core/families';
-import { speciesOf } from '../core/genetics';
+import { randomGenome, speciesOf } from '../core/genetics';
+import { deliver, fitsOrder, openOrders, ORDER_COUNT, orderPay, orderText, skipOrder } from '../core/orders';
+import { Rng } from '../core/rng';
 import type { Insect, Offer } from '../core/types';
 import { COLORS, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState } from '../ui/store';
 import { button, fitText, insectPicture, label, panel, personalityLabel, scrollable, statLine, toast, topBar } from '../ui/widgets';
 
-type Tab = 'boutique' | 'vendeur';
+type Tab = 'boutique' | 'vendeur' | 'commandes';
+const TABS: [Tab, string][] = [['boutique', 'Boutique'], ['vendeur', 'Vendeur'], ['commandes', 'Commandes']];
 
 export class MarketScene extends Phaser.Scene {
   private tab: Tab = 'boutique';
   private layer: Phaser.GameObjects.Container | null = null;
   private refreshBar: () => void = () => {};
+  /** Commande dont on choisit l'insecte à livrer. */
+  private chosen: string | null = null;
 
   constructor() {
     super('Market');
@@ -21,6 +26,7 @@ export class MarketScene extends Phaser.Scene {
 
   create(): void {
     this.layer = null;
+    this.chosen = null;
     this.refreshBar = topBar(this, 'Market');
     const s = getState(this);
     if (s.vendor?.gift?.length) this.tab = 'vendeur';
@@ -33,14 +39,16 @@ export class MarketScene extends Phaser.Scene {
     const c = this.add.container(0, 0);
     this.layer = c;
     const y0 = TOP_BAR_HEIGHT + 34;
-    (['boutique', 'vendeur'] as Tab[]).forEach((tab, k) => {
+    TABS.forEach(([tab, name], k) => {
       const active = tab === this.tab;
-      c.add(button(this, 100 + k * 190, y0, tab === 'boutique' ? 'Boutique' : 'Vendeur de passage', () => {
+      c.add(button(this, 72 + k * 123, y0, name, () => {
         this.tab = tab;
+        this.chosen = null;
+        if (this.layer) this.layer.y = 0;
         this.draw();
-      }, { w: 176, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 15, target: active ? undefined : `market-${tab}` }));
+      }, { w: 116, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 15, target: active ? undefined : `market-${tab}` }));
     });
-    const bottom = this.tab === 'boutique' ? this.drawShop(c, y0 + 40) : this.drawVendor(c, y0 + 40);
+    const bottom = this.tab === 'boutique' ? this.drawShop(c, y0 + 40) : this.tab === 'vendeur' ? this.drawVendor(c, y0 + 40) : this.drawOrders(c, y0 + 40);
     scrollable(this, c, bottom, keep);
   }
 
@@ -116,6 +124,56 @@ export class MarketScene extends Phaser.Scene {
     for (const offer of v.offers) {
       this.offerCard(c, offer.insect, cy, `${offer.price}`, () => this.buy(offer, offer.mystery ? 'Un insecte mystère rejoint ton bocal…' : 'Un nouvel insecte rejoint ton bocal !'), offer.mystery);
       cy += 96;
+    }
+    return cy;
+  }
+
+  private drawOrders(c: Phaser.GameObjects.Container, y: number): number {
+    if (!getState(this).orders) act(this, openOrders, () => undefined);
+    const s = getState(this);
+    const orders = s.orders ?? [];
+    c.add(label(this, 16, y, 'Des clients cherchent un insecte précis. Ils paient plus que la vente normale. Prends ton temps : ils attendent.', { size: 13, color: COLORS.mutedOnBg, width: 358 }));
+    let cy = y + 46;
+    for (const o of orders) {
+      const mine = s.insects.filter((i) => fitsOrder(o, i)).sort((a, b) => orderPay(o, a) - orderPay(o, b));
+      const open = this.chosen === o.id && mine.length > 0;
+      const h = 118 + (open ? mine.length * 62 : 0);
+      c.add(panel(this, 12, cy, GAME_WIDTH - 24, h));
+      const genome = { ...randomGenome(FAMILIES[o.family], new Rng(5)), ...Object.fromEntries(o.needs.map(([l, a]) => [l, [a, a] as [string, string]])) };
+      insectPicture(this, c, { family: o.family, genome, ageDays: 99 } as Insect, 56, cy + 58, 74);
+      c.add(fitText(label(this, 104, cy + 10, `${o.client} cherche`, { size: 15, bold: true }), 256));
+      c.add(label(this, 104, cy + 32, `${FAMILIES[o.family].label.slice(0, -1)}\n${orderText(o)}`, { size: 13, color: COLORS.accentText, width: 160 }));
+      c.add(label(this, 104, cy + 92, `Prix de vente × 1,5, plus ${o.bonus} pièces`, { size: 12, color: COLORS.muted, width: 260 }));
+      c.add(button(this, 322, cy + 58, open ? 'Fermer' : mine.length ? `Livrer (${mine.length})` : 'Passer', () => {
+        if (mine.length) {
+          this.chosen = open ? null : o.id;
+          this.draw();
+        } else if (act(this, (x) => skipOrder(x, o.id), (m) => toast(this, m, 760))) {
+          toast(this, 'Un autre client viendra demain.', 760);
+          this.draw();
+        }
+      }, { w: 92, fontSize: 14, color: mine.length && !open ? COLORS.warm : COLORS.panelLight, textColor: COLORS.text }));
+      if (open) {
+        mine.forEach((i, k) => {
+          const iy = cy + 118 + k * 62;
+          insectPicture(this, c, i, 50, iy + 26, 46);
+          c.add(fitText(label(this, 84, iy + 8, `${i.name} ${i.sex === 'M' ? '♂' : '♀'}`, { size: 14, bold: true }), 170));
+          c.add(label(this, 84, iy + 28, speciesOf(FAMILIES[i.family], i.genome).label, { size: 12, color: COLORS.muted }));
+          c.add(button(this, 316, iy + 26, `+${orderPay(o, i)}`, () => {
+            if (act(this, (x) => rescueIfStuck(deliver(x, o.id, i.id)), (m) => toast(this, m, 760))) {
+              this.chosen = null;
+              toast(this, `${i.name} part chez son client. Merci !`, 760);
+              this.refreshBar();
+              this.draw();
+            }
+          }, { w: 104, color: COLORS.warm }));
+        });
+      }
+      cy += h + 8;
+    }
+    if (orders.length < ORDER_COUNT) {
+      c.add(label(this, 16, cy, 'De nouveaux clients arrivent demain.', { size: 14, color: COLORS.mutedOnBg, width: 358 }));
+      cy += 30;
     }
     return cy;
   }

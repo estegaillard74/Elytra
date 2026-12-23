@@ -1,6 +1,7 @@
 import { FAMILIES } from './families';
 import { effectiveStats, stage } from './lifecycle';
 import { personalityOf } from './personality';
+import { clueKnown, LEGEND_MINUTES, legendaryEgg, legendOf, LEGENDS, matchesLegend } from './legends';
 import { hasPower } from './powers';
 import { pickSpecies } from './economy';
 import type { Rng } from './rng';
@@ -57,6 +58,26 @@ export function expeditionMinutes(insect: Insect, place: ExpeditionPlace): numbe
   return Math.round(PLACES[place].minutes * (hasPower(insect, 'voyageur') ? 0.75 : 1));
 }
 
+/** L'expédition légendaire : quatre heures, dans un lieu qui dépend de la famille. */
+export function startLegend(s: GameState, insectId: string, nowMs: number): GameState {
+  const insect = s.insects.find((i) => i.id === insectId);
+  if (!insect) throw new Error('Insecte introuvable');
+  const l = legendOf(insect.family);
+  if (!clueKnown(s, LEGENDS.indexOf(l))) throw new Error('Il te faut d\'abord l\'indice du champion');
+  if (!matchesLegend(l, insect)) throw new Error('Il ne montre pas les deux caractères demandés');
+  const out = startExpedition(s, insectId, 'montagne', nowMs);
+  const exp = out.expeditions!.at(-1)!;
+  exp.legend = true;
+  exp.endMs = nowMs + LEGEND_MINUTES * 60_000;
+  out.insects.find((i) => i.id === insectId)!.awayUntilMs = exp.endMs;
+  return out;
+}
+
+/** Où il est parti. */
+export function expeditionLabel(exp: Expedition, insect: Insect): string {
+  return exp.legend ? legendOf(insect.family).place : PLACES[exp.place].label;
+}
+
 /** Un œuf d'expédition : souvent une espèce peu commune, parfois rare, jamais légendaire. */
 export const EGG_RARITY: [Rarity, number][] = [['commune', 0.45], ['peu-commune', 0.4], ['rare', 0.15]];
 
@@ -95,8 +116,8 @@ export function finishExpedition(s: GameState, insectId: string, nowMs: number, 
   out.money += r.coins;
   for (const [f, n] of Object.entries(r.foods)) out.inventory[f] = (out.inventory[f] ?? 0) + n;
   let eggId: string | undefined;
-  if (r.egg) {
-    const egg = makeRandomInsect(out, rng, insect.family, { allowMutant: true, species: pickSpecies(insect.family, rng, EGG_RARITY) });
+  if (exp.legend || r.egg) {
+    const egg = exp.legend ? legendaryEgg(out, insect, rng) : makeRandomInsect(out, rng, insect.family, { allowMutant: true, species: pickSpecies(insect.family, rng, EGG_RARITY) });
     egg.ageDays = 0;
     egg.bornDay = out.day;
     egg.name = 'Œuf';
@@ -111,7 +132,7 @@ export function finishExpedition(s: GameState, insectId: string, nowMs: number, 
   out.expeditions = out.expeditions!.filter((e) => e !== exp);
   out.expeditionsDone = (out.expeditionsDone ?? 0) + 1;
   const foodText = Object.entries(r.foods).map(([f, n]) => `${n} ${f}`).join(', ');
-  const text = `${insect.name} rentre de ${place.label.toLowerCase()} avec ${r.coins} pièces et ${foodText}${eggId ? ', et un œuf sauvage !' : '.'}`;
+  const text = `${insect.name} rentre de son voyage (${expeditionLabel(exp, insect).toLowerCase()}) avec ${r.coins} pièces et ${foodText}${exp.legend ? ', et un œuf LÉGENDAIRE !' : eggId ? ', et un œuf sauvage !' : '.'}`;
   return { state: out, loot: { coins: r.coins, foods: r.foods, eggId, text } };
 }
 

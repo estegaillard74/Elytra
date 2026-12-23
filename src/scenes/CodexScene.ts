@@ -29,7 +29,7 @@ export class CodexScene extends Phaser.Scene {
     g.fillStyle(0x000000, 0.4).fillRoundedRect(16, y, GAME_WIDTH - 32, 10, 5);
     g.fillStyle(COLORS.warm, 1).fillRoundedRect(16, y, Math.max(10, ((GAME_WIDTH - 32) * found) / total), 10, 5);
     y += 18;
-    add(label(this, 16, y, '◆ peu commune · ★ rare · ♛ légendaire. Glisse pour voir la suite.', { size: 12, color: COLORS.mutedOnBg }));
+    add(label(this, 16, y, found >= total ? 'Carnet complet ! Tu as tout découvert. Bravo !' : '◆ peu commune · ★ rare · ♛ légendaire. Glisse pour voir la suite.', { size: found >= total ? 14 : 12, bold: found >= total, color: COLORS.mutedOnBg }));
     y += 24;
 
     for (const family of Object.values(FAMILIES)) {
