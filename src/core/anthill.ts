@@ -79,7 +79,7 @@ export const ROOM_TEXT: Record<RoomKind, string> = {
   reine: 'Plus elle est grande, plus la reine pond.',
   nurserie: 'Les œufs y deviennent larves puis fourmis : plus de bébés à la fois.',
   grenier: 'Garde la nourriture de la colonie et ce qu\'elle produit pour toi.',
-  caserne: 'Loge les soldats. Sans caserne, pas de soldats.',
+  caserne: 'Loge les soldats. Ils escortent la chasse et aident à rapporter plus d\'insectes.',
 };
 /** Seules ces salles peuvent être creusées (la salle de la reine existe dès le début). */
 export const BUILDABLE_ROOMS: RoomKind[] = ['nurserie', 'grenier', 'caserne'];
@@ -99,6 +99,8 @@ export const GATHER_SCOUT = 0.3;
 export const GATHER_WORKER = 0.03;
 /** Sans pistes (étape 2), la chasse autour de la fourmilière est limitée. */
 export const GATHER_CAP = 14;
+/** Chaque soldat escorte la chasse : la colonie rapporte 1 % de plus. */
+export const ESCORT_BONUS = 0.01;
 /** Ce que mange chaque fourmi par jour. */
 export const EAT_PER_ANT = 0.02;
 /** Prix d'un œuf en nourriture. */
@@ -174,7 +176,7 @@ export function queenLevel(a: Anthill): number {
 
 export function gatherPerDay(a: Anthill): number {
   const r = roleCounts(a);
-  return Math.min(GATHER_CAP, GATHER_SCOUT * r.eclaireuses + GATHER_WORKER * r.ouvrieres);
+  return Math.min(GATHER_CAP, GATHER_SCOUT * r.eclaireuses + GATHER_WORKER * r.ouvrieres) * (1 + ESCORT_BONUS * r.soldats);
 }
 
 export function eatPerDay(a: Anthill): number {

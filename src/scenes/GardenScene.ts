@@ -1,19 +1,22 @@
 import Phaser from 'phaser';
 import { ANT_SPECIES, buyAnthill, granaryCap, harvestAnthill, harvestable, queenLevel } from '../core/anthill';
 import { FAMILIES } from '../core/families';
-import { canExplore, finishExpedition, PLACE_IDS, PLACES, startExpedition } from '../core/expedition';
+import { canExplore, expeditionLabel, finishExpedition, PLACE_IDS, PLACES, startExpedition, startLegend } from '../core/expedition';
 import {
   buyColony, collectionBeauty, COLONIES, COLONY_MAX_LEVEL, colonyCapacity, colonyRate, coinsPerVisitor, emptyBox, harvest,
   trophyBeauty, upgradeColony, visitorsPerDay,
 } from '../core/garden';
-import { stage } from '../core/lifecycle';
+import { clueKnown, LEGENDS, legendChecks, legendFound, legendSpecies, matchesLegend } from '../core/legends';
+import { LEAGUES } from '../core/league';
+import { effectiveStats, stage } from '../core/lifecycle';
 import { PERSONALITIES, personalityOf } from '../core/personality';
 import { Rng } from '../core/rng';
-import type { ColonyId, GameState, Insect, Trophy } from '../core/types';
+import { randomGenome } from '../core/genetics';
+import { STAT_KEYS, type ColonyId, type GameState, type Insect, type Trophy } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState } from '../ui/store';
-import { button, insectPicture, label, panel, toast, topBar } from '../ui/widgets';
+import { button, fitText, insectPicture, label, panel, scrollable, toast, topBar } from '../ui/widgets';
 
 type Tab = 'colonies' | 'expeditions' | 'trophees' | 'visiteurs';
 const TABS: [Tab, string][] = [
@@ -23,7 +26,7 @@ const TABS: [Tab, string][] = [
   ['visiteurs', 'Visiteurs'],
 ];
 const FOOD_NAMES: Record<string, string> = {
-  pomme: 'pomme', seve: 'sève', grillon: 'grillon', mouche: 'mouche', vitamine: 'vitamine', miel: 'miel', proie: 'insecte mort',
+  pomme: 'pomme', seve: 'sève', ver: 'ver de farine', salade: 'salade', mouche: 'mouche', vitamine: 'vitamine', miel: 'miel', proie: 'insecte mort',
 };
 
 function duration(ms: number): string {
@@ -41,6 +44,8 @@ export class GardenScene extends Phaser.Scene {
   private pick = 0;
   private page = 0;
   private sinceDraw = 0;
+  /** Page des légendaires ouverte dans l'onglet Expéditions. */
+  private legends = false;
 
   constructor() {
     super('Garden');
@@ -48,6 +53,7 @@ export class GardenScene extends Phaser.Scene {
 
   create(): void {
     this.layer = null;
+    this.legends = false;
     this.refreshBar = topBar(this, 'Garden');
     const s = getState(this);
     if (s.expeditions?.some((e) => Date.now() >= e.endMs)) this.tab = 'expeditions';
@@ -57,7 +63,7 @@ export class GardenScene extends Phaser.Scene {
   update(_t: number, delta: number): void {
     // le temps des expéditions défile
     this.sinceDraw += delta;
-    if (this.tab === 'expeditions' && this.sinceDraw > 5000) this.draw();
+    if (this.tab === 'expeditions' && this.sinceDraw > 5000 && !this.input.activePointer.isDown) this.draw();
   }
 
   private run(f: (s: GameState) => GameState, ok?: string): void {
@@ -70,6 +76,7 @@ export class GardenScene extends Phaser.Scene {
 
   private draw(): void {
     this.sinceDraw = 0;
+    const keep = this.layer?.y ?? 0;
     this.layer?.destroy();
     const c = this.add.container(0, 0);
     this.layer = c;
@@ -79,12 +86,14 @@ export class GardenScene extends Phaser.Scene {
       c.add(button(this, 51 + k * 96, y0, name, () => {
         this.tab = t;
         this.page = 0;
+        this.legends = false;
+        if (this.layer) this.layer.y = 0;
         this.draw();
       }, { w: 90, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 13 }));
     });
     const y = y0 + 36;
     if (this.tab === 'colonies') this.drawColonies(c, y);
-    else if (this.tab === 'expeditions') this.drawExpeditions(c, y);
+    else if (this.tab === 'expeditions') scrollable(this, c, this.legends ? this.drawLegends(c, y) : this.drawExpeditions(c, y), keep);
     else if (this.tab === 'trophees') this.drawTrophies(c, y);
     else this.drawVisitors(c, y);
   }
@@ -160,20 +169,20 @@ export class GardenScene extends Phaser.Scene {
     return s.insects.filter((i) => i.alive && stage(i, FAMILIES[i.family]) === 'adulte' && !i.awayUntilMs);
   }
 
-  private drawExpeditions(c: Phaser.GameObjects.Container, y: number): void {
+  private drawExpeditions(c: Phaser.GameObjects.Container, y: number): number {
     const s = getState(this);
     const now = Date.now();
     const away = s.expeditions ?? [];
     if (away.length) {
       c.add(label(this, 16, y, 'En route', { size: 15, bold: true }));
       y += 26;
-      for (const e of away.slice(0, 4)) {
+      for (const e of away) {
         const insect = s.insects.find((i) => i.id === e.insectId);
         if (!insect) continue;
         const back = now >= e.endMs;
         c.add(panel(this, 12, y, GAME_WIDTH - 24, 60));
         insectPicture(this, c, insect, 44, y + 30, 46);
-        c.add(label(this, 78, y + 10, `${insect.name} · ${PLACES[e.place].label}`, { size: 14, bold: true, width: 190 }));
+        c.add(label(this, 78, y + 10, `${insect.name} · ${expeditionLabel(e, insect)}`, { size: 14, bold: true, width: 190 }));
         c.add(label(this, 78, y + 32, back ? 'Rentré ! Il t\'attend.' : `Retour dans ${duration(e.endMs - now)}`, { size: 13, color: back ? COLORS.accentText : COLORS.muted }));
         c.add(button(this, 318, y + 30, back ? 'Butin' : '…', () => {
           let text = '';
@@ -198,7 +207,7 @@ export class GardenScene extends Phaser.Scene {
     y += 40;
     if (!list.length) {
       c.add(label(this, 16, y, 'Aucun adulte disponible.', { size: 15 }));
-      return;
+      return this.legendRow(c, y + 34);
     }
     this.pick = ((this.pick % list.length) + list.length) % list.length;
     const me = list[this.pick];
@@ -218,7 +227,7 @@ export class GardenScene extends Phaser.Scene {
         const p = PLACES[id];
         c.add(button(this, 102 + (k % 2) * 188, y + 28 + Math.floor(k / 2) * 62, `${p.label} · ${duration(p.minutes * 60_000)}`, () => this.run((x) => startExpedition(x, me.id, id, Date.now()), `${me.name} part vers : ${p.label.toLowerCase()} !`), { w: 178, h: 54, disabled: !check.ok, fontSize: 14 }));
       });
-      return;
+      return this.legendRow(c, y + 124);
     }
     for (const id of PLACE_IDS) {
       const p = PLACES[id];
@@ -228,6 +237,62 @@ export class GardenScene extends Phaser.Scene {
       c.add(button(this, 322, y + 35, 'Partir', () => this.run((x) => startExpedition(x, me.id, id, Date.now()), `${me.name} part vers : ${p.label.toLowerCase()} !`), { w: 84, disabled: !check.ok }));
       y += 76;
     }
+    return this.legendRow(c, y);
+  }
+
+  /** L'entrée vers la page des légendaires. */
+  private legendRow(c: Phaser.GameObjects.Container, y: number): number {
+    const s = getState(this);
+    const found = LEGENDS.filter((l) => legendFound(s, l)).length;
+    c.add(panel(this, 12, y, GAME_WIDTH - 24, 64, COLORS.panelLight));
+    c.add(label(this, 26, y + 10, `Les légendaires · ${found} sur ${LEGENDS.length}`, { size: 15, bold: true, color: COLORS.warmText }));
+    c.add(label(this, 26, y + 34, 'Chaque champion battu donne un indice.', { size: 12, color: COLORS.muted, width: 250 }));
+    c.add(button(this, 322, y + 32, 'Voir', () => this.showLegends(true), { w: 84, color: COLORS.warm }));
+    return y + 70;
+  }
+
+  private showLegends(open: boolean): void {
+    this.legends = open;
+    if (this.layer) this.layer.y = 0;
+    this.draw();
+  }
+
+  /** Les cinq légendaires : l'indice, puis l'insecte à envoyer. */
+  private drawLegends(c: Phaser.GameObjects.Container, y: number): number {
+    const s = getState(this);
+    const now = Date.now();
+    c.add(label(this, 16, y + 2, 'Les légendaires', { serif: true, size: 22 }));
+    c.add(button(this, 322, y + 14, 'Retour', () => this.showLegends(false), { w: 104, color: COLORS.panelLight, textColor: COLORS.text }));
+    y += 44;
+    c.add(label(this, 16, y, 'Fais naître l\'insecte de l\'indice, puis envoie-le chercher l\'œuf. Le voyage dure 4 h, même jeu fermé, sans risque.', { size: 13, color: COLORS.mutedOnBg, width: 358 }));
+    y += 44;
+    LEGENDS.forEach((l, k) => {
+      const sp = legendSpecies(l);
+      const known = clueKnown(s, k);
+      const found = legendFound(s, l);
+      const strength = (i: Insect) => STAT_KEYS.reduce((n, q) => n + effectiveStats(i, FAMILIES[i.family])[q], 0);
+      const mine = s.insects.filter((i) => i.alive && matchesLegend(l, i));
+      const away = mine.find((i) => s.expeditions?.some((e) => e.legend && e.insectId === i.id));
+      const ready = mine.filter((i) => canExplore(s, i, now).ok).sort((a, b) => strength(b) - strength(a))[0];
+      const check = mine[0] && canExplore(s, mine[0], now);
+      const blocked = check && !check.ok ? `${mine[0].name} : ${check.reason.toLowerCase()}.` : '';
+      const h = known ? 112 : 78;
+      c.add(panel(this, 12, y, GAME_WIDTH - 24, h));
+      const picture = { family: l.family, genome: randomGenome(FAMILIES[l.family], new Rng(7), { species: l.species }), ageDays: 99 } as Insect;
+      insectPicture(this, c, picture, 54, y + h / 2, known ? 66 : 54, !found);
+      c.add(fitText(label(this, 98, y + 10, found ? `✓ ${sp.label}` : known ? sp.label : '? ? ?', { size: 15, bold: true, color: found ? COLORS.accentText : COLORS.text }), 268));
+      if (!known) {
+        c.add(label(this, 98, y + 34, `Bats ${LEAGUES[k].champion.name}, champion de la ligue ${k + 1}, pour avoir l'indice.`, { size: 12, color: COLORS.muted, width: 268 }));
+      } else {
+        c.add(label(this, 98, y + 32, l.clue, { size: 12, color: COLORS.muted, width: 268 }));
+        const best = s.insects.filter((i) => i.alive && i.family === l.family).map((i) => ({ i, n: legendChecks(l, i).filter((x) => x.ok).length })).sort((a, b) => b.n - a.n)[0];
+        const state = away ? `${away.name} est parti : ${l.place.toLowerCase()}.` : ready ? `${ready.name} peut partir.` : mine.length ? blocked : best?.n ? `${best.i.name} a déjà un des deux caractères.` : 'Personne ne lui ressemble encore.';
+        c.add(label(this, 98, y + 66, state, { size: 12, color: ready || away ? COLORS.accentText : COLORS.muted, width: 160 }));
+        c.add(button(this, 316, y + 82, away ? 'En route' : 'Envoyer', () => this.run((x) => startLegend(x, ready.id, Date.now()), `${ready.name} part vers : ${l.place.toLowerCase()} !`), { w: 96, disabled: !ready || !!away, color: COLORS.warm }));
+      }
+      y += h + 8;
+    });
+    return y;
   }
 
   private showLoot(text: string): void {
@@ -235,7 +300,7 @@ export class GardenScene extends Phaser.Scene {
     c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive());
     c.add(panel(this, 30, 280, GAME_WIDTH - 60, 250));
     c.add(label(this, 50, 300, 'Retour d\'expédition', { serif: true, size: 22 }));
-    const pretty = Object.entries(FOOD_NAMES).reduce((t, [k, v]) => t.replace(new RegExp(`(\\d+) ${k}\\b`, 'g'), `$1 ${v}`), text);
+    const pretty = Object.entries(FOOD_NAMES).reduce((t, [k, v]) => t.replace(new RegExp(`(\\d+) ${k}\\b`, 'g'), (_m, n: string) => `${n} ${+n > 1 ? v.replace(/(\S+)/, '$1s').replace(' mort', ' morts') : v}`), text);
     c.add(label(this, 50, 344, pretty, { size: 15, width: GAME_WIDTH - 100 }));
     c.add(button(this, GAME_WIDTH / 2, 490, 'Super !', () => c.destroy(), { w: 160 }));
   }

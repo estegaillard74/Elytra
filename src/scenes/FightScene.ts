@@ -4,7 +4,7 @@ import { CHEER_DAMAGE, hasFriendNearby } from '../core/affinity';
 import { ACTION_LABELS, applyFightResult, availableActions, makeFighter, resolveTurn, startFight, STYLES, withStyle, type FightAction, type Fighter } from '../core/fight';
 import { HEAT_DAMAGE, hasPower, HOT_ENCLOSURE, TALENT_LABELS } from '../core/powers';
 import { enclosureOf, heat } from '../core/enclosure';
-import { applyTeamResult, LEAGUES, leagueWins, markCompeted, recordWin, WINS_FOR_CHAMPION, type Opponent } from '../core/league';
+import { applyEndless, applyTeamResult, arenaOf, ENDLESS, endlessFoe, LEAGUES, leagueWins, markCompeted, recordWin, WINS_FOR_CHAMPION, type Opponent } from '../core/league';
 import { speciesOf } from '../core/genetics';
 import type { GameState, Insect } from '../core/types';
 import { Rng } from '../core/rng';
@@ -13,6 +13,8 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState } from '../ui/store';
 import { playCue } from '../ui/sound';
 import { button, label, panel, toast } from '../ui/widgets';
+import { LEGENDS } from '../core/legends';
+import { TECHNIQUES, techniqueOf } from '../core/techniques';
 import type { FightMatch } from './ArenaScene';
 
 const ACTIONS: FightAction[] = ['attaquer', 'esquiver', 'defendre', 'talent'];
@@ -138,7 +140,7 @@ export class FightScene extends Phaser.Scene {
     this.dynamic = c;
     const { team, foes } = this.match;
     this.heading.setText(`Combat · ${this.enemy.name}`);
-    this.info.setText(foes.length > 1 ? `Adversaire ${Math.min(this.theirs + 1, foes.length)} sur ${foes.length}${team.length > 1 ? ` · ton équipe : ${team.length - this.mine} debout` : ''}` : `Gain : ${this.match.reward} pièces`);
+    this.info.setText(this.match.kind === 'endless' ? `Battus : ${this.theirs} · ton équipe : ${team.length - this.mine} debout` : foes.length > 1 ? `Adversaire ${Math.min(this.theirs + 1, foes.length)} sur ${foes.length}${team.length > 1 ? ` · ton équipe : ${team.length - this.mine} debout` : ''}` : `Gain : ${this.match.reward} pièces`);
     this.hpBar(c, this.enemy, 76, false);
     this.hpBar(c, this.player, PLAYER_BAR_Y, true);
     c.add(panel(this, 12, LOG_Y, GAME_WIDTH - 24, 64));
@@ -146,19 +148,23 @@ export class FightScene extends Phaser.Scene {
     if (this.over || this.pause) return;
     this.warning(c);
     const allowed = availableActions(this.player);
-    ACTIONS.forEach((a, k) => {
+    // un insecte qui a appris une technique a un cinquième bouton, une fois par combat
+    const learned = this.myInsect().technique;
+    const actions: FightAction[] = learned ? [...ACTIONS, 'technique'] : ACTIONS;
+    const step = learned ? 76 : 95;
+    actions.forEach((a, k) => {
       const ready = allowed.includes(a);
-      const text = a === 'talent' && !ready && this.player.talentCooldown > 0 ? `Talent (${this.player.talentCooldown})` : ACTION_LABELS[a];
-      c.add(button(this, 52 + k * 95, BUTTONS_Y, text, () => this.turn(a), {
-        w: 88,
+      const text = a === 'talent' && !ready && this.player.talentCooldown > 0 ? `Talent (${this.player.talentCooldown})` : a === 'technique' ? (ready ? techniqueOf(learned!).label : 'Déjà utilisé') : ACTION_LABELS[a];
+      c.add(button(this, GAME_WIDTH / 2 + (k - (actions.length - 1) / 2) * step, BUTTONS_Y, text, () => this.turn(a), {
+        w: learned ? 72 : 88,
         h: 56,
-        fontSize: 14,
+        fontSize: learned ? 13 : 14,
         disabled: !ready,
-        color: a === 'talent' ? COLORS.warm : COLORS.accent,
+        color: a === 'talent' || a === 'technique' ? COLORS.warm : COLORS.accent,
         textColor: a === 'talent' ? '#1C1208' : '#0B1A17',
       }));
     });
-    const talent = this.player.talent ? TALENT_LABELS[this.player.talent] : 'Pas de talent : il lui faudrait des cornes';
+    const talent = this.player.technique ? `${techniqueOf(this.player.technique).label} : ${techniqueOf(this.player.technique).text}` : this.player.talent ? TALENT_LABELS[this.player.talent] : 'Pas de talent : il lui faudrait des cornes';
     c.add(label(this, GAME_WIDTH / 2, TALENT_Y, talent, { size: 12, color: COLORS.mutedOnBg, align: 'center' }).setOrigin(0.5, 0));
   }
 
@@ -201,13 +207,17 @@ export class FightScene extends Phaser.Scene {
 
   /** Un insecte est à terre : le suivant de son équipe entre, ou le combat est fini. */
   private next(won: boolean): void {
-    if (won) this.theirs += 1;
-    else this.fallen.push(this.match.team[this.mine++]);
+    if (won) {
+      this.theirs += 1;
+      // sans fin : il y a toujours un adversaire de plus
+      if (this.match.kind === 'endless') this.match.foes.push(endlessFoe(this.theirs, this.match.seed!));
+    } else this.fallen.push(this.match.team[this.mine++]);
     if (this.theirs >= this.match.foes.length) return this.end(true);
     if (this.mine >= this.match.team.length) return this.end(false);
     this.pause = true;
     this.time.delayedCall(900, () => {
       this.pause = false;
+      if (won && this.match.kind === 'endless') this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * ENDLESS.heal));
       if (won) this.enemy = this.enterFoe(this.match.foes[this.theirs]);
       else this.player = this.enter(this.myInsect());
       if (won) this.log.push(`${this.enemy.name} entre à son tour. ${STYLES[this.match.foes[this.theirs].style].text}`);
@@ -220,19 +230,23 @@ export class FightScene extends Phaser.Scene {
     this.over = true;
     const { kind, league, team, foes, reward } = this.match;
     const first = this.firstWin();
+    const record = kind === 'endless' && this.theirs > (arenaOf(getState(this)).best ?? 0);
     act(this, (s) => {
+      if (kind === 'endless') return applyEndless(s, team, this.theirs);
       const after = team.length > 1 ? applyTeamResult(s, team, this.fallen, won, reward) : applyFightResult(s, team[0], won, reward);
       return won ? recordWin(after, kind, league, foes[0].insect.name) : after;
     }, (m) => toast(this, m));
-    if (!won) playCue('defaite');
+    if (!won && !record) playCue('defaite');
     const c = this.add.container(0, 0).setDepth(100);
     c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
-    const y0 = GAME_HEIGHT / 2 - 145;
-    c.add(panel(this, 30, y0, GAME_WIDTH - 60, 290));
-    const title = !won ? 'Défaite' : kind === 'final' ? 'Tu es le champion !' : kind === 'champion' ? 'Champion battu !' : 'Victoire !';
-    c.add(label(this, 50, y0 + 20, title, { serif: true, size: 28, color: won ? COLORS.warmText : COLORS.dangerText }));
-    c.add(label(this, 50, y0 + 70, (won ? this.winLines(first) : this.lossLines()).join('\n'), { size: 16, width: 290 }));
-    c.add(button(this, GAME_WIDTH / 2, y0 + 250, 'Retour à l\'arène', () => this.scene.start('Arena'), { w: 220 }));
+    const text = label(this, 50, 0, (kind === 'endless' ? this.endlessLines(record) : won ? this.winLines(first) : this.lossLines()).join('\n'), { size: 16, width: 290 });
+    const h = Math.max(290, text.height + 150);
+    const y0 = GAME_HEIGHT / 2 - h / 2;
+    c.add(panel(this, 30, y0, GAME_WIDTH - 60, h));
+    const title = kind === 'endless' ? (record ? 'Nouveau record !' : 'Fin du tournoi') : !won ? 'Défaite' : kind === 'final' ? 'Tu es le champion !' : kind === 'champion' ? 'Champion battu !' : 'Victoire !';
+    c.add(label(this, 50, y0 + 20, title, { serif: true, size: 28, color: won || record ? COLORS.warmText : kind === 'endless' ? COLORS.text : COLORS.dangerText }));
+    c.add(text.setY(y0 + 70));
+    c.add(button(this, GAME_WIDTH / 2, y0 + h - 40, 'Retour à l\'arène', () => this.scene.start('Arena'), { w: 220 }));
   }
 
   /** Première victoire contre ce champion (à lire avant de la noter). */
@@ -244,14 +258,25 @@ export class FightScene extends Phaser.Scene {
   private winLines(first: boolean): string[] {
     const { kind, league, reward, team } = this.match;
     const lines = [`+${reward} pièces`, team.length > 1 ? 'Un trophée pour chacun de ton équipe !' : 'Un trophée de plus !'];
-    if (kind === 'final' && first) lines.push('Tu as battu les cinq champions à la suite. Tu as fini la route des champions !');
+    if (kind === 'final' && first) lines.push('Tu as battu les cinq champions à la suite. Tu as fini la route des champions !', 'Le tournoi sans fin est ouvert.');
     if (kind === 'champion' && first) {
       const { family, species } = LEAGUES[league].gift;
       lines.push(`Il t'offre deux œufs : ${speciesOf(FAMILIES[family], { espece: [species, species] }).label}.`);
+      lines.push(`Il te confie un indice : ${LEGENDS[league].clue} (Jardin, Expéditions)`);
+      lines.push(`Nouvelle technique à apprendre : ${TECHNIQUES[league].label}.`);
       lines.push(league + 1 < LEAGUES.length ? `La ligue ${league + 2} · ${LEAGUES[league + 1].label} est ouverte !` : 'Le tournoi final est ouvert !');
     }
     if (kind === 'fight') lines.push(...championHint(getState(this), league));
     return lines;
+  }
+
+  private endlessLines(record: boolean): string[] {
+    const n = this.theirs;
+    return [
+      `${n} adversaire${n > 1 ? 's' : ''} battu${n > 1 ? 's' : ''} à la suite.`,
+      `+${n * ENDLESS.reward} pièces`,
+      record ? 'Un trophée pour chacun de ton équipe !' : `Ton record : ${arenaOf(getState(this)).best ?? 0}.`,
+    ];
   }
 
   private lossLines(): string[] {

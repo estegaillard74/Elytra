@@ -6,14 +6,16 @@ import { codexProgress } from '../core/codex';
 import { insectValue, reveal } from '../core/economy';
 import { FAMILIES, geneLoci, RARITY_LABELS } from '../core/families';
 import { canBreed, expressed, findAllele, previewOdds, speciesName, speciesOf } from '../core/genetics';
-import { effectiveStats, stage } from '../core/lifecycle';
+import { effectiveStats, stage, TRAINING_CAP } from '../core/lifecycle';
+import { knownTechniques, teach, techniqueOf } from '../core/techniques';
 import { tickOnline } from '../core/time';
 import { comfort, enclosureOf, inEnclosure, moveInsect } from '../core/enclosure';
 import { PERSONALITIES, personalityOf } from '../core/personality';
 import { friendsOf, INSEPARABLE } from '../core/affinity';
 import { backdropKey, backdropSvg, fallbackTones, HORIZON, liteSvg } from '../render/habitatBackdrop';
 import { openFurnish } from './furnish';
-import { STAT_KEYS, STAT_LABELS, type Enclosure, type FoodId, type GameState, type Insect, type StatKey } from '../core/types';
+import { STAT_KEYS, STAT_LABELS, type Enclosure, type FoodId, type GameState, type Insect, type StatKey, type TechniqueId } from '../core/types';
+import type { TrainRequest } from './TrainScene';
 import { ensureInsectTexture, insectImage, svgDataUrl } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, RES, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState, isTestMode, persist, RESUMED_EVENT, setState } from '../ui/store';
@@ -86,6 +88,10 @@ export class HabitatScene extends Phaser.Scene {
     this.drawTray();
     this.syncWorld();
     this.showAbsence();
+    // retour du dressage : on retrouve la fiche de l'insecte
+    const back = this.registry.get('sheet') as string | undefined;
+    this.registry.remove('sheet');
+    if (back) this.openSheet(back);
 
     const onResume = () => {
       this.refreshBar();
@@ -625,15 +631,66 @@ export class HabitatScene extends Phaser.Scene {
   }
 
   private trainPanel(c: Phaser.GameObjects.Container, insect: Insect, top: number): void {
-    c.add(label(this, 28, top + 180, 'Entraîner quelle qualité ? (une fois par jour, +1 à +3, jusqu\'à +20)', { size: 15, width: 330 }));
-    STAT_KEYS.forEach((key: StatKey, k) => {
-      c.add(
-        button(this, GAME_WIDTH / 2, top + 260 + k * 58, `${STAT_LABELS[key]} (+${insect.training[key]}/20)`, () => {
-          this.run((s) => doTrain(s, insect.id, key), insect.id);
-        }, { w: 260 }),
-      );
+    const s = getState(this);
+    const tired = insect.lastTrainingDay === Math.floor(s.day);
+    let y = top + 180;
+    const intro = label(this, 28, y, tired ? 'Il a déjà eu sa séance aujourd\'hui. Reviens demain !' : 'Une séance par jour. En jouant : 1 à 3 points. « Rapide » : 1 ou 2 points, sans jouer.', { size: 14, width: 330 });
+    c.add(intro);
+    y += 68;
+    STAT_KEYS.forEach((key: StatKey) => {
+      const off = tired || insect.training[key] >= TRAINING_CAP;
+      c.add(button(this, 138, y, `${STAT_LABELS[key]} (+${insect.training[key]}/${TRAINING_CAP})`, () => this.scene.start('Train', { insectId: insect.id, stat: key } satisfies TrainRequest), { w: 220, disabled: off }));
+      c.add(button(this, 308, y, 'Rapide', () => this.run((x) => doTrain(x, insect.id, key), insect.id), { w: 100, disabled: off, color: COLORS.panelLight, textColor: COLORS.text }));
+      y += 51;
     });
-    c.add(button(this, GAME_WIDTH / 2, top + 260 + 4 * 58 + 10, 'Retour', () => this.openSheet(insect.id), { w: 160, color: COLORS.panelLight, textColor: COLORS.text }));
+    const known = knownTechniques(s);
+    const learned = insect.technique ? techniqueOf(insect.technique) : null;
+    if (known.length) c.add(button(this, GAME_WIDTH / 2, y + 6, `Technique : ${learned ? learned.label : 'aucune'}`, () => this.openTechniques(insect.id), { w: 330, color: COLORS.warm }));
+    else c.add(label(this, 28, y - 16, 'Techniques : chaque champion battu t\'en apprend une.', { size: 14, bold: true, color: COLORS.warmText, width: 330 }));
+    c.add(button(this, GAME_WIDTH / 2, GAME_HEIGHT - 48, 'Retour', () => this.openSheet(insect.id), { w: 160, color: COLORS.panelLight, textColor: COLORS.text }));
+  }
+
+  /** Les techniques des champions battus : ce que fait chacune. */
+  private openTechniques(id: string): void {
+    const s = getState(this);
+    const insect = s.insects.find((i) => i.id === id);
+    const c = this.sheet;
+    if (!insect || !c) return;
+    const known = knownTechniques(s);
+    const h = 124 + known.length * 80;
+    const y0 = (GAME_HEIGHT - h) / 2;
+    const box = this.add.container(0, 0);
+    c.add(box);
+    box.add([this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive(), panel(this, 16, y0, GAME_WIDTH - 32, h)]);
+    box.add(label(this, 32, y0 + 14, 'Techniques de champion', { serif: true, size: 22 }));
+    known.forEach((t, k) => {
+      const y = y0 + 54 + k * 80;
+      box.add(label(this, 32, y, t.label, { size: 15, bold: true }));
+      box.add(label(this, 32, y + 22, t.text, { size: 13, color: COLORS.muted, width: 216 }));
+      const mine = insect.technique === t.id;
+      box.add(button(this, 308, y + 30, mine ? 'Apprise' : 'Choisir', () => {
+        box.destroy();
+        this.openTechnique(id, t.id);
+      }, { w: 100, disabled: mine, color: COLORS.warm }));
+    });
+    box.add(button(this, GAME_WIDTH / 2, y0 + h - 36, 'Fermer la liste', () => box.destroy(), { w: 170, color: COLORS.panelLight, textColor: COLORS.text }));
+  }
+
+  /** Avant d'apprendre une technique : ce qu'elle fait, et ce qu'elle remplace. */
+  private openTechnique(id: string, techniqueId: TechniqueId): void {
+    const insect = getState(this).insects.find((i) => i.id === id);
+    const c = this.sheet;
+    if (!insect || !c) return;
+    const t = techniqueOf(techniqueId);
+    const box = this.add.container(0, 0);
+    c.add(box);
+    const y0 = GAME_HEIGHT / 2 - 130;
+    box.add([this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive(), panel(this, 30, y0, GAME_WIDTH - 60, 260)]);
+    box.add(label(this, 50, y0 + 18, t.label, { serif: true, size: 24 }));
+    const forget = insect.technique ? `\nIl oubliera : ${techniqueOf(insect.technique).label}.` : '';
+    box.add(label(this, 50, y0 + 58, `${t.text}\nUne fois par combat. L'apprendre prend sa séance du jour.${forget}`, { size: 15, width: 290 }));
+    box.add(button(this, 122, y0 + 214, 'Annuler', () => box.destroy(), { w: 130, color: COLORS.panelLight, textColor: COLORS.text }));
+    box.add(button(this, 268, y0 + 214, 'Apprendre', () => this.run((s) => teach(s, id, techniqueId), id), { w: 130, color: COLORS.warm }));
   }
 
   private sellPanel(c: Phaser.GameObjects.Container, insect: Insect, top: number): void {

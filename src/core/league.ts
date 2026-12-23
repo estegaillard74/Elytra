@@ -1,5 +1,5 @@
-import { FAMILIES } from './families';
-import { applyFightResult, type FightStyle } from './fight';
+import { FAMILIES, FAMILY_IDS, speciesLocus } from './families';
+import { applyFightResult, STYLES, type FightStyle } from './fight';
 import { stage } from './lifecycle';
 import { Rng } from './rng';
 import { makeRandomInsect } from './state';
@@ -135,7 +135,16 @@ export const WINS_FOR_CHAMPION = 4;
 /** Part du gain quand on rebat un champion ou le tournoi final. */
 export const REMATCH = 0.25;
 
-export type MatchKind = 'race' | 'fight' | 'champion' | 'final';
+/** Tournoi sans fin, ouvert après le tournoi final : on tient le plus longtemps possible. */
+export const ENDLESS = {
+  label: 'Tournoi sans fin', team: 3, families: 3,
+  /** Niveau du premier adversaire, puis ce qu'il gagne à chaque victoire (points de vie compris). */
+  level: 70, step: 2, hp: 1, hpStep: 0.05,
+  /** Pièces par adversaire battu, et part de vie reprise entre deux adversaires. */
+  reward: 150, heal: 0.25,
+};
+
+export type MatchKind = 'race' | 'fight' | 'champion' | 'final' | 'endless';
 
 export function arenaOf(s: GameState): ArenaProgress {
   return s.arena ?? { wins: [], champions: 0, finals: 0 };
@@ -181,6 +190,37 @@ export function finalTeam(): Opponent[] {
   }));
 }
 
+const ENDLESS_NAMES = ['Rafale', 'Mastoc', 'Éclisse', 'Grondin', 'Pelote', 'Sabre', 'Tonnerre', 'Ombrelle', 'Rocaille', 'Vif-argent'];
+
+/** Le n-ième adversaire (à partir de 0) du tournoi sans fin, différent à chaque tournoi (`seed`). */
+export function endlessFoe(n: number, seed: number): Opponent {
+  const rng = new Rng((seed + n * 7919) >>> 0);
+  const family = rng.pick(FAMILY_IDS);
+  const species = rng.pick(speciesLocus(FAMILIES[family]).alleles).id;
+  const name = `${ENDLESS_NAMES[n % ENDLESS_NAMES.length]}${n >= ENDLESS_NAMES.length ? ` ${Math.floor(n / ENDLESS_NAMES.length) + 1}` : ''}`;
+  return {
+    insect: build({ name, family, species, level: Math.min(100, ENDLESS.level + ENDLESS.step * n) }, seed + n),
+    style: rng.pick(Object.keys(STYLES) as FightStyle[]),
+    hp: ENDLESS.hp + ENDLESS.hpStep * n,
+  };
+}
+
+export function endlessOpen(s: GameState): boolean {
+  return arenaOf(s).finals > 0;
+}
+
+/** Fin du tournoi sans fin : des pièces par adversaire battu, pas de blessure ; un trophée chacun pour un nouveau record. */
+export function applyEndless(s: GameState, ids: string[], beaten: number): GameState {
+  const out = structuredClone(s);
+  const a = (out.arena = structuredClone(arenaOf(s)));
+  out.money += beaten * ENDLESS.reward;
+  if (beaten > (a.best ?? 0)) {
+    a.best = beaten;
+    for (const i of out.insects) if (ids.includes(i.id)) i.trophies += 1;
+  }
+  return out;
+}
+
 /** Ligues ouvertes : la première, puis une de plus par champion battu. Le tournoi final après les cinq. */
 export function isOpen(s: GameState, league: number): boolean {
   return league <= arenaOf(s).champions;
@@ -205,6 +245,7 @@ export function canChallenge(s: GameState, league: number): boolean {
 /** Gain d'une épreuve : un champion déjà battu rapporte moins. */
 export function matchReward(s: GameState, kind: MatchKind, league: number): number {
   const a = arenaOf(s);
+  if (kind === 'endless') return ENDLESS.reward;
   if (kind === 'final') return Math.round(FINAL.reward * (a.finals > 0 ? REMATCH : 1));
   const l = LEAGUES[league];
   if (kind === 'champion') return Math.round(l.championReward * (league < a.champions ? REMATCH : 1));
@@ -214,6 +255,7 @@ export function matchReward(s: GameState, kind: MatchKind, league: number): numb
 /** Ce qu'il faut pour un combat : le nombre d'insectes et de familles. */
 export function teamRule(kind: MatchKind, league: number): { size: number; families: number } {
   if (kind === 'final') return { size: FINAL.team, families: FINAL.families };
+  if (kind === 'endless') return { size: ENDLESS.team, families: ENDLESS.families };
   if (kind === 'champion') return { size: LEAGUES[league].team, families: LEAGUES[league].families };
   return { size: 1, families: 1 };
 }

@@ -3,6 +3,7 @@ import { lifespanFactor } from './powers';
 import { EGG_DAYS, adultAgeDays, clamp, expressed } from './genetics';
 import { needRates, personalityOf, trainingBonus } from './personality';
 import type { Rng } from './rng';
+import type { DrillScore } from './training';
 import { STAT_KEYS, type Family, type FoodId, type Insect, type Needs, type StatKey, type Stats } from './types';
 
 export type Stage = 'oeuf' | 'larve' | 'adulte';
@@ -126,11 +127,13 @@ export function feed(insect: Insect, food: FoodId): Insect {
   return out;
 }
 
-export function train(insect: Insect, stat: StatKey, today: number, rng: Rng): Insect {
+/** Une séance par jour : le résultat du mini-jeu (1 à 3 points), ou 1 à 2 points au hasard pour un entraînement rapide. */
+export function train(insect: Insect, stat: StatKey, today: number, rng: Rng, score?: DrillScore): Insect {
   if (stage(insect, FAMILIES[insect.family]) !== 'adulte') throw new Error('Seuls les adultes s\'entraînent');
+  if (insect.awayUntilMs) throw new Error('Il est en expédition');
   if (insect.lastTrainingDay === today) throw new Error('Déjà entraîné aujourd\'hui');
   if (insect.training[stat] >= TRAINING_CAP) throw new Error('Entraînement au maximum');
-  const gain = Math.max(1, rng.int(1, 3) + trainingBonus(personalityOf(insect)));
+  const gain = Math.max(1, (score ?? rng.int(1, 2)) + trainingBonus(personalityOf(insect)));
   return {
     ...insect,
     training: { ...insect.training, [stat]: Math.min(TRAINING_CAP, insect.training[stat] + gain) },
