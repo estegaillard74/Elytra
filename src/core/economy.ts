@@ -68,12 +68,20 @@ export function pickSpecies(family: FamilyId, rng: Rng, weights: [Rarity, number
   return rng.pick(pool.length ? pool : all.filter((x) => x.rarity === 'commune')).id;
 }
 
-/** Prix de revente, calculé sur les vraies statistiques, même cachées. */
+/** Valeur d'un insecte, calculée sur les vraies statistiques, même cachées. */
 export function insectValue(insect: Insect, family: Family): number {
   const st = effectiveStats(insect, family);
   const sum = STAT_KEYS.reduce((acc, k) => acc + st[k], 0);
   const mutants = Object.values(expressed(family, insect.genome)).filter((a) => a.mutant).length;
   return Math.floor(40 + sum / 2 + 50 * mutants + 20 * insect.trophies + RARITY_VALUE[rarityOf(insect)]);
+}
+
+/** Part de sa valeur qu'on touche en vendant un insecte. */
+export const RESALE = 0.4;
+
+/** Ce que rapporte une vente. Acheter coûte toujours plus cher : le vendeur, lui, demande la valeur entière. */
+export function salePrice(insect: Insect): number {
+  return Math.floor(insectValue(insect, FAMILIES[insect.family]) * RESALE);
 }
 
 /** Les insectes de la boutique : toujours visibles, stables pendant une journée. */
@@ -159,7 +167,7 @@ export function sell(s: GameState, insectId: string): GameState {
   if (insect.awayUntilMs) throw new Error('Il est en expédition');
   if (stage(insect, FAMILIES[insect.family]) !== 'adulte') throw new Error('Trop jeune pour être vendu');
   if (insect.statsHidden) throw new Error('Révèle ses statistiques avant de le vendre');
-  out.money += insectValue(insect, FAMILIES[insect.family]);
+  out.money += salePrice(insect);
   out.insects = out.insects.filter((i) => i.id !== insectId);
   return out;
 }

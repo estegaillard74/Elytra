@@ -1,4 +1,4 @@
-import { insectValue, unlockedFamilies } from './economy';
+import { salePrice, unlockedFamilies } from './economy';
 import { FAMILIES, geneLoci } from './families';
 import { expressed, findAllele } from './genetics';
 import { stage } from './lifecycle';
@@ -9,7 +9,7 @@ import type { FamilyId, GameState, Insect, Locus, Order } from './types';
 /** Trois commandes de clients affichées ; aucune ne presse, aucune ne punit. */
 export const ORDER_COUNT = 3;
 /** Un client paie toujours plus que la vente normale. */
-export const ORDER_FACTOR = 1.5;
+export const ORDER_FACTOR = 2;
 const RARE_NEED_CHANCE = 0.25;
 
 const CLIENTS = [
@@ -24,7 +24,7 @@ function locusOf(family: FamilyId, id: string): Locus {
 /** Prime d'un caractère : plus il est dur à montrer, plus elle est grosse. */
 function bonusOf(family: FamilyId, [locusId, alleleId]: [string, string]): number {
   const a = findAllele(locusOf(family, locusId), alleleId);
-  return a.mutant ? 180 : a.dominance > 1 ? 20 : 50;
+  return a.mutant ? 90 : a.dominance > 1 ? 10 : 25;
 }
 
 /** Une nouvelle commande : deux caractères d'une famille que le joueur peut élever. */
@@ -69,7 +69,7 @@ export function fitsOrder(o: Order, insect: Insect): boolean {
 }
 
 export function orderPay(o: Order, insect: Insect): number {
-  return Math.round(insectValue(insect, FAMILIES[insect.family]) * ORDER_FACTOR) + o.bonus;
+  return Math.round(salePrice(insect) * ORDER_FACTOR) + o.bonus;
 }
 
 function remove(s: GameState, orderId: string): { out: GameState; order: Order } {

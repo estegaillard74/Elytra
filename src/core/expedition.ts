@@ -23,10 +23,10 @@ export interface Place {
 }
 
 export const PLACES: Record<ExpeditionPlace, Place> = {
-  prairie: { id: 'prairie', label: 'Prairie', minutes: 30, coins: [15, 35], foods: ['pomme', 'ver', 'salade'], egg: 0.01, stat: 'vitesse', text: 'Tout près. Pommes, salade, vers de farine et quelques pièces.' },
-  foret: { id: 'foret', label: 'Forêt', minutes: 60, coins: [30, 70], foods: ['seve', 'miel', 'mouche'], egg: 0.02, stat: 'agilite', text: 'Sève et miel sauvage. Parfois un œuf caché sous l\'écorce.' },
-  mare: { id: 'mare', label: 'Mare', minutes: 120, coins: [60, 120], foods: ['mouche', 'proie', 'vitamine'], egg: 0.04, stat: 'endurance', text: 'Loin et humide : de quoi nourrir les mantes, et des vitamines.' },
-  montagne: { id: 'montagne', label: 'Montagne', minutes: 240, coins: [120, 260], foods: ['vitamine', 'miel', 'proie'], egg: 0.06, stat: 'force', text: 'La grande aventure : beaucoup de pièces, et parfois un œuf rare.' },
+  prairie: { id: 'prairie', label: 'Prairie', minutes: 30, coins: [8, 18], foods: ['pomme', 'ver', 'salade'], egg: 0.01, stat: 'vitesse', text: 'Tout près. Pommes, salade, vers de farine et quelques pièces.' },
+  foret: { id: 'foret', label: 'Forêt', minutes: 60, coins: [15, 35], foods: ['seve', 'miel', 'mouche'], egg: 0.02, stat: 'agilite', text: 'Sève et miel sauvage. Parfois un œuf caché sous l\'écorce.' },
+  mare: { id: 'mare', label: 'Mare', minutes: 120, coins: [30, 60], foods: ['mouche', 'proie', 'vitamine'], egg: 0.04, stat: 'endurance', text: 'Loin et humide : de quoi nourrir les mantes, et des vitamines.' },
+  montagne: { id: 'montagne', label: 'Montagne', minutes: 240, coins: [60, 130], foods: ['vitamine', 'miel', 'proie'], egg: 0.06, stat: 'force', text: 'La grande aventure : beaucoup de pièces, et parfois un œuf rare.' },
 };
 
 export const PLACE_IDS = Object.keys(PLACES) as ExpeditionPlace[];

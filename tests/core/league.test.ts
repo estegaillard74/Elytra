@@ -17,8 +17,8 @@ describe('ligue 1', () => {
       }
     }
     expect(leagueOpponents(s)).toEqual(a);
-    expect(LEAGUE1.raceReward).toBe(60);
-    expect(LEAGUE1.fightReward).toBe(80);
+    expect(LEAGUE1.raceReward).toBe(40);
+    expect(LEAGUE1.fightReward).toBe(50);
   });
   it('course : victoire = trophée + gain ; défaite = rien de perdu, pas de blessure', () => {
     const s = newGame(1, 0);

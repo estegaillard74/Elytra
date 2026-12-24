@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buy, claimGift, insectValue, mantisGift, reveal, rollVendor, sell, shopInsects, SHOP_ITEMS } from '../../src/core/economy';
+import { buy, claimGift, insectValue, salePrice, mantisGift, reveal, rollVendor, sell, shopInsects, SHOP_ITEMS } from '../../src/core/economy';
 import { FAMILIES } from '../../src/core/families';
 import { Rng } from '../../src/core/rng';
 import { newGame } from '../../src/core/state';
@@ -119,7 +119,9 @@ describe('loupe et vente', () => {
     const s = newGame(1, 0);
     const i = s.insects[0];
     const after = sell(s, i.id);
-    expect(after.money).toBe(500 + insectValue(i, FAMILIES.scarabee));
+    expect(after.money).toBe(500 + salePrice(i));
+    // vendre rapporte bien moins que la valeur : racheter pour revendre ne fait rien gagner
+    expect(salePrice(i)).toBeLessThan(insectValue(i, FAMILIES.scarabee) * 0.6);
     expect(after.insects).toHaveLength(1);
   });
 });

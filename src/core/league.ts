@@ -5,7 +5,7 @@ import { Rng } from './rng';
 import { makeRandomInsect } from './state';
 import { STAT_KEYS, type ArenaProgress, type FamilyId, type GameState, type Insect } from './types';
 
-export const LEAGUE1 = { raceReward: 60, fightReward: 80, minStat: 25, maxStat: 45, minHealth: 30 };
+export const LEAGUE1 = { raceReward: 40, fightReward: 50, minStat: 25, maxStat: 45, minHealth: 30 };
 
 const RACE_NAMES = ['Brindille', 'Comète', 'Fusée des talus'];
 const FIGHT_NAMES = ['Caillou', 'Grand Rouge', 'Mâchoire'];
@@ -80,7 +80,7 @@ const foe = (name: string, family: FamilyId, species: string, level: number, sty
 
 export const LEAGUES: League[] = [
   {
-    id: 'bocal', label: 'Bocal', raceReward: LEAGUE1.raceReward, fightReward: LEAGUE1.fightReward, championReward: 300, hp: 1,
+    id: 'bocal', label: 'Bocal', raceReward: LEAGUE1.raceReward, fightReward: LEAGUE1.fightReward, championReward: 250, hp: 1,
     champion: { name: 'Vieux Chêne', family: 'scarabee', species: 'rhino', level: 46, style: 'prudent' },
     mates: [], team: 1, families: 1,
     gift: { family: 'scarabee', species: 'cerfVolant' },
@@ -88,7 +88,7 @@ export const LEAGUES: League[] = [
     race: [], fight: [],
   },
   {
-    id: 'terrarium', label: 'Terrarium', raceReward: 90, fightReward: 120, championReward: 600, hp: 1.1,
+    id: 'terrarium', label: 'Terrarium', raceReward: 60, fightReward: 75, championReward: 500, hp: 1.1,
     ai: { chance: 0.8, power: 0.7 },
     champion: { name: 'Dame Soie', family: 'araignee', species: 'mygaleRose', level: 62, style: 'ruse' },
     mates: [], team: 1, families: 1,
@@ -97,7 +97,7 @@ export const LEAGUES: League[] = [
     fight: [foe('Velue', 'araignee', 'loup', 46, 'equilibre'), foe('Pince-fer', 'scorpion', 'bleu', 51, 'prudent'), foe('Gros Rhino', 'scarabee', 'rhino', 56, 'brutal')],
   },
   {
-    id: 'serre', label: 'Serre', raceReward: 130, fightReward: 170, championReward: 1000, hp: 1.2,
+    id: 'serre', label: 'Serre', raceReward: 85, fightReward: 110, championReward: 800, hp: 1.2,
     ai: { chance: 0.9, power: 0.8 },
     champion: { name: 'Reine Ressort', family: 'sauteur', species: 'courtiliere', level: 72, style: 'vif' },
     mates: [foe('Bourdine', 'araignee', 'fleur', 64, 'ruse'), foe('Lierre', 'mante', 'feuilleMorte', 67, 'equilibre')],
@@ -107,7 +107,7 @@ export const LEAGUES: League[] = [
     fight: [foe('Fumerolle', 'scarabee', 'bombardier', 57, 'ruse'), foe('Ronce', 'mante', 'geante', 62, 'brutal'), foe('Cisaille', 'scarabee', 'cerfVolant', 67, 'equilibre')],
   },
   {
-    id: 'mare', label: 'Mare', raceReward: 180, fightReward: 230, championReward: 1600, hp: 1.25,
+    id: 'mare', label: 'Mare', raceReward: 115, fightReward: 145, championReward: 1200, hp: 1.25,
     ai: { chance: 1, power: 0.9 },
     champion: { name: 'Lame d\'Eau', family: 'mante', species: 'licorne', level: 82, style: 'brutal' },
     mates: [foe('Roseau', 'sauteur', 'feuille', 74, 'vif'), foe('Vase', 'scorpion', 'empereur', 77, 'prudent')],
@@ -117,7 +117,7 @@ export const LEAGUES: League[] = [
     fight: [foe('Croque-boue', 'sauteur', 'courtiliere', 68, 'brutal'), foe('Ombre bleue', 'araignee', 'mygaleBleue', 73, 'ruse'), foe('Yeux d\'or', 'mante', 'ocelles', 78, 'vif')],
   },
   {
-    id: 'montagne', label: 'Montagne', raceReward: 240, fightReward: 300, championReward: 2500, hp: 1.3,
+    id: 'montagne', label: 'Montagne', raceReward: 150, fightReward: 190, championReward: 1800, hp: 1.3,
     ai: { chance: 1, power: 1 },
     champion: { name: 'Roi des Cimes', family: 'scorpion', species: 'queueFeu', level: 94, style: 'ruse' },
     mates: [foe('Avalanche', 'scarabee', 'hercule', 86, 'brutal'), foe('Brume', 'araignee', 'veuve', 88, 'ruse')],
@@ -129,10 +129,10 @@ export const LEAGUES: League[] = [
 ];
 
 /** Tournoi final : les cinq champions à la suite, sans repos, avec la même équipe. */
-export const FINAL = { label: 'Tournoi final', team: 3, families: 3, reward: 5000, level: 80, hp: 1.3 };
+export const FINAL = { label: 'Tournoi final', team: 3, families: 3, reward: 2500, level: 80, hp: 1.3 };
 /** Épreuves à gagner dans une ligue (sur six) pour pouvoir défier son champion. */
 export const WINS_FOR_CHAMPION = 4;
-/** Part du gain quand on rebat un champion ou le tournoi final. */
+/** Part du gain quand on rebat un adversaire, un champion ou le tournoi final. */
 export const REMATCH = 0.25;
 
 /** Tournoi sans fin, ouvert après le tournoi final : on tient le plus longtemps possible. */
@@ -141,7 +141,7 @@ export const ENDLESS = {
   /** Niveau du premier adversaire, puis ce qu'il gagne à chaque victoire (points de vie compris). */
   level: 70, step: 2, hp: 1, hpStep: 0.05,
   /** Pièces par adversaire battu, et part de vie reprise entre deux adversaires. */
-  reward: 150, heal: 0.25,
+  reward: 40, heal: 0.25,
 };
 
 export type MatchKind = 'race' | 'fight' | 'champion' | 'final' | 'endless';
@@ -242,14 +242,14 @@ export function canChallenge(s: GameState, league: number): boolean {
   return isOpen(s, league) && (league < arenaOf(s).champions || leagueWins(s, league) >= WINS_FOR_CHAMPION);
 }
 
-/** Gain d'une épreuve : un champion déjà battu rapporte moins. */
-export function matchReward(s: GameState, kind: MatchKind, league: number): number {
+/** Gain d'une épreuve : un adversaire (`name`) ou un champion déjà battu rapporte moins. */
+export function matchReward(s: GameState, kind: MatchKind, league: number, name?: string): number {
   const a = arenaOf(s);
   if (kind === 'endless') return ENDLESS.reward;
   if (kind === 'final') return Math.round(FINAL.reward * (a.finals > 0 ? REMATCH : 1));
   const l = LEAGUES[league];
   if (kind === 'champion') return Math.round(l.championReward * (league < a.champions ? REMATCH : 1));
-  return kind === 'race' ? l.raceReward : l.fightReward;
+  return Math.round((kind === 'race' ? l.raceReward : l.fightReward) * (name && hasBeaten(s, league, name) ? REMATCH : 1));
 }
 
 /** Ce qu'il faut pour un combat : le nombre d'insectes et de familles. */

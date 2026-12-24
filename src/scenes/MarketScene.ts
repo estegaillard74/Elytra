@@ -143,7 +143,7 @@ export class MarketScene extends Phaser.Scene {
       insectPicture(this, c, { family: o.family, genome, ageDays: 99 } as Insect, 56, cy + 58, 74);
       c.add(fitText(label(this, 104, cy + 10, `${o.client} cherche`, { size: 15, bold: true }), 256));
       c.add(label(this, 104, cy + 32, `${FAMILIES[o.family].label.slice(0, -1)}\n${orderText(o)}`, { size: 13, color: COLORS.accentText, width: 160 }));
-      c.add(label(this, 104, cy + 92, `Prix de vente × 1,5, plus ${o.bonus} pièces`, { size: 12, color: COLORS.muted, width: 260 }));
+      c.add(label(this, 104, cy + 92, `Prix de vente × 2, plus ${o.bonus} pièces`, { size: 12, color: COLORS.muted, width: 260 }));
       c.add(button(this, 322, cy + 58, open ? 'Fermer' : mine.length ? `Livrer (${mine.length})` : 'Passer', () => {
         if (mine.length) {
           this.chosen = open ? null : o.id;
