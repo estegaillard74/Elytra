@@ -12,7 +12,7 @@ import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState } from '../ui/store';
 import { playCue } from '../ui/sound';
-import { button, label, panel, toast } from '../ui/widgets';
+import { blurredBackdrop, button, label, board, panel, toast } from '../ui/widgets';
 import { LEGENDS } from '../core/legends';
 import { TECHNIQUES, techniqueOf } from '../core/techniques';
 import type { FightMatch } from './ArenaScene';
@@ -54,6 +54,7 @@ export class FightScene extends Phaser.Scene {
 
   create(): void {
     this.match = this.registry.get('match') as FightMatch;
+    blurredBackdrop(this);
     const s = getState(this);
     const team = this.match.team.filter((id) => s.insects.some((i) => i.id === id));
     if (team.length < this.match.team.length) return void this.scene.start('Arena');
@@ -71,8 +72,8 @@ export class FightScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(0x3b3022, 1).fillEllipse(GAME_WIDTH / 2, ARENA_Y, 360, ARENA_H);
     g.lineStyle(3, 0x6b5235, 1).strokeEllipse(GAME_WIDTH / 2, ARENA_Y, 360, ARENA_H);
-    this.heading = label(this, 16, 14, '', { serif: true, size: 22 });
-    this.info = label(this, 16, 46, '', { size: 14, color: COLORS.mutedOnBg });
+    this.heading = label(this, 16, 14, '', { serif: true, size: 22, color: '#FFFFFF' }).setShadow(0, 2, '#1F3B14', 0);
+    this.info = label(this, 16, 46, '', { size: 14, color: '#F4EBD0' });
     this.player = this.enter(this.myInsect());
     this.enemy = this.enterFoe(this.match.foes[0]);
     const style = STYLES[this.match.foes[0].style];
@@ -125,8 +126,8 @@ export class FightScene extends Phaser.Scene {
   }
 
   private hpBar(c: Phaser.GameObjects.Container, f: Fighter, y: number, mine: boolean): void {
-    c.add(label(this, 20, y, `${f.name}${mine ? ' (toi)' : ''}`, { size: 14, bold: true }));
-    c.add(label(this, GAME_WIDTH - 20, y, `${f.hp} / ${f.maxHp} PV`, { size: 14 }).setOrigin(1, 0));
+    c.add(label(this, 20, y, `${f.name}${mine ? ' (toi)' : ''}`, { size: 14, bold: true, color: '#FFFFFF' }));
+    c.add(label(this, GAME_WIDTH - 20, y, `${f.hp} / ${f.maxHp} PV`, { size: 14, color: '#FFFFFF' }).setOrigin(1, 0));
     const g = this.add.graphics();
     g.fillStyle(0x000000, 0.5).fillRoundedRect(20, y + 22, GAME_WIDTH - 40, 12, 6);
     const ratio = f.hp / f.maxHp;
@@ -165,7 +166,7 @@ export class FightScene extends Phaser.Scene {
       }));
     });
     const talent = this.player.technique ? `${techniqueOf(this.player.technique).label} : ${techniqueOf(this.player.technique).text}` : this.player.talent ? TALENT_LABELS[this.player.talent] : 'Pas de talent : il lui faudrait des cornes';
-    c.add(label(this, GAME_WIDTH / 2, TALENT_Y, talent, { size: 12, color: COLORS.mutedOnBg, align: 'center' }).setOrigin(0.5, 0));
+    c.add(label(this, GAME_WIDTH / 2, TALENT_Y, talent, { size: 12, color: '#F4EBD0', align: 'center' }).setOrigin(0.5, 0));
   }
 
   /** Au milieu de l'arène : le coup fort qui arrive, ou la riposte prête. */
@@ -242,7 +243,7 @@ export class FightScene extends Phaser.Scene {
     const text = label(this, 50, 0, (kind === 'endless' ? this.endlessLines(record) : won ? this.winLines(first) : this.lossLines()).join('\n'), { size: 16, width: 290 });
     const h = Math.max(290, text.height + 150);
     const y0 = GAME_HEIGHT / 2 - h / 2;
-    c.add(panel(this, 30, y0, GAME_WIDTH - 60, h));
+    c.add(board(this, 30, y0, GAME_WIDTH - 60, h));
     const title = kind === 'endless' ? (record ? 'Nouveau record !' : 'Fin du tournoi') : !won ? 'Défaite' : kind === 'final' ? 'Tu es le champion !' : kind === 'champion' ? 'Champion battu !' : 'Victoire !';
     c.add(label(this, 50, y0 + 20, title, { serif: true, size: 28, color: won || record ? COLORS.warmText : kind === 'endless' ? COLORS.text : COLORS.dangerText }));
     c.add(text.setY(y0 + 70));

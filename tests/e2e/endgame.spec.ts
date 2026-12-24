@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { arena, buttons, fightToEnd, NAV_X, strongTeam, tap, watchErrors, type Arena } from './helpers';
+import { arena, buttons, fightToEnd, NAV_X, navTap, strongTeam, tap, watchErrors, type Arena } from './helpers';
 
-const NAV_Y = 74;
 const state = (page: Page) => page.evaluate(() => (window as unknown as { __elytra: Arena }).__elytra.registry.get('state'));
 const patch = (page: Page, f: string) =>
   page.evaluate((code) => {
@@ -11,7 +10,7 @@ const patch = (page: Page, f: string) =>
     g.registry.set('state', s);
   }, f);
 const go = async (page: Page, key: keyof typeof NAV_X) => {
-  await page.mouse.click(NAV_X[key], NAV_Y);
+  await navTap(page, key);
   await page.waitForTimeout(600);
 };
 

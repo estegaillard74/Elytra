@@ -8,7 +8,7 @@ import type { FamilyId, GameState } from '../core/types';
 import { unlockedFamilies } from '../core/economy';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState } from '../ui/store';
-import { button, gauge, label, panel, toast } from '../ui/widgets';
+import { button, gauge, label, board, toast } from '../ui/widgets';
 
 type Tab = FurnitureKind | 'climat' | 'enclos';
 const TABS: [Tab, string][] = [
@@ -60,7 +60,7 @@ export function openFurnish(scene: Phaser.Scene, enclosureId: string, tab: Tab =
     const e = s.enclosures.find((x) => x.id === enclosureId)!;
     const top = TOP_BAR_HEIGHT + 8;
     c.add(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setInteractive());
-    c.add(panel(scene, 10, top, GAME_WIDTH - 20, GAME_HEIGHT - top - 10));
+    c.add(board(scene, 8, top, GAME_WIDTH - 16, GAME_HEIGHT - top - 10));
     c.add(label(scene, 26, top + 14, `Aménager · ${e.name}`, { serif: true, size: 20, width: 240 }));
     c.add(button(scene, GAME_WIDTH - 62, top + 28, 'Fermer', close, { w: 92, color: COLORS.panelLight, textColor: COLORS.text, target: 'fermer' }));
 
@@ -82,7 +82,7 @@ export function openFurnish(scene: Phaser.Scene, enclosureId: string, tab: Tab =
       c.add(button(scene, 55 + k * 70, y + 22, name, () => {
         current = t;
         draw();
-      }, { w: 66, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 13 }));
+      }, { w: 66, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#FFFFFF' : '#6B4218', fontSize: 13 }));
     });
     y += 56;
 

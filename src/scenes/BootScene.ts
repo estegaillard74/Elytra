@@ -3,6 +3,7 @@ import { loadGame, newGame } from '../core/state';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, RES, SERIF } from '../ui/layout';
 import { skipTutorial } from '../core/tutorial';
 import { isTestMode, resume, setState } from '../ui/store';
+import { loadIcons } from '../render/uiIcons';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -24,6 +25,7 @@ export class BootScene extends Phaser.Scene {
     const { state, absence } = resume(guided ? start : skipTutorial(start), now);
     if (saved && absence) this.registry.set('absence', absence);
     setState(this, state);
-    this.scene.start('Habitat');
+    // les icônes dessinées de l'interface sont prêtes avant le premier écran
+    loadIcons(this).then(() => this.scene.start('Habitat'));
   }
 }

@@ -82,3 +82,9 @@ export async function fightToEnd(page: Page, onStrong?: () => Promise<unknown>):
 }
 
 export const NAV_X = { Habitat: 42, Market: 118, Garden: 195, Arena: 272, Codex: 348 };
+
+/** Touche un bouton de la barre de navigation du bas (centre à 40 du bas de l'écran). */
+export async function navTap(page: Page, key: keyof typeof NAV_X): Promise<void> {
+  const height = page.viewportSize()?.height ?? 844;
+  await page.mouse.click(NAV_X[key], height - 40);
+}
