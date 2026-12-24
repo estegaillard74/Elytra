@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { skipTutorial, startTutorial, tutorialHint, type TutorialHint } from '../core/tutorial';
 import type { GameState, TutorialStep } from '../core/types';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from './layout';
+import { COLORS, FULL, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from './layout';
 import { getState, setState } from './store';
 import { getTarget, type Target } from './targets';
 import { button, insectPicture, label, board } from './widgets';
@@ -106,7 +106,7 @@ function drawBubble(scene: Phaser.Scene, s: GameState, hint: TutorialHint, o: Ta
 /** Cartes du début et de la fin (le reste de l'écran attend). */
 function drawCard(scene: Phaser.Scene, s: GameState): Phaser.GameObjects.Container {
   const c = scene.add.container(0, 0).setDepth(DEPTH);
-  c.add(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive());
+  c.add(scene.add.rectangle(GAME_WIDTH / 2, FULL.cy, GAME_WIDTH, FULL.h, 0x000000, 0.55).setInteractive());
   const welcome = s.tutorial!.step === 'bienvenue';
   const text = label(scene, 48, 0, welcome
     ? 'Ton élevage commence avec un couple de scarabées. Nourris-les, fais naître des petits, découvre des couleurs rares et fais courir tes champions.\n\nJe te montre l\'essentiel en cinq minutes.'

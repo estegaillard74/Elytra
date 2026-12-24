@@ -14,7 +14,7 @@ import { Rng } from '../core/rng';
 import { randomGenome } from '../core/genetics';
 import { STAT_KEYS, type ColonyId, type GameState, type Insect, type Trophy } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
+import { COLORS, FULL, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState } from '../ui/store';
 import { button, fitText, insectPicture, label, board, panel, scrollable, toast, topBar } from '../ui/widgets';
 
@@ -80,7 +80,7 @@ export class GardenScene extends Phaser.Scene {
     this.layer?.destroy();
     const c = this.add.container(0, 0);
     this.layer = c;
-    const y0 = TOP_BAR_HEIGHT + 30;
+    const y0 = TOP_BAR_HEIGHT + 40;
     TABS.forEach(([t, name], k) => {
       const active = t === this.tab;
       c.add(button(this, 51 + k * 96, y0, name, () => {
@@ -91,7 +91,7 @@ export class GardenScene extends Phaser.Scene {
         this.draw();
       }, { w: 90, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#FFFFFF' : '#6B4218', fontSize: 13 }));
     });
-    const y = y0 + 36;
+    const y = y0 + 28;
     if (this.tab === 'colonies') this.drawColonies(c, y);
     else if (this.tab === 'expeditions') scrollable(this, c, this.legends ? this.drawLegends(c, y) : this.drawExpeditions(c, y), keep);
     else if (this.tab === 'trophees') this.drawTrophies(c, y);
@@ -297,7 +297,7 @@ export class GardenScene extends Phaser.Scene {
 
   private showLoot(text: string): void {
     const c = this.add.container(0, 0).setDepth(900);
-    c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive());
+    c.add(this.add.rectangle(GAME_WIDTH / 2, FULL.cy, GAME_WIDTH, FULL.h, 0x000000, 0.55).setInteractive());
     c.add(board(this, 30, 280, GAME_WIDTH - 60, 250));
     c.add(label(this, 50, 300, 'Retour d\'expédition', { serif: true, size: 22 }));
     const pretty = Object.entries(FOOD_NAMES).reduce((t, [k, v]) => t.replace(new RegExp(`(\\d+) ${k}\\b`, 'g'), (_m, n: string) => `${n} ${+n > 1 ? v.replace(/(\S+)/, '$1s').replace(' mort', ' morts') : v}`), text);

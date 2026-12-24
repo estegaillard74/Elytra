@@ -41,7 +41,7 @@ export class MarketScene extends Phaser.Scene {
     this.layer?.destroy();
     const c = this.add.container(0, 0);
     this.layer = c;
-    const y0 = TOP_BAR_HEIGHT + 34;
+    const y0 = TOP_BAR_HEIGHT + 42;
     TABS.forEach(([tab, name], k) => {
       const active = tab === this.tab;
       c.add(button(this, 72 + k * 123, y0, name, () => {

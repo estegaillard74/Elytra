@@ -9,7 +9,7 @@ import { speciesOf } from '../core/genetics';
 import type { GameState, Insect } from '../core/types';
 import { Rng } from '../core/rng';
 import { ensureInsectTexture, insectImage } from '../render/textures';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
+import { COLORS, FULL, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState } from '../ui/store';
 import { playCue } from '../ui/sound';
 import { blurredBackdrop, button, label, board, panel, toast } from '../ui/widgets';
@@ -239,7 +239,7 @@ export class FightScene extends Phaser.Scene {
     }, (m) => toast(this, m));
     if (!won && !record) playCue('defaite');
     const c = this.add.container(0, 0).setDepth(100);
-    c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
+    c.add(this.add.rectangle(GAME_WIDTH / 2, FULL.cy, GAME_WIDTH, FULL.h, 0x000000, 0.5).setInteractive());
     const text = label(this, 50, 0, (kind === 'endless' ? this.endlessLines(record) : won ? this.winLines(first) : this.lossLines()).join('\n'), { size: 16, width: 290 });
     const h = Math.max(290, text.height + 150);
     const y0 = GAME_HEIGHT / 2 - h / 2;

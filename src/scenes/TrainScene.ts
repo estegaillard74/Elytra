@@ -7,7 +7,7 @@ import { Rng } from '../core/rng';
 import { DRILLS, drillScore } from '../core/training';
 import { STAT_LABELS, type Insect, type StatKey } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
+import { COLORS, FULL, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { playCue } from '../ui/sound';
 import { act, getState } from '../ui/store';
 import { blurredBackdrop, button, label, board, toast } from '../ui/widgets';
@@ -320,7 +320,7 @@ export class TrainScene extends Phaser.Scene {
     const me = this.insect()!;
     const gain = me.training[stat] - before;
     const c = this.add.container(0, 0).setDepth(100);
-    c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
+    c.add(this.add.rectangle(GAME_WIDTH / 2, FULL.cy, GAME_WIDTH, FULL.h, 0x000000, 0.5).setInteractive());
     const y0 = GAME_HEIGHT / 2 - 120;
     c.add(board(this, 30, y0, GAME_WIDTH - 60, 240));
     c.add(label(this, 50, y0 + 20, ['Raté…', 'Pas mal !', 'Parfait !'][score - 1], { serif: true, size: 28, color: score === 3 ? COLORS.warmText : COLORS.text }));

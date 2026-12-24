@@ -18,7 +18,7 @@ import { STAT_KEYS, STAT_LABELS, type Enclosure, type FoodId, type GameState, ty
 import type { TrainRequest } from './TrainScene';
 import { ensureInsectTexture, insectImage } from '../render/textures';
 import { rasterize } from '../render/rasterize';
-import { COLORS, CONTENT_BOTTOM, GAME_HEIGHT, GAME_WIDTH, HUD_HEIGHT, RES, TOP_BAR_HEIGHT } from '../ui/layout';
+import { COLORS, FULL, CONTENT_BOTTOM, GAME_HEIGHT, GAME_WIDTH, HUD_HEIGHT, RES, TOP_BAR_HEIGHT } from '../ui/layout';
 import { icon } from '../render/uiIcons';
 import { act, getState, isTestMode, persist, RESUMED_EVENT, setState } from '../ui/store';
 import { playCue } from '../ui/sound';
@@ -34,7 +34,8 @@ const BAR_Y = HUD_HEIGHT + 26;
 const TANK = { x: 0, y: BAR_Y + 26, w: GAME_WIDTH, h: TRAY_Y - 30 - (BAR_Y + 26) };
 const BOUNDS = { x1: 46, x2: 344, y1: Math.max(HORIZON + 30, BAR_Y + 50), y2: TRAY_Y - 72 };
 /** Le décor réaliste occupe tout l'écran, sous les jetons du haut et la barre du bas. */
-const SCENE = { x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT };
+/** Décor : tout l'écran, bande sous l'heure comprise. */
+const SCENE = { x: 0, y: FULL.y, w: GAME_WIDTH, h: FULL.h };
 const TICK_MS = 250;
 const SAVE_EVERY_MS = 10_000;
 const FOOD_KEYS: FoodId[] = ['pomme', 'seve', 'miel', 'salade', 'ver', 'mouche', 'proie'];
@@ -479,7 +480,7 @@ export class HabitatScene extends Phaser.Scene {
     if ((absence.ants ?? 0) > 0) lines.push(`La fourmilière a grandi : ${absence.ants} fourmi(s) de plus.`);
     lines.push('Personne n\'est mort, mais ils ont faim : pense à les nourrir.');
     const c = this.add.container(0, 0).setDepth(900);
-    const dim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive();
+    const dim = this.add.rectangle(GAME_WIDTH / 2, FULL.cy, GAME_WIDTH, FULL.h, 0x000000, 0.55).setInteractive();
     c.add([dim, board(this, 30, 280, GAME_WIDTH - 60, 300)]);
     c.add(label(this, 50, 300, 'Bon retour !', { serif: true, size: 24 }));
     c.add(label(this, 50, 342, lines.join('\n'), { size: 15, width: GAME_WIDTH - 100 }));
@@ -508,7 +509,7 @@ export class HabitatScene extends Phaser.Scene {
     const c = this.add.container(0, 0).setDepth(800);
     this.sheet = c;
     const top = TOP_BAR_HEIGHT + 8;
-    const dim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setInteractive();
+    const dim = this.add.rectangle(GAME_WIDTH / 2, FULL.cy, GAME_WIDTH, FULL.h, 0x000000, 0.6).setInteractive();
     c.add([dim, board(this, 8, top, GAME_WIDTH - 16, GAME_HEIGHT - top - 10)]);
     c.add(button(this, GAME_WIDTH - 62, top + 32, 'Fermer', () => this.closeSheet(), { w: 92, color: COLORS.panelLight, textColor: COLORS.text, target: 'fermer' }));
 
@@ -672,7 +673,7 @@ export class HabitatScene extends Phaser.Scene {
     const y0 = (GAME_HEIGHT - h) / 2;
     const box = this.add.container(0, 0);
     c.add(box);
-    box.add([this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive(), board(this, 16, y0, GAME_WIDTH - 32, h)]);
+    box.add([this.add.rectangle(GAME_WIDTH / 2, FULL.cy, GAME_WIDTH, FULL.h, 0x000000, 0.5).setInteractive(), board(this, 16, y0, GAME_WIDTH - 32, h)]);
     box.add(label(this, 32, y0 + 14, 'Techniques de champion', { serif: true, size: 22 }));
     known.forEach((t, k) => {
       const y = y0 + 54 + k * 80;
@@ -696,7 +697,7 @@ export class HabitatScene extends Phaser.Scene {
     const box = this.add.container(0, 0);
     c.add(box);
     const y0 = GAME_HEIGHT / 2 - 130;
-    box.add([this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive(), board(this, 30, y0, GAME_WIDTH - 60, 260)]);
+    box.add([this.add.rectangle(GAME_WIDTH / 2, FULL.cy, GAME_WIDTH, FULL.h, 0x000000, 0.5).setInteractive(), board(this, 30, y0, GAME_WIDTH - 60, 260)]);
     box.add(label(this, 50, y0 + 18, t.label, { serif: true, size: 24 }));
     const forget = insect.technique ? `\nIl oubliera : ${techniqueOf(insect.technique).label}.` : '';
     box.add(label(this, 50, y0 + 58, `${t.text}\nUne fois par combat. L'apprendre prend sa séance du jour.${forget}`, { size: 15, width: 290 }));
