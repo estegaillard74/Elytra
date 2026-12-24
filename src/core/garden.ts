@@ -143,7 +143,7 @@ export function visitorsPerDay(b: number): number {
 
 /** Pièces laissées par visiteur. */
 export function coinsPerVisitor(b: number): number {
-  return 3 + Math.floor(b / 15);
+  return 2 + Math.floor(b / 40);
 }
 
 const VISITORS = [
@@ -170,7 +170,7 @@ export function visitorsTick(s: GameState, fullDays: number, rng: Rng): void {
     let coins = 0;
     const who: string[] = [];
     for (let k = 0; k < n; k++) {
-      coins += coinsPerVisitor(b) + rng.int(0, 3);
+      coins += coinsPerVisitor(b) + rng.int(0, 2);
       who.push(rng.pick(VISITORS));
       if (rng.chance(GIFT_CHANCE)) {
         const g = rng.pick(GIFTS);

@@ -45,14 +45,14 @@ describe('les ligues', () => {
     s = winAll(s, 0, WINS_FOR_CHAMPION);
     expect(leagueWins(s, 0)).toBe(WINS_FOR_CHAMPION);
     expect(canChallenge(s, 0)).toBe(true);
-    expect(matchReward(s, 'champion', 0)).toBe(300);
+    expect(matchReward(s, 'champion', 0)).toBe(250);
     const n = s.insects.length;
     s = recordWin(s, 'champion', 0, 'Vieux Chêne');
     expect(isOpen(s, 1)).toBe(true);
     const eggs = s.insects.slice(n);
     expect(eggs.map((i) => [i.sex, i.ageDays, i.genome.espece[0]])).toEqual([['M', 0, 'cerfVolant'], ['F', 0, 'cerfVolant']]);
     // revanche : moins de pièces, pas de nouveaux œufs, pas de ligue en plus
-    expect(matchReward(s, 'champion', 0)).toBe(75);
+    expect(matchReward(s, 'champion', 0)).toBe(63);
     const again = recordWin(s, 'champion', 0, 'Vieux Chêne');
     expect(again.insects).toHaveLength(s.insects.length);
     expect(arenaOf(again).champions).toBe(1);

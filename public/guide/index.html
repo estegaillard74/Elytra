@@ -838,12 +838,12 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
 <p>Un nouveau vendeur arrive <b>chaque jour</b> avec <b>3 insectes</b>. Ils peuvent porter des <b>mutations</b>. Chacun a une chance sur deux d'être un <b>mystère</b> (voir plus bas). Il repart à la fin du jour. C'est aussi lui qui apporte le cadeau des mantes.</p>
 <h3>Vendre un insecte</h3>
 <p>Depuis sa fiche, bouton <b>Vendre</b>. Il faut qu'il soit <b>adulte</b> et que ses statistiques soient <b>visibles</b>.</p>
-<div class="formula">Prix = 40 + (somme des 4 stats) ÷ 2 + 50 par mutation visible + 20 par trophée + bonus de rareté</div>
+<div class="formula">Valeur = 40 + (somme des 4 stats) ÷ 2 + 50 par mutation visible + 20 par trophée + bonus de rareté<br>Prix de vente = 40 % de la valeur</div>
 <p>Bonus de rareté de l'espèce : commune 0, peu commune <b>+60</b>, rare <b>+200</b>, légendaire <b>+600</b>.</p>
-<div class="note green"><b>Exemple :</b> stats 40 + 35 + 30 + 35 = 140, une mutation visible, 2 trophées, espèce commune → 40 + 70 + 50 + 40 = <b>200 pièces</b>.</div>
-<p>Le vendeur de passage fixe ses prix avec la même formule.</p>
+<div class="note green"><b>Exemple :</b> stats 40 + 35 + 30 + 35 = 140, une mutation visible, 2 trophées, espèce commune → 40 + 70 + 50 + 40 = 200 de valeur. Tu le vends <b>80 pièces</b>.</div>
+<p>Le vendeur de passage, lui, demande la <b>valeur entière</b> : acheter pour revendre fait perdre de l'argent.</p>
 <h3>Les commandes de clients</h3>
-<p>Onglet <b>Commandes</b> : trois clients cherchent chacun un insecte d'une famille que tu peux élever, avec <b>deux caractères visibles</b> précis. Ils attendent sans limite de temps. Quand un de tes adultes correspond, touche <b>Livrer</b> : le client l'emporte et paie <b>1,5 fois le prix de vente, plus une prime</b> (plus grosse si le caractère est rare). Une commande ne te plaît pas ? Touche <b>Passer</b>. Un nouveau client arrive le lendemain.</p>
+<p>Onglet <b>Commandes</b> : trois clients cherchent chacun un insecte d'une famille que tu peux élever, avec <b>deux caractères visibles</b> précis. Ils attendent sans limite de temps. Quand un de tes adultes correspond, touche <b>Livrer</b> : le client l'emporte et paie <b>2 fois le prix de vente, plus une prime</b> (plus grosse si le caractère est rare). Une commande ne te plaît pas ? Touche <b>Passer</b>. Un nouveau client arrive le lendemain.</p>
 </div></section>
 
 <section id="mystere"><div class="wrap">
@@ -871,19 +871,19 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
 <h2>L'Arène · la route des champions</h2>
 <p><b>Cinq ligues</b> de plus en plus dures, puis un <b>tournoi final</b>. Dans chaque ligue : trois courses, trois combats et un champion. Gagne <b>4 épreuves sur 6</b> pour pouvoir le défier. Le battre ouvre la ligue suivante et te rapporte <b>deux œufs</b> d'une belle espèce (un mâle et une femelle), une seule fois.</p>
 <table class="stack"><thead><tr><th>Ligue</th><th>Champion</th><th>Combat du champion</th><th>Gains : course / combat / champion</th><th>Œufs offerts</th></tr></thead><tbody>
-<tr><td><b>1. Bocal</b></td><td>Vieux Chêne (Rhino des souches), prudent</td><td>Un contre un</td><td>+60 / +80 / +300</td><td>Cerf-volant des chênes</td></tr>
-<tr><td><b>2. Terrarium</b></td><td>Dame Soie (Mygale rose), rusé</td><td>Un contre un</td><td>+90 / +120 / +600</td><td>Mygale bleue</td></tr>
-<tr><td><b>3. Serre</b></td><td>Reine Ressort (Courtilière), vif</td><td>3 insectes, au moins 2 familles</td><td>+130 / +170 / +1000</td><td>Sauterelle feuille</td></tr>
-<tr><td><b>4. Mare</b></td><td>Lame d'Eau (Mante licorne), brutal</td><td>3 insectes, au moins 2 familles</td><td>+180 / +230 / +1600</td><td>Mante orchidée</td></tr>
-<tr><td><b>5. Montagne</b></td><td>Roi des Cimes (Queue-de-feu), rusé</td><td>3 insectes, au moins 3 familles</td><td>+240 / +300 / +2500</td><td>Queue-de-feu</td></tr>
+<tr><td><b>1. Bocal</b></td><td>Vieux Chêne (Rhino des souches), prudent</td><td>Un contre un</td><td>+40 / +50 / +250</td><td>Cerf-volant des chênes</td></tr>
+<tr><td><b>2. Terrarium</b></td><td>Dame Soie (Mygale rose), rusé</td><td>Un contre un</td><td>+60 / +75 / +500</td><td>Mygale bleue</td></tr>
+<tr><td><b>3. Serre</b></td><td>Reine Ressort (Courtilière), vif</td><td>3 insectes, au moins 2 familles</td><td>+85 / +110 / +800</td><td>Sauterelle feuille</td></tr>
+<tr><td><b>4. Mare</b></td><td>Lame d'Eau (Mante licorne), brutal</td><td>3 insectes, au moins 2 familles</td><td>+115 / +145 / +1200</td><td>Mante orchidée</td></tr>
+<tr><td><b>5. Montagne</b></td><td>Roi des Cimes (Queue-de-feu), rusé</td><td>3 insectes, au moins 3 familles</td><td>+150 / +190 / +1800</td><td>Queue-de-feu</td></tr>
 </tbody></table>
 <div class="grid">
  <div class="card"><h3>Pour concourir</h3><p>Être <b>adulte</b>, avoir au moins <b>30 de santé</b>, et pas encore concouru <b>aujourd'hui</b> : <b>un match par jour</b> et par insecte (course ou combat).</p></div>
  <div class="card"><h3>Sans risque</h3><p>Participer est <b>gratuit</b> et perdre ne coûte <b>aucune pièce</b>.</p></div>
- <div class="card"><h3>Les gains</h3><p>Des pièces, et <b>un trophée</b> pour l'insecte (+20 à sa valeur). Un champion déjà battu rapporte quatre fois moins de pièces.</p></div>
+ <div class="card"><h3>Les gains</h3><p>Des pièces, et <b>un trophée</b> pour l'insecte (+20 à sa valeur). Un adversaire ou un champion <b>déjà battu</b> rapporte quatre fois moins de pièces.</p></div>
  <div class="card"><h3>Les équipes</h3><p>À partir de la ligue 3, le champion vient avec deux équipiers. Tes insectes se battent <b>l'un après l'autre</b> : quand l'un tombe, le suivant entre. Le vainqueur garde ses points de vie d'un adversaire à l'autre.</p></div>
- <div class="card"><h3>Le tournoi final</h3><p>Les <b>cinq champions à la suite</b>, sans repos, avec 3 insectes de 3 familles. Ils se sont beaucoup entraînés. Gain : <b>5000 pièces</b> la première fois.</p></div>
- <div class="card"><h3>Le tournoi sans fin</h3><p>Il s'ouvre après le tournoi final. Des adversaires <b>de plus en plus forts</b>, jusqu'à ce que ton équipe de 3 tombe. Personne n'est blessé. Gain : <b>150 pièces par adversaire battu</b>, et un trophée chacun pour un nouveau <b>record</b>.</p></div>
+ <div class="card"><h3>Le tournoi final</h3><p>Les <b>cinq champions à la suite</b>, sans repos, avec 3 insectes de 3 familles. Ils se sont beaucoup entraînés. Gain : <b>2500 pièces</b> la première fois.</p></div>
+ <div class="card"><h3>Le tournoi sans fin</h3><p>Il s'ouvre après le tournoi final. Des adversaires <b>de plus en plus forts</b>, jusqu'à ce que ton équipe de 3 tombe. Personne n'est blessé. Gain : <b>40 pièces par adversaire battu</b>, et un trophée chacun pour un nouveau <b>record</b>.</p></div>
 </div>
 </div></section>
 
@@ -1049,10 +1049,10 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
 <h3>Les expéditions</h3>
 <p>Envoie un adulte au loin. Le voyage dure du <b>vrai temps</b>, même jeu fermé. Pendant ce temps, il quitte l'enclos, ne mange pas et <b>ne risque rien</b>.</p>
 <table class="stack"><thead><tr><th>Lieu</th><th>Durée</th><th>Pièces</th><th>Trouvailles</th><th>Œuf sauvage</th><th>Qualité utile</th></tr></thead><tbody>
-<tr><td><b>Prairie</b></td><td>30 min</td><td>15 à 35</td><td>pommes, vers, salade</td><td>1 %</td><td>Vitesse</td></tr>
-<tr><td><b>Forêt</b></td><td>1 h</td><td>30 à 70</td><td>sève, miel, mouches</td><td>2 %</td><td>Agilité</td></tr>
-<tr><td><b>Mare</b></td><td>2 h</td><td>60 à 120</td><td>mouches, insectes morts, vitamines</td><td>4 %</td><td>Endurance</td></tr>
-<tr><td><b>Montagne</b></td><td>4 h</td><td>120 à 260</td><td>vitamines, miel, insectes morts</td><td>6 %</td><td>Force</td></tr>
+<tr><td><b>Prairie</b></td><td>30 min</td><td>8 à 18</td><td>pommes, vers, salade</td><td>1 %</td><td>Vitesse</td></tr>
+<tr><td><b>Forêt</b></td><td>1 h</td><td>15 à 35</td><td>sève, miel, mouches</td><td>2 %</td><td>Agilité</td></tr>
+<tr><td><b>Mare</b></td><td>2 h</td><td>30 à 60</td><td>mouches, insectes morts, vitamines</td><td>4 %</td><td>Endurance</td></tr>
+<tr><td><b>Montagne</b></td><td>4 h</td><td>60 à 130</td><td>vitamines, miel, insectes morts</td><td>6 %</td><td>Force</td></tr>
 </tbody></table>
 <p>Plus la qualité utile est haute, plus le butin est gros (de ×0,7 à ×1,7). Un courageux rapporte 20 % de plus et trouve plus d'œufs, un peureux 15 % de moins. L'œuf sauvage est de la même famille et peut porter des <b>mutations</b>. Au retour, touche « Butin » : il revient <b>fatigué</b> (−30 faim, −15 bien-être) et ne peut plus concourir ce jour-là.</p>
 <h3 id="legendaires">Les légendaires</h3>
@@ -1072,7 +1072,7 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
 <ul>
  <li><b>Beauté de la collection</b> = beauté des enclos (sol, plantes, décor) + beauté des trophées + 10 par espèce vivante différente + beauté propre de chaque insecte (les belles espèces comptent beaucoup) + grandes fourmilières.</li>
  <li><b>Visiteurs par jour</b> : 1, plus 1 tous les 60 points de beauté (5 au plus).</li>
- <li><b>Pièces par visiteur</b> : 3 + beauté ÷ 15, plus 0 à 3 au hasard.</li>
+ <li><b>Pièces par visiteur</b> : 2 + beauté ÷ 40, plus 0 à 2 au hasard.</li>
 </ul>
 </div></section>
 
@@ -1084,6 +1084,7 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
  <li>Entraîne chaque adulte <b>une fois par jour</b> : c'est gratuit et ça monte jusqu'à +20.</li>
  <li>Croise tes meilleurs entre eux : la moyenne monte un peu à chaque génération.</li>
  <li>Si rien de nouveau ne naît, continue : la chance de mutation grimpe jusqu'à 30 %.</li>
+ <li>Chaque insecte mange : garde les meilleurs et vends les autres, un trop grand élevage coûte cher.</li>
  <li>Regarde les <b>commandes</b> avant de vendre : un client paie toujours mieux que la vente normale.</li>
  <li>Garde un couple de <b>Scarabées communs</b> et de <b>Scorpions des pierres</b> : ils servent à trouver deux légendaires.</li>
  <li>Commence l'arène par Brindille et Caillou, les plus faciles, puis monte.</li>
@@ -1114,7 +1115,7 @@ nav .grp.i{color:var(--glow);border-left:1px solid #2a5a4b;margin-left:10px;padd
 <div class="chips"><span>Équipements</span><span>Écosystème vivant</span><span>Paris et combats entre amis</span><span>Carte du monde réelle</span><span>Couveuse réglable</span><span>Puzzles génétiques</span><span>Mode survie</span></div>
 </div></section>
 
-<footer><div class="wrap">Mise à jour le 23/12/2026. Partie 1 écrite d'après le code du jeu Élytra (version du 23/12/2026, avec les légendaires, le dressage au doigt, les commandes et le tournoi sans fin), partie 2 tirée de la boîte à idées. Les dessins sont produits par le moteur de rendu du jeu. Jouer : <a href="https://estegaillard74.github.io/Elytra/">estegaillard74.github.io/Elytra</a></div></footer>
+<footer><div class="wrap">Mise à jour le 24/12/2026. Partie 1 écrite d'après le code du jeu Élytra (version du 24/12/2026, avec les légendaires, le dressage au doigt, les commandes et le tournoi sans fin), partie 2 tirée de la boîte à idées. Les dessins sont produits par le moteur de rendu du jeu. Jouer : <a href="https://estegaillard74.github.io/Elytra/">estegaillard74.github.io/Elytra</a></div></footer>
 <script>
 {
 const links=[...document.querySelectorAll('nav a')];

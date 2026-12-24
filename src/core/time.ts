@@ -49,7 +49,7 @@ function worldTick(s: GameState, days: number, before: number, rng: Rng): void {
 
 /** Mouches attrapées par une toile ou une fleur : 3 au plus par enclos. */
 const MAX_FREE_FLIES = 3;
-export const GOLD_SILK_COINS = 25;
+export const GOLD_SILK_COINS = 10;
 
 /** Chaque jour : pouvoirs des espèces (roule-crotte, toiles, soie d'or, courtilière). */
 export function dailyPowers(s: GameState, adults: GameState['insects'], rng: Rng): void {
@@ -68,7 +68,7 @@ export function dailyPowers(s: GameState, adults: GameState['insects'], rng: Rng
     } else if (power === 'soieOr') {
       s.money += GOLD_SILK_COINS;
     } else if (power === 'creuse' && rng.chance(0.4)) {
-      s.money += rng.int(10, 30);
+      s.money += rng.int(5, 15);
     }
   }
 }

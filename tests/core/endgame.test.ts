@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { doBreed, doTrain } from '../../src/core/actions';
 import { newEnclosure } from '../../src/core/enclosure';
-import { insectValue, vendorRarity } from '../../src/core/economy';
+import { salePrice, vendorRarity } from '../../src/core/economy';
 import { finishExpedition, startLegend } from '../../src/core/expedition';
 import { FAMILIES } from '../../src/core/families';
 import { availableActions, makeFighter, resolveTurn, withStyle } from '../../src/core/fight';
 import { expressed, speciesOf } from '../../src/core/genetics';
-import { applyEndless, arenaOf, ENDLESS, endlessFoe, endlessOpen, LEAGUES } from '../../src/core/league';
+import { applyEndless, arenaOf, ENDLESS, endlessFoe, endlessOpen, LEAGUES, matchReward } from '../../src/core/league';
 import { clueKnown, LEGEND_MINUTES, legendFound, LEGENDS, legendSpecies, matchesLegend } from '../../src/core/legends';
 import { deliver, fitsOrder, ORDER_COUNT, orderPay, rollOrder, skipOrder } from '../../src/core/orders';
 import { Rng } from '../../src/core/rng';
@@ -146,7 +146,7 @@ describe('les commandes de clients', () => {
     s.insects.push(good);
     expect(fitsOrder(o, good)).toBe(true);
     expect(fitsOrder(o, { ...good, ageDays: 1 })).toBe(false);
-    expect(orderPay(o, good)).toBeGreaterThan(insectValue(good, FAMILIES.scarabee));
+    expect(orderPay(o, good)).toBeGreaterThan(salePrice(good));
     const after = deliver(s, o.id, good.id);
     expect(after.money).toBe(s.money + orderPay(o, good));
     expect(after.insects.some((i) => i.id === good.id)).toBe(false);
@@ -173,6 +173,12 @@ it('une commande est toujours possible, pour les cinq familles', () => {
     expect(new Set(o.needs.map(([l]) => l)).size).toBe(2);
   }
   expect(families.size).toBe(5);
+});
+
+it('un adversaire déjà battu rapporte quatre fois moins', () => {
+  const s = { ...newGame(1, 0), arena: { wins: ['terrarium:Zigzag'], champions: 1, finals: 0 } };
+  expect(matchReward(s, 'race', 1, 'Zigzag')).toBe(15);
+  expect(matchReward(s, 'race', 1, 'Flèche')).toBe(60);
 });
 
 describe('le tournoi sans fin', () => {

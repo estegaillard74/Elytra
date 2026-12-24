@@ -3,7 +3,7 @@ import {
   buryDead, cleanDropping, doBreed, doSell, doTrain, eatNearbyFood, feedInsect, placeFood, rename,
 } from '../core/actions';
 import { codexProgress } from '../core/codex';
-import { insectValue, reveal } from '../core/economy';
+import { reveal, salePrice } from '../core/economy';
 import { FAMILIES, geneLoci, RARITY_LABELS } from '../core/families';
 import { canBreed, expressed, findAllele, previewOdds, speciesName, speciesOf } from '../core/genetics';
 import { effectiveStats, stage, TRAINING_CAP } from '../core/lifecycle';
@@ -694,7 +694,7 @@ export class HabitatScene extends Phaser.Scene {
   }
 
   private sellPanel(c: Phaser.GameObjects.Container, insect: Insect, top: number): void {
-    const price = insectValue(insect, FAMILIES[insect.family]);
+    const price = salePrice(insect);
     c.add(label(this, 28, top + 190, `Vendre ${insect.name} pour ${formatMoney(price)} ?\nIl quittera ton élevage pour toujours.`, { size: 16, width: 330 }));
     c.add(button(this, GAME_WIDTH / 2, top + 290, `Vendre (${price})`, () => this.run((s) => doSell(s, insect.id), null), { w: 220, color: COLORS.danger, textColor: '#FFFFFF' }));
     c.add(button(this, GAME_WIDTH / 2, top + 350, 'Garder', () => this.openSheet(insect.id), { w: 220, color: COLORS.panelLight, textColor: COLORS.text }));

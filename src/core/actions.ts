@@ -1,5 +1,5 @@
 import { recordInsect } from './codex';
-import { buy, claimGift, insectValue, sell } from './economy';
+import { buy, claimGift, salePrice, sell } from './economy';
 import { FAMILIES } from './families';
 import { breed, canBreed, speciesName } from './genetics';
 import { affinity, INSEPARABLE, INSEPARABLE_BABY_BONUS } from './affinity';
@@ -183,7 +183,7 @@ function hasCouple(s: GameState): boolean {
 /** Si plus aucun couple n'est possible et qu'on ne peut pas en racheter un, un couple de scarabées est offert. */
 export function rescueIfStuck(s: GameState): GameState {
   if (hasCouple(s)) return s;
-  const resale = s.insects.filter((i) => i.alive).reduce((n, i) => n + insectValue(i, FAMILIES[i.family]), 0);
+  const resale = s.insects.filter((i) => i.alive).reduce((n, i) => n + salePrice(i), 0);
   if (s.money + resale >= COUPLE_COST) return s;
   const out = clone(s);
   withRng(out, (rng) => {

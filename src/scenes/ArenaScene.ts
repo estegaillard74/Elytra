@@ -3,7 +3,7 @@ import { FAMILIES } from '../core/families';
 import { STYLES } from '../core/fight';
 import {
   arenaOf, canChallenge, canCompete, championTeam, checkTeam, ENDLESS, endlessFoe, endlessOpen, FINAL, fightOpponents, finalTeam, hasBeaten, isOpen, LEAGUES,
-  leagueWins, matchReward, raceOpponents, teamRule, WINS_FOR_CHAMPION, type MatchKind, type Opponent,
+  leagueWins, matchReward, raceOpponents, REMATCH, teamRule, WINS_FOR_CHAMPION, type MatchKind, type Opponent,
 } from '../core/league';
 import { effectiveStats, stage } from '../core/lifecycle';
 import { STAT_KEYS, type Insect } from '../core/types';
@@ -108,12 +108,14 @@ export class ArenaScene extends Phaser.Scene {
     y += 126;
 
     const section = (title: string, kind: 'race' | 'fight', foes: Opponent[]) => {
-      const reward = matchReward(s, kind, page);
-      c.add(label(this, 16, y, `${title} · gain ${reward} pièces`, { size: 15, bold: true }));
+      const full = matchReward(s, kind, page);
+      const again = Math.round(full * REMATCH);
+      c.add(label(this, 16, y, `${title} · gain ${full} pièces (${again} si déjà battu)`, { size: 15, bold: true }));
       y += 28;
       foes.forEach((o, k) => {
         const foe = o.insect;
         const beaten = hasBeaten(s, page, foe.name);
+        const reward = matchReward(s, kind, page, foe.name);
         c.add(panel(this, 12, y, GAME_WIDTH - 24, 74));
         insectPicture(this, c, foe, 48, y + 37, 58);
         c.add(fitText(label(this, 86, y + 10, `${beaten ? '✓ ' : ''}${foe.name} · ${kind === 'fight' ? STYLES[o.style].label.toLowerCase() : `niveau ${k + 1}`}`, { size: 14, bold: true, color: beaten ? COLORS.accentText : COLORS.text }), 188));

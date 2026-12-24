@@ -121,7 +121,7 @@ describe('pouvoirs', () => {
     s.insects = [makeInsect({ family: 'araignee', genome: sp('araignee', 'tisseuse') })];
     const before = s.money;
     dailyPowers(s, s.insects, new Rng(1));
-    expect(s.money).toBe(before + 25);
+    expect(s.money).toBe(before + 10);
   });
   it('la toile fait perdre un tour à l\'adversaire', () => {
     const spider = makeFighter(makeInsect({ family: 'araignee', inherited: stats(80), genome: sp('araignee', 'epeire') }), FAMILIES.araignee);
