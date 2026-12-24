@@ -9,8 +9,8 @@ import { HabitatScene } from './scenes/HabitatScene';
 import { MarketScene } from './scenes/MarketScene';
 import { RaceScene } from './scenes/RaceScene';
 import { TrainScene } from './scenes/TrainScene';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, gameHeight, RES } from './ui/layout';
-import { hexCss, THEME } from './ui/theme';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, gameHeight, RES, SAFE_TOP } from './ui/layout';
+import { THEME } from './ui/theme';
 import { isTestMode, persist, RESUMED_EVENT, resume } from './ui/store';
 import type { GameState } from './core/types';
 import { checkForUpdate } from './ui/update';
@@ -22,7 +22,8 @@ import { attachTutorial } from './ui/tutorialOverlay';
 class SharpCamera extends Phaser.Plugins.ScenePlugin {
   boot(): void {
     this.systems?.events.on(Phaser.Scenes.Events.CREATE, () => {
-      this.scene?.cameras.main.setZoom(RES).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+      // y = 0 juste sous la bande de l'heure : la caméra montre aussi la bande (y négatifs) au-dessus
+      this.scene?.cameras.main.setZoom(RES).centerOn(GAME_WIDTH / 2, (GAME_HEIGHT - SAFE_TOP) / 2);
       if (this.scene) attachTutorial(this.scene);
     });
   }
@@ -36,14 +37,13 @@ async function fontsReady(): Promise<void> {
 }
 // fond de la page autour du jeu : celui du thème (utile quand on essaie un autre thème avec ?theme=…)
 document.documentElement.style.background = document.body.style.background = THEME.pageBg;
-document.documentElement.style.setProperty('--haut', hexCss(THEME.topBar.bg));
 await fontsReady();
 
 /** Vrai si la zone du jeu est moins haute que le jeu (à la même largeur). */
 function tooShort(): boolean {
   const box = document.getElementById('jeu')?.getBoundingClientRect();
   if (!box || box.width < 100) return false;
-  return box.height < (GAME_HEIGHT * box.width) / GAME_WIDTH - 2;
+  return box.height < ((GAME_HEIGHT + SAFE_TOP) * box.width) / GAME_WIDTH - 2;
 }
 
 const game = new Phaser.Game({
@@ -58,7 +58,7 @@ const game = new Phaser.Game({
     mode: tooShort() ? Phaser.Scale.FIT : Phaser.Scale.ENVELOP,
     autoCenter: Phaser.Scale.CENTER_BOTH,
     width: GAME_WIDTH * RES,
-    height: GAME_HEIGHT * RES,
+    height: (GAME_HEIGHT + SAFE_TOP) * RES,
   },
   // les sons sont fabriqués dans ui/sound.ts
   audio: { noAudio: true },

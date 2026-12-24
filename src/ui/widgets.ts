@@ -9,7 +9,7 @@ import { backdropKey, backdropSvg, fallbackTones } from '../render/habitatBackdr
 import { rasterize } from '../render/rasterize';
 import { icon } from '../render/uiIcons';
 import { THEME } from './theme';
-import { BOARD, COLORS, CONTENT_BOTTOM, FONT, GAME_HEIGHT, GAME_WIDTH, HUD_HEIGHT, NAV, NAV_HEIGHT, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
+import { BOARD, COLORS, CONTENT_BOTTOM, FONT, FULL, GAME_HEIGHT, GAME_WIDTH, HUD_HEIGHT, NAV, NAV_HEIGHT, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
 import { deviceName, openFeedback } from './feedback';
 import { playCue, soundSettings } from './sound';
 import { openSoundPanel } from './soundPanel';
@@ -167,7 +167,7 @@ export function label(
   text: string,
   opts: { size?: number; color?: string; serif?: boolean; bold?: boolean; width?: number; align?: 'left' | 'center' | 'right' } = {},
 ): Phaser.GameObjects.Text {
-  return scene.add.text(x, y, text, {
+  const t = scene.add.text(x, y, text, {
     fontFamily: opts.serif ? SERIF : FONT,
     fontSize: `${opts.size ?? 15}px`,
     color: opts.color ?? COLORS.text,
@@ -177,6 +177,13 @@ export function label(
     lineSpacing: 3,
     resolution: RES,
   });
+  // ♂ et ♀ viennent d'une autre police, plus haute : sur iPhone le haut du signe était coupé.
+  // Un peu de marge en haut et en bas (le texte reste au même endroit).
+  if (/[♂♀]/.test(text)) {
+    const pad = Math.ceil((opts.size ?? 15) * 0.35);
+    t.setPadding(0, pad, 0, pad).setY(y - pad);
+  }
+  return t;
 }
 
 /** Texte sur une seule ligne, rapetissé (jusqu'à 11 px) s'il dépasse `maxWidth`. */
@@ -467,27 +474,30 @@ function backdropEnclosure(scene: Phaser.Scene) {
 export function blurredBackdrop(scene: Phaser.Scene, cover = false): void {
   const e = backdropEnclosure(scene);
   const tones = fallbackTones(e);
+  // tout l'écran, bande sous l'heure comprise (y négatifs)
+  const { y: y0, h: fh } = FULL;
+  const coverH = BOARD.top + 2 - y0;
   const back = scene.add.graphics().setDepth(-30);
-  back.fillStyle(tones.wall, 1).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT * 0.3);
-  back.fillStyle(tones.floor[1], 1).fillRect(0, GAME_HEIGHT * 0.3, GAME_WIDTH, GAME_HEIGHT * 0.7);
+  back.fillStyle(tones.wall, 1).fillRect(0, y0, GAME_WIDTH, fh * 0.3);
+  back.fillStyle(tones.floor[1], 1).fillRect(0, y0 + fh * 0.3, GAME_WIDTH, fh * 0.7);
   if (cover) {
     const top = scene.add.graphics().setDepth(480);
-    top.fillStyle(tones.wall, 1).fillRect(0, 0, GAME_WIDTH, BOARD.top + 2);
-    scene.add.graphics().setDepth(482).fillStyle(0x0e2412, 0.28).fillRect(0, 0, GAME_WIDTH, BOARD.top + 2);
+    top.fillStyle(tones.wall, 1).fillRect(0, y0, GAME_WIDTH, coverH);
+    scene.add.graphics().setDepth(482).fillStyle(0x0e2412, 0.28).fillRect(0, y0, GAME_WIDTH, coverH);
   }
-  back.fillStyle(0x0e2412, 0.28).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-  const key = `flou-${backdropKey(e)}-${GAME_HEIGHT}`;
+  back.fillStyle(0x0e2412, 0.28).fillRect(0, y0, GAME_WIDTH, fh);
+  const key = `flou-${backdropKey(e)}-${fh}`;
   const w = 78;
-  const h = Math.round((w * GAME_HEIGHT) / GAME_WIDTH);
+  const h = Math.round((w * fh) / GAME_WIDTH);
   const show = () => {
     if (!back.active || !scene.textures.exists(key)) return;
-    scene.add.image(0, 0, key).setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(-29);
-    scene.add.graphics().setDepth(-28).fillStyle(0x0e2412, 0.28).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    if (cover) scene.add.image(0, 0, key).setOrigin(0).setCrop(0, 0, w, Math.ceil(((BOARD.top + 2) * h) / GAME_HEIGHT)).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(481);
+    scene.add.image(0, y0, key).setOrigin(0).setDisplaySize(GAME_WIDTH, fh).setDepth(-29);
+    scene.add.graphics().setDepth(-28).fillStyle(0x0e2412, 0.28).fillRect(0, y0, GAME_WIDTH, fh);
+    if (cover) scene.add.image(0, y0, key).setOrigin(0).setCrop(0, 0, w, Math.ceil((coverH * h) / fh)).setDisplaySize(GAME_WIDTH, fh).setDepth(481);
   };
   if (scene.textures.exists(key)) show();
   else
-    rasterize(backdropSvg(e, GAME_WIDTH, GAME_HEIGHT, w), w, h)
+    rasterize(backdropSvg(e, GAME_WIDTH, fh, w), w, h)
       .then((canvas) => {
         if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas);
         show();

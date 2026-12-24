@@ -9,7 +9,7 @@ import { CHEER_SPEED, friendsOf, hasFriendNearby } from '../core/affinity';
 import { personalityOf, sprintFactor } from '../core/personality';
 import type { Insect } from '../core/types';
 import { ensureInsectTexture, insectImage } from '../render/textures';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
+import { COLORS, FULL, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState, isTestMode } from '../ui/store';
 import { playCue } from '../ui/sound';
 import { setTarget } from '../ui/targets';
@@ -163,7 +163,7 @@ export class RaceScene extends Phaser.Scene {
     if (!won) playCue('defaite');
     this.ui?.destroy();
     const c = this.add.container(0, 0).setDepth(100);
-    c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
+    c.add(this.add.rectangle(GAME_WIDTH / 2, FULL.cy, GAME_WIDTH, FULL.h, 0x000000, 0.5).setInteractive());
     c.add(board(this, 30, 300, GAME_WIDTH - 60, 240));
     c.add(label(this, 50, 320, won ? 'Victoire !' : `${place}ᵉ place`, { serif: true, size: 28, color: won ? COLORS.warmText : COLORS.text }));
     const lines = won

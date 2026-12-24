@@ -28,6 +28,10 @@ for (const height of [700, 844]) {
       await go(page, 'Garden');
       await tap(page, 'Expéditions');
       await shot('1-expeditions');
+      // sur petit écran, l'entrée des légendaires est en bas de la liste : on la fait défiler
+      await page.mouse.move(195, 400);
+      await page.mouse.wheel(0, 3000);
+      await page.waitForTimeout(300);
       await tap(page, 'Voir');
       await page.waitForTimeout(600);
       await shot('2-verrouilles');
@@ -36,6 +40,9 @@ for (const height of [700, 844]) {
         Object.assign(s.insects[0], { name: 'Doré', ageDays: 9 });
         s.insects[0].genome.couleur = ['or', 'or']; s.insects[0].genome.taille = ['geante', 'geante'];`);
       await tap(page, 'Retour');
+      await page.mouse.move(195, 400);
+      await page.mouse.wheel(0, 3000);
+      await page.waitForTimeout(300);
       await tap(page, 'Voir');
       await page.waitForTimeout(600);
       await shot('3-indices');

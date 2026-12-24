@@ -23,17 +23,16 @@
       html, body { margin: 0; height: 100%; background: %THEME_PAGE_BG%; overflow: hidden; touch-action: none; }
       /* Le jeu est fixé à l'écran : juste sous l'heure et la batterie de l'iPhone, jusqu'en bas.
          Fixé, il ne peut pas remonter sous l'heure même si l'iPhone fait défiler la page (clavier, etc.). */
-      #jeu { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top); bottom: 0; }
+      /* Le jeu prend tout l'écran, jusque sous l'heure : son décor y passe, ses boutons restent plus bas
+         (layout.ts, SAFE_TOP, lit la hauteur à éviter dans window.__elytraEcran.haut). */
+      #jeu { position: fixed; left: 0; right: 0; top: 0; bottom: 0; }
       /* Appli de l'écran d'accueil : l'iPhone la lance un peu trop courte (bande vide en bas, de la hauteur de
          la zone de l'heure). Une page en 100vh le pousse à l'agrandir à tout l'écran ~1 s après le lancement
          (github.com/LivingSparks10/ios-pwa-status-bar-gap). Le jeu évite aussi la bande floue sous l'heure. */
       @media (display-mode: standalone), (display-mode: fullscreen) {
         html, body { height: 100vh; }
         /* -4px : le jeu dépasse un rien en bas, pour ne laisser aucun liseré */
-        #jeu { top: calc(env(safe-area-inset-top) + 28px); bottom: -4px; }
-        /* sous l'heure : la couleur de la barre du haut du jeu (posée par game.ts), la barre a l'air de monter jusqu'en haut */
-        body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 30px);
-          background: var(--haut, transparent); }
+        #jeu { bottom: -4px; }
       }
     </style>
   </head>
@@ -47,8 +46,13 @@
         document.body.appendChild(probe);
         var envTop = parseFloat(getComputedStyle(probe).paddingTop) || 0;
         probe.remove();
+        // hauteur sous l'heure où le jeu ne met aucun bouton (le décor y passe) : la zone de l'heure,
+        // plus la bande floue que l'iPhone ajoute dessous dans l'appli de l'écran d'accueil ;
+        // ?zoneHeure=NN dans l'adresse la simule (essais sur ordinateur)
         var standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-        window.__elytraEcran = { envTop: envTop, innerH: window.innerHeight, screenH: Math.max(screen.height, screen.width), standalone: standalone, fix: false };
+        var forced = /[?&]zoneHeure=(\d+)/.exec(location.search);
+        var haut = forced ? +forced[1] : standalone ? envTop + 28 : envTop;
+        window.__elytraEcran = { haut: haut, envTop: envTop, innerH: window.innerHeight, screenH: Math.max(screen.height, screen.width), standalone: standalone, fix: false };
       })();
     </script>
     <script type="module" src="/src/main.ts"></script>

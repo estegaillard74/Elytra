@@ -8,14 +8,30 @@ export const GAME_WIDTH = 390;
  * (l'appli iPhone de l'écran d'accueil ne laisse qu'environ 700 une fois l'heure évitée).
  */
 export const MIN_GAME_HEIGHT = 700;
-export const GAME_HEIGHT = gameHeight();
 
-/** Hauteur qui remplirait l'écran tel qu'il est maintenant (sert aussi à voir s'il a changé). */
+/**
+ * Bande sous l'heure du téléphone (en points du jeu) : le décor y passe, mais aucun bouton.
+ * Le jeu y dessine aux y négatifs (de -SAFE_TOP à 0) : tout le reste garde ses coordonnées.
+ */
+export const SAFE_TOP = safeTop();
+export const GAME_HEIGHT = gameHeight();
+/** Rectangle qui couvre tout l'écran, bande sous l'heure comprise (fonds, voiles des fenêtres). */
+export const FULL = { y: -SAFE_TOP, h: GAME_HEIGHT + SAFE_TOP, cy: (GAME_HEIGHT - SAFE_TOP) / 2 } as const;
+
+function safeTop(): number {
+  if (typeof document === 'undefined') return 0;
+  const e = (window as unknown as { __elytraEcran?: { haut?: number } }).__elytraEcran;
+  const box = document.getElementById('jeu')?.getBoundingClientRect();
+  if (!e?.haut || !box || box.width < 100) return 0;
+  return Math.round((e.haut * GAME_WIDTH) / box.width);
+}
+
+/** Hauteur utile (sous la bande de l'heure) qui remplirait l'écran tel qu'il est maintenant (sert aussi à voir s'il a changé). */
 export function gameHeight(): number {
   if (typeof document === 'undefined') return 844;
   const box = document.getElementById('jeu')?.getBoundingClientRect();
   if (!box || box.width < 100 || box.height < 100) return 844;
-  return Math.round(Math.min(1000, Math.max(MIN_GAME_HEIGHT, (GAME_WIDTH * box.height) / box.width)));
+  return Math.round(Math.min(1000, Math.max(MIN_GAME_HEIGHT, (GAME_WIDTH * box.height) / box.width - safeTop())));
 }
 
 /**
@@ -27,7 +43,7 @@ export const RES = renderResolution();
 
 function renderResolution(): number {
   if (typeof window === 'undefined') return 1;
-  const fit = Math.min(window.innerWidth / GAME_WIDTH, window.innerHeight / GAME_HEIGHT) || 1;
+  const fit = Math.min(window.innerWidth / GAME_WIDTH, window.innerHeight / (GAME_HEIGHT + SAFE_TOP)) || 1;
   const r = (window.devicePixelRatio || 1) * Math.max(1, fit);
   return Math.min(3, Math.max(1, Math.round(r * 4) / 4));
 }
