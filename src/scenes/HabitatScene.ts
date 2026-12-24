@@ -16,19 +16,25 @@ import { backdropKey, backdropSvg, fallbackTones, HORIZON, liteSvg } from '../re
 import { openFurnish } from './furnish';
 import { STAT_KEYS, STAT_LABELS, type Enclosure, type FoodId, type GameState, type Insect, type StatKey, type TechniqueId } from '../core/types';
 import type { TrainRequest } from './TrainScene';
-import { ensureInsectTexture, insectImage, svgDataUrl } from '../render/textures';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, RES, TOP_BAR_HEIGHT } from '../ui/layout';
+import { ensureInsectTexture, insectImage } from '../render/textures';
+import { rasterize } from '../render/rasterize';
+import { COLORS, CONTENT_BOTTOM, GAME_HEIGHT, GAME_WIDTH, HUD_HEIGHT, RES, TOP_BAR_HEIGHT } from '../ui/layout';
+import { icon } from '../render/uiIcons';
 import { act, getState, isTestMode, persist, RESUMED_EVENT, setState } from '../ui/store';
 import { playCue } from '../ui/sound';
 import { setTarget } from '../ui/targets';
-import { button, formatMoney, gauge, label, panel, toast, topBar } from '../ui/widgets';
+import { board, button, formatMoney, gauge, label, portrait, tapAllowed, toast, topBar } from '../ui/widgets';
 
-const TANK_H = GAME_HEIGHT - TOP_BAR_HEIGHT - 10 - 158; // 572 sur un écran de 844, la nourriture dessous
-const BOUNDS = { x1: 46, x2: 344, y1: 236, y2: TOP_BAR_HEIGHT + 10 + TANK_H - 34 };
-const TANK = { x: 12, y: TOP_BAR_HEIGHT + 10, w: GAME_WIDTH - 24, h: TANK_H };
-/** Le décor réaliste occupe tout l'écran sous la barre du haut (la nourriture est posée par-dessus). */
-const SCENE = { x: 0, y: TOP_BAR_HEIGHT, w: GAME_WIDTH, h: GAME_HEIGHT - TOP_BAR_HEIGHT };
-const TRAY_Y = TANK.y + TANK.h + 12;
+const STAT_COLORS: Record<StatKey, number> = { force: 0xe2412f, vitesse: 0xf2a922, endurance: 0xe85a8a, agilite: 0x3e86c0 };
+
+/** Ligne des bulles de nourriture (centre), juste au-dessus de la barre du bas. */
+const TRAY_Y = CONTENT_BOTTOM - 38;
+/** Ligne de l'étiquette de l'enclos, des flèches et du bouton « Aménager ». */
+const BAR_Y = HUD_HEIGHT + 26;
+const TANK = { x: 0, y: BAR_Y + 26, w: GAME_WIDTH, h: TRAY_Y - 30 - (BAR_Y + 26) };
+const BOUNDS = { x1: 46, x2: 344, y1: Math.max(HORIZON + 30, BAR_Y + 50), y2: TRAY_Y - 72 };
+/** Le décor réaliste occupe tout l'écran, sous les jetons du haut et la barre du bas. */
+const SCENE = { x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT };
 const TICK_MS = 250;
 const SAVE_EVERY_MS = 10_000;
 const FOOD_KEYS: FoodId[] = ['pomme', 'seve', 'miel', 'salade', 'ver', 'mouche', 'proie'];
@@ -133,23 +139,37 @@ export class HabitatScene extends Phaser.Scene {
     const s = getState(this);
     const index = s.enclosures.findIndex((e) => e.id === this.here);
     const e = s.enclosures[index];
-    const y = TANK.y + 26;
+    const y = BAR_Y;
     const layer = this.add.container(0, 0).setDepth(350);
     const many = s.enclosures.length > 1;
+    let x = 10;
     if (many) {
-      layer.add(button(this, TANK.x + 34, y, '←', () => this.showEnclosure(s.enclosures[(index - 1 + s.enclosures.length) % s.enclosures.length].id), { w: 44, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
-      layer.add(button(this, TANK.x + 84, y, '→', () => this.showEnclosure(s.enclosures[(index + 1) % s.enclosures.length].id), { w: 44, color: COLORS.panelLight, textColor: COLORS.text, fontSize: 20 }));
+      const arrow = { w: 44, h: 40, color: COLORS.panel, textColor: COLORS.text, fontSize: 20, radius: 14 };
+      layer.add(button(this, x + 22, y, '←', () => this.showEnclosure(s.enclosures[(index - 1 + s.enclosures.length) % s.enclosures.length].id), arrow));
+      layer.add(button(this, x + 70, y, '→', () => this.showEnclosure(s.enclosures[(index + 1) % s.enclosures.length].id), arrow));
+      x += 98;
     }
-    const fams = [...new Set(s.insects.filter((i) => i.alive && inEnclosure(s, i, e.id)).map((i) => i.family))];
-    const comfortText = fams.length ? ` · confort ${Math.round(fams.reduce((n, f) => n + comfort(e, f), 0) / fams.length)}` : '';
-    const name = label(this, TANK.x + (many ? 120 : 22), y - 9, `${e.name}${comfortText}`, { size: 14, bold: true, color: COLORS.text });
-    // étiquette claire en pilule, lisible sur le décor
+    // étiquettes crème cerclées de bois : nom de l'enclos, puis le confort avec un cœur
     const tag = this.add.graphics();
-    tag.fillStyle(0xfafbf3, 0.92).fillRoundedRect(name.x - 12, y - 16, name.width + 24, 32, 16);
+    const pill = (w: number) => {
+      tag.fillStyle(0x6b4218, 1).fillRoundedRect(x, y - 15 + 3, w, 30, 14);
+      tag.fillStyle(0xfff6dc, 0.96).fillRoundedRect(x, y - 15, w, 30, 14);
+      tag.lineStyle(2, 0x6b4218, 1).strokeRoundedRect(x + 1, y - 14, w - 2, 28, 13);
+    };
+    const name = label(this, 0, y, e.name, { size: 15, bold: true, color: COLORS.text }).setOrigin(0, 0.5);
+    pill(name.width + 24);
+    name.x = x + 12;
+    x += name.width + 30;
     layer.add([tag, name]);
-    layer.add(button(this, TANK.x + TANK.w - 58, y, 'Aménager', () => {
+    const fams = [...new Set(s.insects.filter((i) => i.alive && inEnclosure(s, i, e.id)).map((i) => i.family))];
+    if (fams.length) {
+      const value = label(this, 0, y, `${Math.round(fams.reduce((n, f) => n + comfort(e, f), 0) / fams.length)}`, { size: 15, bold: true, color: COLORS.text }).setOrigin(0, 0.5);
+      pill(value.width + 46);
+      layer.add([icon(this, 'coeur', x + 18, y, 18), value.setX(x + 32)]);
+    }
+    layer.add(button(this, GAME_WIDTH - 66, y, 'Aménager', () => {
       if (!this.sheet) openFurnish(this, this.here);
-    }, { w: 100, color: COLORS.warm, textColor: COLORS.text, fontSize: 14, noOutline: true }));
+    }, { w: 112, h: 44, fontSize: 14, icon: 'outil', iconSize: 22 }));
   }
 
   // ---------- Temps ----------
@@ -248,29 +268,51 @@ export class HabitatScene extends Phaser.Scene {
     const s = getState(this);
     const items: Phaser.GameObjects.GameObject[] = [];
     setTarget(this, 'enclos', this.selectedFood === 'pomme' ? this.tank : null);
-    items.push(
-      label(this, 16, TRAY_Y, this.selectedFood ? `Touche l'enclos pour poser : ${FOOD_LABELS[this.selectedFood]}` : 'Nourriture : touche-la, puis touche l\'enclos', {
-        size: 12,
-        color: '#FFFFFF',
-      }).setShadow(1, 1, '#000', 3),
-    );
+    // consigne en pilule sombre au-dessus des bulles
+    const hint = label(this, GAME_WIDTH / 2, TRAY_Y - 40, this.selectedFood ? `Touche l'enclos pour poser : ${FOOD_LABELS[this.selectedFood]}` : 'Nourriture : touche-la, puis touche l\'enclos', {
+      size: 12,
+      bold: true,
+      color: '#FFFFFF',
+    }).setOrigin(0.5);
+    const hintBg = this.add.graphics();
+    hintBg.fillStyle(0x142d19, 0.7).fillRoundedRect(GAME_WIDTH / 2 - hint.width / 2 - 10, TRAY_Y - 51, hint.width + 20, 22, 11);
+    items.push(hintBg, hint);
+    const size = 46;
+    const gap = (GAME_WIDTH - 16 - FOOD_KEYS.length * size) / (FOOD_KEYS.length - 1);
     FOOD_KEYS.forEach((food, k) => {
       const count = s.inventory[food] ?? 0;
       const selected = this.selectedFood === food;
-      items.push(
-        button(this, 51 + (k % 4) * 96, TRAY_Y + 46 + Math.floor(k / 4) * 48, `${FOOD_LABELS[food]} ×${count}`, () => {
+      const bx = 8 + size / 2 + k * (size + gap);
+      const g = this.add.graphics();
+      if (selected) g.fillStyle(0xffc928, 1).fillCircle(0, 0, size / 2 + 5);
+      g.fillStyle(0x000000, 0.3).fillCircle(0, 3, size / 2);
+      g.fillStyle(0xfff6dc, 0.96).fillCircle(0, 0, size / 2);
+      g.lineStyle(3, 0x6b4218, 1).strokeCircle(0, 0, size / 2 - 1.5);
+      const pic = icon(this, food, 0, 0, 32);
+      const badge = this.add.graphics();
+      const n = label(this, size / 2 - 4, size / 2 - 6, `${count}`, { size: 12, bold: true, color: '#FFFFFF' }).setOrigin(0.5);
+      const bw = Math.max(20, n.width + 10);
+      badge.fillStyle(count ? 0xe2412f : 0x8a7a60, 1).fillRoundedRect(n.x - bw / 2, n.y - 9, bw, 18, 9);
+      badge.lineStyle(2, 0xffffff, 1).strokeRoundedRect(n.x - bw / 2, n.y - 9, bw, 18, 9);
+      const zone = this.add.zone(0, 0, size + 4, size + 4);
+      const c = this.add.container(bx, TRAY_Y, [g, pic, badge, n, zone]).setSize(size + 4, size + 4).setName(`bouton ${FOOD_LABELS[food]} ×${count}`);
+      if (!count) {
+        g.setAlpha(0.65);
+        pic.setAlpha(0.45);
+      } else {
+        setTarget(this, `tray-${food}`, c);
+        zone.setInteractive({ useHandCursor: true });
+        zone.on('pointerdown', () => c.setScale(0.92));
+        zone.on('pointerout', () => c.setScale(1));
+        zone.on('pointerup', () => {
+          c.setScale(1);
+          if (!tapAllowed()) return;
+          playCue('tap');
           this.selectedFood = selected ? null : food;
           this.drawTray();
-        }, {
-          w: 90,
-          h: 44,
-          fontSize: 13,
-          disabled: count === 0,
-          target: `tray-${food}`,
-          color: selected ? COLORS.warm : COLORS.panelLight,
-          textColor: selected ? '#1C1208' : COLORS.text,
-        }),
-      );
+        });
+      }
+      items.push(c);
     });
 
     this.trayLayer = this.add.container(0, 0, items).setDepth(400);
@@ -394,42 +436,11 @@ export class HabitatScene extends Phaser.Scene {
     }
     for (const f of s.foods) {
       if (this.foodSprites.has(f.id)) continue;
+      // même dessin que dans les bulles de nourriture, avec une petite ombre au sol
       const g = this.add.graphics();
-      if (f.food === 'pomme') {
-        g.fillStyle(0xb5301f, 1).fillCircle(0, 0, 11);
-        g.fillStyle(0xffffff, 0.3).fillCircle(-4, -4, 3);
-        g.fillStyle(0x4f7a32, 1).fillEllipse(5, -12, 9, 5);
-      } else if (f.food === 'seve') {
-        g.fillStyle(0xd98a1f, 0.9).fillCircle(0, 2, 9);
-        g.fillTriangle(-7, 0, 7, 0, 0, -12);
-        g.fillStyle(0xffffff, 0.35).fillCircle(-3, 0, 2.5);
-      } else if (f.food === 'ver') {
-        g.lineStyle(5, 0xc9a25f, 1).beginPath().arc(0, 0, 8, 0.2, Math.PI * 1.4).strokePath();
-        g.lineStyle(1, 0x7a5a2a, 1).beginPath().arc(0, 0, 8, 0.2, Math.PI * 1.4).strokePath();
-      } else if (f.food === 'salade') {
-        g.fillStyle(0x6fbf3a, 1).fillEllipse(-4, 0, 14, 18).fillEllipse(5, 2, 13, 16);
-        g.fillStyle(0xb8e986, 0.8).fillEllipse(0, 0, 6, 12);
-      } else if (f.food === 'miel') {
-        // petite flaque de miel doré avec un reflet
-        g.fillStyle(0xb8740e, 1).fillEllipse(0, 2, 24, 13);
-        g.fillStyle(0xf0a92a, 1).fillEllipse(0, 0, 21, 11);
-        g.fillStyle(0xfbd77a, 0.9).fillEllipse(-4, -2, 8, 3);
-      } else if (f.food === 'proie') {
-        // insecte mort couché sur le dos, pattes en l'air
-        g.lineStyle(1.5, 0x3a2614, 1);
-        for (const sx of [-1, 1]) for (const dy of [-4, 0, 4]) g.lineBetween(sx * 5, dy, sx * 10, dy - 4);
-        g.fillStyle(0x6b4a2c, 1).fillEllipse(0, 0, 12, 16);
-        g.fillStyle(0x8a6440, 1).fillEllipse(0, 2, 8, 9);
-        g.fillStyle(0x3a2614, 1).fillCircle(0, -9, 3.5);
-      } else if (f.food === 'vitamine') {
-        g.fillStyle(0xffffff, 1).fillRoundedRect(-9, -4, 18, 8, 4);
-        g.fillStyle(0xe2553f, 1).fillRoundedRect(-9, -4, 9, 8, { tl: 4, bl: 4, tr: 0, br: 0 });
-      } else {
-        // mouche
-        g.fillStyle(0x23262a, 1).fillEllipse(0, 0, 9, 13);
-        g.fillStyle(0xbfd8e6, 0.6).fillEllipse(-6, -2, 8, 5).fillEllipse(6, -2, 8, 5);
-      }
-      this.foodSprites.set(f.id, this.add.container(f.x, f.y, [g]).setDepth(5));
+      g.fillStyle(0x000000, 0.25).fillEllipse(0, 11, 26, 8);
+      const pic = icon(this, f.food, 0, 0, 30);
+      this.foodSprites.set(f.id, this.add.container(f.x, f.y, [g, pic]).setDepth(5));
     }
   }
 
@@ -469,7 +480,7 @@ export class HabitatScene extends Phaser.Scene {
     lines.push('Personne n\'est mort, mais ils ont faim : pense à les nourrir.');
     const c = this.add.container(0, 0).setDepth(900);
     const dim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive();
-    c.add([dim, panel(this, 30, 280, GAME_WIDTH - 60, 300)]);
+    c.add([dim, board(this, 30, 280, GAME_WIDTH - 60, 300)]);
     c.add(label(this, 50, 300, 'Bon retour !', { serif: true, size: 24 }));
     c.add(label(this, 50, 342, lines.join('\n'), { size: 15, width: GAME_WIDTH - 100 }));
     c.add(button(this, GAME_WIDTH / 2, 540, 'D\'accord', () => c.destroy(), { w: 160 }));
@@ -498,12 +509,10 @@ export class HabitatScene extends Phaser.Scene {
     this.sheet = c;
     const top = TOP_BAR_HEIGHT + 8;
     const dim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setInteractive();
-    c.add([dim, panel(this, 10, top, GAME_WIDTH - 20, GAME_HEIGHT - top - 10)]);
+    c.add([dim, board(this, 8, top, GAME_WIDTH - 16, GAME_HEIGHT - top - 10)]);
     c.add(button(this, GAME_WIDTH - 62, top + 32, 'Fermer', () => this.closeSheet(), { w: 92, color: COLORS.panelLight, textColor: COLORS.text, target: 'fermer' }));
 
-    ensureInsectTexture(this, family, insect.genome, st, 120).then((key) => {
-      if (this.sheet === c && this.sys.isActive()) c.add(insectImage(this, 84, top + 84, key));
-    });
+    portrait(this, c, insect, 84, top + 84, 116, { mystery: insect.statsHidden, tag: true });
     const sex = insect.sex === 'M' ? '♂ mâle' : '♀ femelle';
     c.add(label(this, 150, top + 62, insect.name, { serif: true, size: 21, width: 220 }));
     const sp = speciesOf(family, insect.genome);
@@ -525,24 +534,26 @@ export class HabitatScene extends Phaser.Scene {
     const compact = GAME_HEIGHT < 780;
     const row = compact ? 18 : 22;
     let y = top + (compact ? 198 : 206);
-    const needs: [string, number, number][] = [
-      ['Faim', insect.needs.faim, COLORS.faim],
-      ['Bien-être', insect.needs.bienEtre, COLORS.bienEtre],
-      ['Santé', insect.needs.sante, COLORS.sante],
+    const needs: [string, number, number, string][] = [
+      ['Faim', insect.needs.faim, COLORS.faim, 'faim'],
+      ['Bien-être', insect.needs.bienEtre, COLORS.bienEtre, 'bienEtre'],
+      ['Santé', insect.needs.sante, COLORS.sante, 'sante'],
     ];
-    for (const [name, value, color] of needs) {
-      c.add(label(this, 28, y - 4, name, { size: 14 }));
+    for (const [name, value, color, ic] of needs) {
+      c.add(icon(this, ic, 36, y + 5, 16));
+      c.add(label(this, 50, y - 4, name, { size: 14 }));
       c.add(gauge(this, 120, y, 240, value, color));
       y += row;
     }
     y += compact ? 4 : 8;
     const stats = effectiveStats(insect, family);
     for (const key of STAT_KEYS) {
-      c.add(label(this, 28, y, STAT_LABELS[key], { size: 14 }));
+      c.add(icon(this, key, 36, y + 9, 16));
+      c.add(label(this, 50, y, STAT_LABELS[key], { size: 14 }));
       if (insect.statsHidden) {
         c.add(label(this, 120, y, '???', { size: 14, color: COLORS.muted, bold: true }));
       } else {
-        c.add(gauge(this, 120, y + 4, 180, stats[key], COLORS.accent));
+        c.add(gauge(this, 120, y + 4, 180, stats[key], STAT_COLORS[key]));
         c.add(label(this, 310, y, `${stats[key]}${insect.training[key] ? ` (+${insect.training[key]})` : ''}`, { size: 14, bold: true }));
       }
       y += row;
@@ -661,7 +672,7 @@ export class HabitatScene extends Phaser.Scene {
     const y0 = (GAME_HEIGHT - h) / 2;
     const box = this.add.container(0, 0);
     c.add(box);
-    box.add([this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive(), panel(this, 16, y0, GAME_WIDTH - 32, h)]);
+    box.add([this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive(), board(this, 16, y0, GAME_WIDTH - 32, h)]);
     box.add(label(this, 32, y0 + 14, 'Techniques de champion', { serif: true, size: 22 }));
     known.forEach((t, k) => {
       const y = y0 + 54 + k * 80;
@@ -685,7 +696,7 @@ export class HabitatScene extends Phaser.Scene {
     const box = this.add.container(0, 0);
     c.add(box);
     const y0 = GAME_HEIGHT / 2 - 130;
-    box.add([this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive(), panel(this, 30, y0, GAME_WIDTH - 60, 260)]);
+    box.add([this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive(), board(this, 30, y0, GAME_WIDTH - 60, 260)]);
     box.add(label(this, 50, y0 + 18, t.label, { serif: true, size: 24 }));
     const forget = insect.technique ? `\nIl oubliera : ${techniqueOf(insect.technique).label}.` : '';
     box.add(label(this, 50, y0 + 58, `${t.text}\nUne fois par combat. L'apprendre prend sa séance du jour.${forget}`, { size: 15, width: 290 }));
@@ -742,44 +753,5 @@ export class HabitatScene extends Phaser.Scene {
       }
     }, { w: 220, target: 'pondre' }));
     c.add(button(this, GAME_WIDTH / 2, GAME_HEIGHT - 60, 'Retour', () => this.openSheet(insect.id, 'breed'), { w: 160, color: COLORS.panelLight, textColor: COLORS.text }));
-  }
-}
-
-/** Peint un SVG sur un canvas et rejette la promesse si le résultat est vide. */
-async function rasterize(svg: string, width: number, height: number): Promise<HTMLCanvasElement> {
-  const img = new Image();
-  img.width = width;
-  img.height = height;
-  await new Promise<void>((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = () => reject(new Error('svg'));
-    img.src = svgDataUrl(svg);
-  });
-  try {
-    await img.decode();
-  } catch {
-    // decode() peut échouer sur certains navigateurs alors que l'image est utilisable
-  }
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('canvas');
-  for (let attempt = 0; attempt < 4; attempt++) {
-    ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(img, 0, 0, width, height);
-    if (!isBlank(ctx, width, height)) return canvas;
-    await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
-  }
-  throw new Error('vide');
-}
-
-function isBlank(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
-  // Le fond du décor est opaque partout : quelques points transparents = image pas dessinée.
-  const points = [[0.5, 0.05], [0.5, 0.5], [0.1, 0.9], [0.9, 0.7]];
-  try {
-    return points.some(([fx, fy]) => ctx.getImageData(Math.floor(fx * (width - 1)), Math.floor(fy * (height - 1)), 1, 1).data[3] === 0);
-  } catch {
-    return false; // lecture interdite par le navigateur : on fait confiance au dessin
   }
 }

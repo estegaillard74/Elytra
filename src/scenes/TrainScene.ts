@@ -10,7 +10,7 @@ import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { playCue } from '../ui/sound';
 import { act, getState } from '../ui/store';
-import { button, label, panel, toast } from '../ui/widgets';
+import { blurredBackdrop, button, label, board, toast } from '../ui/widgets';
 
 export interface TrainRequest {
   insectId: string;
@@ -254,6 +254,7 @@ export class TrainScene extends Phaser.Scene {
 
   create(data: TrainRequest): void {
     this.request = data;
+    blurredBackdrop(this);
     const me = this.insect();
     if (!me) return void this.scene.start('Habitat');
     this.phase = 'pret';
@@ -261,8 +262,8 @@ export class TrainScene extends Phaser.Scene {
     this.sprite = null;
     this.game_ = GAMES[data.stat](new Rng((Date.now() ^ 0x1f83d9ab) >>> 0));
     const drill = DRILLS[data.stat];
-    label(this, 16, 14, `${STAT_LABELS[data.stat]} · ${drill.title}`, { serif: true, size: 22 });
-    label(this, 16, 50, drill.rule, { size: 15, color: COLORS.mutedOnBg, width: 358 });
+    label(this, 16, 14, `${STAT_LABELS[data.stat]} · ${drill.title}`, { serif: true, size: 22, color: '#FFFFFF' }).setShadow(0, 2, '#1F3B14', 0);
+    label(this, 16, 50, drill.rule, { size: 15, color: '#F4EBD0', width: 358 });
     const g = this.add.graphics();
     g.fillStyle(0x3b3022, 1).fillRoundedRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h, 20);
     g.lineStyle(3, 0x6b5235, 1).strokeRoundedRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h, 20);
@@ -321,7 +322,7 @@ export class TrainScene extends Phaser.Scene {
     const c = this.add.container(0, 0).setDepth(100);
     c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
     const y0 = GAME_HEIGHT / 2 - 120;
-    c.add(panel(this, 30, y0, GAME_WIDTH - 60, 240));
+    c.add(board(this, 30, y0, GAME_WIDTH - 60, 240));
     c.add(label(this, 50, y0 + 20, ['Raté…', 'Pas mal !', 'Parfait !'][score - 1], { serif: true, size: 28, color: score === 3 ? COLORS.warmText : COLORS.text }));
     const bonus = trainingBonus(personalityOf(me));
     const why = bonus > 0 ? '\nJoueur : un point de plus.' : bonus < 0 && score > 1 ? '\nParesseux : un point de moins.' : '';

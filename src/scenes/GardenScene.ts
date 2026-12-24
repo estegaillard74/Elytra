@@ -16,7 +16,7 @@ import { STAT_KEYS, type ColonyId, type GameState, type Insect, type Trophy } fr
 import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState } from '../ui/store';
-import { button, fitText, insectPicture, label, panel, scrollable, toast, topBar } from '../ui/widgets';
+import { button, fitText, insectPicture, label, board, panel, scrollable, toast, topBar } from '../ui/widgets';
 
 type Tab = 'colonies' | 'expeditions' | 'trophees' | 'visiteurs';
 const TABS: [Tab, string][] = [
@@ -89,7 +89,7 @@ export class GardenScene extends Phaser.Scene {
         this.legends = false;
         if (this.layer) this.layer.y = 0;
         this.draw();
-      }, { w: 90, color: active ? COLORS.accent : COLORS.panelLight, textColor: active ? '#0B1A17' : COLORS.text, fontSize: 13 }));
+      }, { w: 90, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#FFFFFF' : '#6B4218', fontSize: 13 }));
     });
     const y = y0 + 36;
     if (this.tab === 'colonies') this.drawColonies(c, y);
@@ -298,7 +298,7 @@ export class GardenScene extends Phaser.Scene {
   private showLoot(text: string): void {
     const c = this.add.container(0, 0).setDepth(900);
     c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive());
-    c.add(panel(this, 30, 280, GAME_WIDTH - 60, 250));
+    c.add(board(this, 30, 280, GAME_WIDTH - 60, 250));
     c.add(label(this, 50, 300, 'Retour d\'expédition', { serif: true, size: 22 }));
     const pretty = Object.entries(FOOD_NAMES).reduce((t, [k, v]) => t.replace(new RegExp(`(\\d+) ${k}\\b`, 'g'), (_m, n: string) => `${n} ${+n > 1 ? v.replace(/(\S+)/, '$1s').replace(' mort', ' morts') : v}`), text);
     c.add(label(this, 50, 344, pretty, { size: 15, width: GAME_WIDTH - 100 }));

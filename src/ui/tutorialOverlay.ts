@@ -4,7 +4,7 @@ import type { GameState, TutorialStep } from '../core/types';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from './layout';
 import { getState, setState } from './store';
 import { getTarget, type Target } from './targets';
-import { button, insectPicture, label, panel } from './widgets';
+import { button, insectPicture, label, board } from './widgets';
 
 const DEPTH = 890; // au-dessus des fiches et d'« Aménager », sous « Bon retour ! » et les messages
 const STEPS: TutorialStep[] = ['acheter', 'nourrir', 'pondre', 'course', 'eclosion'];
@@ -86,14 +86,14 @@ function drawBubble(scene: Phaser.Scene, s: GameState, hint: TutorialHint, o: Ta
     const [base, tip] = under ? [y + 4, y - 12] : [y + h - 4, y + h + 14];
     c.add(scene.add.graphics().fillStyle(COLORS.line, 1).fillTriangle(px - 13, base, px + 13, base, px, tip));
   }
-  c.add(panel(scene, x, y, BUBBLE_W, h));
+  c.add(board(scene, x, y, BUBBLE_W, h));
   c.add(text.setPosition(x + 16, y + 12));
   const n = STEPS.indexOf(hint.step ?? s.tutorial!.step) + 1;
   if (n > 0) c.add(label(scene, x + 16, y + h - 27, `Étape ${n} sur ${STEPS.length}`, { size: 13, color: COLORS.muted }));
   // « Passer » : un premier toucher demande confirmation
   const skip = label(scene, x + BUBBLE_W - 16, y + h - 27, 'Passer le guide', { size: 13, color: COLORS.accentText, bold: true }).setOrigin(1, 0);
   let sure = false;
-  const zone = scene.add.zone(x + BUBBLE_W, y + h, 170, 44).setOrigin(1, 1).setInteractive({ useHandCursor: true });
+  const zone = scene.add.zone(x + BUBBLE_W - 85, y + h - 22, 170, 44).setInteractive({ useHandCursor: true }).setName('bouton Passer le guide');
   zone.on('pointerup', () => {
     if (sure) return setState(scene, skipTutorial(getState(scene)));
     sure = true;
@@ -114,7 +114,7 @@ function drawCard(scene: Phaser.Scene, s: GameState): Phaser.GameObjects.Contain
   const pic = welcome ? 104 : 0;
   const h = 66 + pic + text.height + (welcome ? 132 : 84);
   const top = Math.max(TOP_BAR_HEIGHT + 8, (GAME_HEIGHT - h) / 2);
-  c.add(panel(scene, 28, top, GAME_WIDTH - 56, h));
+  c.add(board(scene, 28, top, GAME_WIDTH - 56, h));
   c.add(label(scene, GAME_WIDTH / 2, top + 18, welcome ? 'Bienvenue !' : 'Bravo !', { serif: true, size: 28 }).setOrigin(0.5, 0));
   if (welcome) s.insects.slice(0, 2).forEach((i, k) => insectPicture(scene, c, i, GAME_WIDTH / 2 - 52 + k * 104, top + 112, 96));
   c.add(text.setY(top + 62 + pic));

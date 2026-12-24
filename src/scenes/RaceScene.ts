@@ -13,7 +13,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState, isTestMode } from '../ui/store';
 import { playCue } from '../ui/sound';
 import { setTarget } from '../ui/targets';
-import { button, label, panel, toast } from '../ui/widgets';
+import { blurredBackdrop, button, label, board, toast } from '../ui/widgets';
 import type { RaceMatch } from './ArenaScene';
 import { championHint } from './FightScene';
 
@@ -45,6 +45,7 @@ export class RaceScene extends Phaser.Scene {
 
   create(): void {
     this.match = this.registry.get('match') as RaceMatch;
+    blurredBackdrop(this);
     const s = getState(this);
     const me = s.insects.find((i) => i.id === this.match.insectId);
     if (!me) return void this.scene.start('Arena');
@@ -86,8 +87,8 @@ export class RaceScene extends Phaser.Scene {
     });
     g.lineStyle(4, 0xffffff, 0.9).lineBetween(16, FINISH_Y, GAME_WIDTH - 16, FINISH_Y);
     g.lineStyle(2, 0xffffff, 0.5).lineBetween(16, START_Y + 30, GAME_WIDTH - 16, START_Y + 30);
-    label(this, 16, 14, `Course · ${this.match.opponent.name}`, { serif: true, size: 22 });
-    label(this, 16, 46, `Gain : ${this.match.reward} pièces`, { size: 14, color: COLORS.mutedOnBg });
+    label(this, 16, 14, `Course · ${this.match.opponent.name}`, { serif: true, size: 22, color: '#FFFFFF' }).setShadow(0, 2, '#1F3B14', 0);
+    label(this, 16, 46, `Gain : ${this.match.reward} pièces`, { size: 14, color: '#F4EBD0' });
   }
 
   /** Avant le départ : on voit les terrains et on choisit son couloir ; les adversaires prennent les autres. */
@@ -108,7 +109,7 @@ export class RaceScene extends Phaser.Scene {
     this.ui = c;
     const st = getState(this);
     const friend = hasFriendNearby(st, this.insects[0]) ? friendsOf(st, this.insects[0])[0] : undefined;
-    c.add(label(this, 16, 68, `Choisis ton couloir : le terrain change la vitesse.${friend ? `\n${friend.insect.name} l'encourage : +5 % de vitesse !` : ''}`, { size: 14, width: 360 }));
+    c.add(label(this, 16, 68, `Choisis ton couloir : le terrain change la vitesse.${friend ? `\n${friend.insect.name} l'encourage : +5 % de vitesse !` : ''}`, { size: 14, width: 360, color: '#FFFFFF' }));
     [0, 1, 2].forEach((lane) => {
       c.add(button(this, LANE_X[lane], START_Y + 66, 'Ici', () => this.start(lane as 0 | 1 | 2), { w: 96, target: this.lanes[lane] === Math.max(...this.lanes) ? 'race-couloir' : undefined }));
     });
@@ -163,7 +164,7 @@ export class RaceScene extends Phaser.Scene {
     this.ui?.destroy();
     const c = this.add.container(0, 0).setDepth(100);
     c.add(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive());
-    c.add(panel(this, 30, 300, GAME_WIDTH - 60, 240));
+    c.add(board(this, 30, 300, GAME_WIDTH - 60, 240));
     c.add(label(this, 50, 320, won ? 'Victoire !' : `${place}ᵉ place`, { serif: true, size: 28, color: won ? COLORS.warmText : COLORS.text }));
     const lines = won
       ? [`+${this.match.reward} pièces`, 'Un trophée de plus !', ...championHint(getState(this), this.match.league)]

@@ -10,7 +10,7 @@ import { DAY_MS, TEST_SPEED, tickOnline } from '../core/time';
 import type { GameState } from '../core/types';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState, isTestMode, persist, setState } from '../ui/store';
-import { button, label, panel, toast, topBar } from '../ui/widgets';
+import { button, label, board, panel, toast, topBar } from '../ui/widgets';
 
 /** Vue en coupe : les cases de la fourmilière. */
 /** Écran court (appli iPhone ≈ 700) : panneau du bas resserré et cases un peu moins hautes. */
@@ -355,7 +355,7 @@ export class AnthillScene extends Phaser.Scene {
     dim.on('pointerup', () => this.closeSheet());
     c.add(dim);
     const box = this.add.rectangle(GAME_WIDTH / 2, y0 + 160, GAME_WIDTH, 320, 0x000000, 0).setInteractive();
-    c.add([box, panel(this, 8, y0, GAME_WIDTH - 16, 316)]);
+    c.add([box, board(this, 8, y0, GAME_WIDTH - 16, 316)]);
     c.add(button(this, GAME_WIDTH - 40, y0 + 28, '✕', () => this.closeSheet(), { w: 48, color: COLORS.panelLight, textColor: COLORS.text }));
     if (task) {
       const what = task.kind === 'agrandir' ? `Agrandir : ${ROOM_LABELS[task.build as RoomKind]}` : task.build === 'couloir' ? 'Creuser un couloir' : `Creuser : ${ROOM_LABELS[task.build]}`;

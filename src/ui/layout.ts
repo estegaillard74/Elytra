@@ -44,18 +44,31 @@ export const FONT = THEME.font;
 /** Police des titres. */
 export const SERIF = THEME.titleFont;
 
-/** Boutons de navigation de la barre du haut (centres), fixes pour les tests de bout en bout. */
+/** Hauteur de la bande du haut (argent, jour, son, guide, note, vitesse), posée sur le décor. */
+export const HUD_HEIGHT = 58;
+/** Hauteur de la barre de navigation en bois, en bas de l'écran. */
+export const NAV_HEIGHT = 84;
+
+/** Boutons de navigation de la barre du bas (centres), fixes pour les tests de bout en bout. */
 export const NAV = {
-  y: 76,
+  y: GAME_HEIGHT - 40,
   items: [
-    { key: 'Habitat', label: 'Habitat', x: 42 },
+    { key: 'Habitat', label: 'Enclos', x: 42 },
     { key: 'Market', label: 'Marché', x: 118 },
     { key: 'Garden', label: 'Jardin', x: 195 },
     { key: 'Arena', label: 'Arène', x: 272 },
     { key: 'Codex', label: 'Carnet', x: 348 },
   ],
-  w: 72,
-  h: 44,
+  w: 74,
+  h: 70,
 } as const;
 
-export const TOP_BAR_HEIGHT = 104;
+/**
+ * Haut du contenu des écrans à menus : sous l'argent et la plaque du titre, au bord du panneau crème.
+ * (L'écran des enclos, lui, montre le décor dès le haut de l'écran.)
+ */
+export const TOP_BAR_HEIGHT = 100;
+/** Grand panneau crème cerclé de bois qui porte le contenu des écrans à menus. */
+export const BOARD = { x: 5, top: TOP_BAR_HEIGHT, bottom: GAME_HEIGHT - NAV_HEIGHT + 4 } as const;
+/** Bas de la zone utile (au-dessus de la barre du bas). */
+export const CONTENT_BOTTOM = GAME_HEIGHT - NAV_HEIGHT;
