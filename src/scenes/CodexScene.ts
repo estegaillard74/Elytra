@@ -33,7 +33,7 @@ export class CodexScene extends Phaser.Scene {
     const g = add(this.add.graphics());
     g.fillStyle(0xead9ae, 1).fillRoundedRect(18, y, GAME_WIDTH - 36, 14, 7);
     g.fillStyle(0x45b34c, 1).fillRoundedRect(18, y, Math.max(14, ((GAME_WIDTH - 36) * found) / total), 14, 7);
-    g.lineStyle(2, 0xc9a86a, 1).strokeRoundedRect(18, y, GAME_WIDTH - 36, 14, 7);
+    g.lineStyle(2, 0xc9a86a, 1).strokeRoundedRect(18, y, GAME_WIDTH - 36, 14, 6.5);
     y += 22;
     add(label(this, 18, y, found >= total ? 'Carnet complet ! Tu as tout découvert. Bravo !' : 'En couleur : les espèces trouvées. Les ombres restent à découvrir.', { size: found >= total ? 14 : 12, bold: found >= total, color: COLORS.mutedOnBg, width: 354 }));
     y += 26;
