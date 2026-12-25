@@ -12,7 +12,7 @@ import { tickOnline } from '../core/time';
 import { comfort, enclosureOf, inEnclosure, moveInsect } from '../core/enclosure';
 import { PERSONALITIES, personalityOf } from '../core/personality';
 import { friendsOf, INSEPARABLE } from '../core/affinity';
-import { backdropKey, backdropSvg, fallbackTones, HORIZON, liteSvg } from '../render/habitatBackdrop';
+import { backdropKey, backdropSvg, fallbackTones, horizonOf, liteSvg } from '../render/habitatBackdrop';
 import { openFurnish } from './furnish';
 import { STAT_KEYS, STAT_LABELS, type Enclosure, type FoodId, type GameState, type Insect, type StatKey, type TechniqueId } from '../core/types';
 import type { TrainRequest } from './TrainScene';
@@ -32,10 +32,11 @@ const TRAY_Y = CONTENT_BOTTOM - 38;
 /** Ligne de l'étiquette de l'enclos, des flèches et du bouton « Aménager ». */
 const BAR_Y = HUD_HEIGHT + 26;
 const TANK = { x: 0, y: BAR_Y + 26, w: GAME_WIDTH, h: TRAY_Y - 30 - (BAR_Y + 26) };
-const BOUNDS = { x1: 46, x2: 344, y1: Math.max(HORIZON + 30, BAR_Y + 50), y2: TRAY_Y - 72 };
-/** Le décor réaliste occupe tout l'écran, sous les jetons du haut et la barre du bas. */
 /** Décor : tout l'écran, bande sous l'heure comprise. */
 const SCENE = { x: 0, y: FULL.y, w: GAME_WIDTH, h: FULL.h };
+/** Le sol commence à cette hauteur de l'écran (le fond de l'enclos est au-dessus). */
+const HORIZON = SCENE.y + horizonOf(SCENE.h);
+const BOUNDS = { x1: 46, x2: 344, y1: Math.max(HORIZON + 30, BAR_Y + 50), y2: TRAY_Y - 72 };
 const TICK_MS = 250;
 const SAVE_EVERY_MS = 10_000;
 const FOOD_KEYS: FoodId[] = ['pomme', 'seve', 'miel', 'salade', 'ver', 'mouche', 'proie'];
@@ -226,9 +227,9 @@ export class HabitatScene extends Phaser.Scene {
     // décor simple (fond + sol en dégradé) pendant que le décor réaliste se dessine, et en secours
     const t = fallbackTones(e);
     const g = this.add.graphics().setDepth(-2);
-    g.fillStyle(t.wall, 1).fillRect(SCENE.x, SCENE.y, SCENE.w, HORIZON + 10);
-    const mid = SCENE.y + HORIZON + (SCENE.h - HORIZON) * 0.45;
-    g.fillGradientStyle(t.floor[0], t.floor[0], t.floor[1], t.floor[1], 1).fillRect(SCENE.x, SCENE.y + HORIZON, SCENE.w, mid - SCENE.y - HORIZON);
+    g.fillStyle(t.wall, 1).fillRect(SCENE.x, SCENE.y, SCENE.w, HORIZON - SCENE.y + 10);
+    const mid = HORIZON + (SCENE.y + SCENE.h - HORIZON) * 0.45;
+    g.fillGradientStyle(t.floor[0], t.floor[0], t.floor[1], t.floor[1], 1).fillRect(SCENE.x, HORIZON, SCENE.w, mid - HORIZON);
     g.fillGradientStyle(t.floor[1], t.floor[1], t.floor[2], t.floor[2], 1).fillRect(SCENE.x, mid, SCENE.w, SCENE.y + SCENE.h - mid);
     this.loadBackdrop(e);
   }
