@@ -94,7 +94,7 @@ export function button(
     if (st.shine > 0 && !opts.disabled) {
       // reflet clair sur le haut
       g.fillStyle(0xffffff, st.shine);
-      g.fillRoundedRect(-w / 2 + 5, -h / 2 + 4, w - 10, h * 0.3, Math.min(8, r));
+      g.fillRoundedRect(-w / 2 + 5, -h / 2 + 4, w - 10, h * 0.3, Math.min(8, r, h * 0.15)); // au-delà de la moitié de sa hauteur, l'arrondi se superpose à lui-même
     }
     if (outline > 0) {
       g.lineStyle(outline, COLORS.line, opts.disabled ? 0.5 : 1);
@@ -524,9 +524,14 @@ function menuFrame(scene: Phaser.Scene, title: string): void {
   body.fillStyle(COLORS.panel, 1).fillRoundedRect(x, top, bw, bottom - top, r);
   body.lineStyle(3, COLORS.line, 1).strokeRoundedRect(x + 1.5, top + 1.5, bw - 3, bottom - top - 3, r - 1.5);
   const edge = scene.add.graphics().setDepth(483);
-  edge.fillStyle(COLORS.panel, 1).fillRoundedRect(x, top, bw, 14, { tl: r, tr: r, bl: 0, br: 0 });
+  // Tracé à la main : fillRoundedRect descendrait jusqu'à top + r (20) au lieu de top + 14, et couperait
+  // le haut des onglets et des cadres posés juste dessous.
+  const EDGE = 14;
+  const cut = Math.acos((r - EDGE) / r); // angle où l'arrondi atteint top + EDGE
+  edge.fillStyle(COLORS.panel, 1).beginPath();
+  edge.arc(x + r, top + r, r, Math.PI * 1.5 - cut, Math.PI * 1.5).arc(x + bw - r, top + r, r, Math.PI * 1.5, Math.PI * 1.5 + cut).closePath().fillPath();
   edge.lineStyle(3, COLORS.line, 1).beginPath();
-  edge.moveTo(x + 1.5, top + 14).arc(x + r, top + r, r - 1.5, Math.PI, Math.PI * 1.5).lineTo(x + bw - r, top + 1.5).arc(x + bw - r, top + r, r - 1.5, Math.PI * 1.5, 0).lineTo(x + bw - 1.5, top + 14).strokePath();
+  edge.arc(x + r, top + r, r - 1.5, Math.PI * 1.5 - cut, Math.PI * 1.5).arc(x + bw - r, top + r, r - 1.5, Math.PI * 1.5, Math.PI * 1.5 + cut).strokePath();
   if (title) titlePlate(scene, title);
 }
 
@@ -539,7 +544,7 @@ export function titlePlate(scene: Phaser.Scene, title: string): Phaser.GameObjec
   const g = scene.add.graphics();
   g.fillStyle(0x3b2108, 1).fillRoundedRect(-w / 2, -17 + 4, w, 34, 12);
   g.fillStyle(0x8a5a2b, 1).fillRoundedRect(-w / 2, -17, w, 34, 12);
-  g.fillStyle(0xffffff, 0.2).fillRoundedRect(-w / 2 + 5, -14, w - 10, 9, 6);
+  g.fillStyle(0xffffff, 0.2).fillRoundedRect(-w / 2 + 5, -14, w - 10, 9, 4.5);
   g.lineStyle(3, 0x5a3510, 1).strokeRoundedRect(-w / 2 + 1.5, -15.5, w - 3, 31, 11);
   if (t.width > w - 20) t.setScale((w - 20) / t.width);
   return scene.add.container(GAME_WIDTH / 2, y, [g, t]).setDepth(490).setName('titre');
@@ -591,9 +596,9 @@ export function portrait(
 const STAT_ICON_COLORS: Record<string, number> = { force: 0xe2412f, vitesse: 0xf2a922, endurance: 0xe85a8a, agilite: 0x3e86c0 };
 
 /** Les quatre forces d'un insecte en petites barres avec icônes (deux colonnes), ou « Forces inconnues ». */
-export function statBars(scene: Phaser.Scene, into: Phaser.GameObjects.Container, insect: Insect, x: number, y: number, w: number): void {
+export function statBars(scene: Phaser.Scene, into: Phaser.GameObjects.Container, insect: Insect, x: number, y: number, w: number, color: string = COLORS.muted): void {
   if (insect.statsHidden) {
-    into.add(label(scene, x, y, 'Forces inconnues', { size: 12, color: COLORS.muted }));
+    into.add(label(scene, x, y, 'Forces inconnues', { size: 12, color }));
     return;
   }
   const st = effectiveStats(insect, FAMILIES[insect.family]);
@@ -607,7 +612,7 @@ export function statBars(scene: Phaser.Scene, into: Phaser.GameObjects.Container
     g.fillStyle(0xeee3c4, 1).fillRoundedRect(cx + 18, cy + 4, bw, 7, 3.5);
     g.fillStyle(STAT_ICON_COLORS[key], 1).fillRoundedRect(cx + 18, cy + 4, Math.max(7, (bw * st[key]) / 100), 7, 3.5);
     into.add(g);
-    into.add(label(scene, cx + col, cy + 7, `${st[key]}`, { size: 11, bold: true, color: COLORS.muted }).setOrigin(1, 0.5));
+    into.add(label(scene, cx + col, cy + 7, `${st[key]}`, { size: 11, bold: true, color }).setOrigin(1, 0.5));
   });
 }
 

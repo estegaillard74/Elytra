@@ -78,8 +78,8 @@ export class ArenaScene extends Phaser.Scene {
       this.draw();
     };
     this.setHeader(title, [
-      button(this, 30, 79, '<', turn(page - 1), { w: 44, h: 44, disabled: page === 0, color: COLORS.panel, textColor: COLORS.text, fontSize: 20 }),
-      button(this, GAME_WIDTH - 30, 79, '>', turn(page + 1), { w: 44, h: 44, disabled: page === ENDLESS_PAGE, color: COLORS.panel, textColor: COLORS.text, fontSize: 20 }),
+      button(this, 30, 74, '<', turn(page - 1), { w: 44, h: 36, disabled: page === 0, color: COLORS.panel, textColor: COLORS.text, fontSize: 20 }),
+      button(this, GAME_WIDTH - 30, 74, '>', turn(page + 1), { w: 44, h: 36, disabled: page === ENDLESS_PAGE, color: COLORS.panel, textColor: COLORS.text, fontSize: 20 }),
     ]);
     if (page === ENDLESS_PAGE) return this.drawEndless(c, y);
     if (!isOpen(s, page)) {
@@ -94,7 +94,7 @@ export class ArenaScene extends Phaser.Scene {
       return;
     }
     // bandeau vert : ton insecte contre le champion de la ligue
-    const bh = 128;
+    const bh = 136;
     const banner = this.add.graphics();
     banner.fillStyle(0x1f3b14, 1).fillRoundedRect(14, y + 4, GAME_WIDTH - 28, bh, 18);
     banner.fillStyle(0x2f9a45, 1).fillRoundedRect(14, y, GAME_WIDTH - 28, bh, 18);
@@ -108,21 +108,21 @@ export class ArenaScene extends Phaser.Scene {
     this.pick = ((this.pick % list.length) + list.length) % list.length;
     const me = list[this.pick];
     const check = canCompete(s, me.id);
-    portrait(this, c, me, 62, y + 50, 80);
+    portrait(this, c, me, 64, y + 45, 66);
     c.add(fitText(label(this, 110, y + 12, `${me.name} ${me.sex === 'M' ? '♂' : '♀'}`, { size: 16, bold: true, color: '#FFFFFF' }), 140).setShadow(0, 1, '#1F3B14', 0));
     c.add(fitText(label(this, 110, y + 34, check.ok ? `Santé ${Math.round(me.needs.sante)} · prêt !` : check.reason, { size: 13, bold: true, color: check.ok ? '#FFF1A0' : '#FFD0D0' }), 150));
     c.add(label(this, 110, y + 52, personalityLabel(me), { size: 12, color: '#E4F5D4' }));
-    c.add(button(this, 62, y + 106, 'Changer', () => {
+    c.add(button(this, 62, y + 107, 'Changer', () => {
       this.pick += 1;
       this.draw(c.y);
-    }, { w: 92, h: 30, fontSize: 13, color: COLORS.panel, textColor: COLORS.text }));
+    }, { w: 84, h: 30, fontSize: 13, color: COLORS.panel, textColor: COLORS.text }));
     const boss = championTeam(page).at(-1)!.insect;
     c.add(label(this, 276, y + 54, 'VS', { serif: true, size: 30, color: '#FFFFFF' }).setOrigin(0.5).setShadow(0, 3, '#1F3B14', 0));
     portrait(this, c, boss, 334, y + 50, 68);
     c.add(fitText(label(this, 334, y + 96, boss.name, { size: 12, bold: true, color: '#FFFFFF' }).setOrigin(0.5, 0), 90));
     c.add(label(this, 334, y + 112, 'champion', { size: 10, color: '#E4F5D4' }).setOrigin(0.5, 0));
     const meStats = this.add.container(0, 0);
-    statBars(this, meStats, me, 110, y + 74, 140);
+    statBars(this, meStats, me, 110, y + 74, 140, '#FFFFFF');
     c.add(meStats);
     y += bh + 16;
 

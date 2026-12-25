@@ -12,6 +12,10 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icon-v2-180.png" />
     <link rel="icon" type="image/png" href="icon-v2-192.png" />
     <title>Élytra</title>
+    <script>
+      // Lancé depuis l'icône de l'écran d'accueil : avant l'affichage, pour que l'iPhone voie tout de suite la bande unie.
+      if (navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) document.documentElement.classList.add('appli');
+    </script>
     <style>
       /* Polices libres (licence OFL), servies avec le jeu : marchent aussi hors ligne. */
       @font-face { font-family: 'Bricolage Grotesque'; font-weight: 400; font-display: swap; src: url(fonts/bricolage-500.woff2) format('woff2'); }
@@ -33,14 +37,15 @@
         html, body { height: 100vh; }
         /* -4px : le jeu dépasse un rien en bas, pour ne laisser aucun liseré */
         #jeu { bottom: -4px; }
-        /* Depuis iOS 26.1, l'iPhone floute le haut des applis web de l'écran d'accueil, bien plus bas que l'heure.
-           Le seul moyen connu de l'enlever : un élément fixe, en haut, d'au moins 6 px de haut et 80 % de large,
-           avec une couleur unie ; la zone de l'heure prend alors cette couleur, nette, sans flou
-           (modernwebweekly.substack.com/p/so-whats-up-with-the-ios27-blur). */
-        #bande-heure { display: block; }
       }
+      /* Depuis iOS 26.1, l'iPhone floute le haut des applis web de l'écran d'accueil, bien plus bas que l'heure.
+         Le seul moyen connu de l'enlever : un élément fixe, en haut, d'au moins 6 px de haut et 80 % de large,
+         avec une couleur unie ; la zone de l'heure prend alors cette couleur, nette, sans flou
+         (modernwebweekly.substack.com/p/so-whats-up-with-the-ios27-blur). */
+      /* « appli » est posée par le script ci-dessus. Cette règle doit rester APRÈS celle qui cache la bande. */
       #bande-heure { display: none; position: fixed; left: 0; right: 0; top: 0; height: max(6px, env(safe-area-inset-top));
         background: #24170B; z-index: 10; pointer-events: none; }
+      .appli #bande-heure { display: block; }
     </style>
   </head>
   <body>
