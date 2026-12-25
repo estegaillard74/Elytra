@@ -197,7 +197,7 @@ export class MarketScene extends Phaser.Scene {
       const bw = Math.max(22, n.width + 12);
       const b = this.add.graphics();
       b.fillStyle(0xe2412f, 1).fillRoundedRect(n.x - bw / 2, -8, bw, 20, 10);
-      b.lineStyle(2, 0xffffff, 1).strokeRoundedRect(n.x - bw / 2, -8, bw, 20, 10);
+      b.lineStyle(2, 0xffffff, 1).strokeRoundedRect(n.x - bw / 2, -8, bw, 20, 9.5);
       parts.push(b, n);
     }
     const zone = this.add.zone(w / 2, h / 2, w, h);

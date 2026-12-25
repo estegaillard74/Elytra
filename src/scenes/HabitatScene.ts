@@ -295,7 +295,7 @@ export class HabitatScene extends Phaser.Scene {
       const n = label(this, size / 2 - 4, size / 2 - 6, `${count}`, { size: 12, bold: true, color: '#FFFFFF' }).setOrigin(0.5);
       const bw = Math.max(20, n.width + 10);
       badge.fillStyle(count ? 0xe2412f : 0x8a7a60, 1).fillRoundedRect(n.x - bw / 2, n.y - 9, bw, 18, 9);
-      badge.lineStyle(2, 0xffffff, 1).strokeRoundedRect(n.x - bw / 2, n.y - 9, bw, 18, 9);
+      badge.lineStyle(2, 0xffffff, 1).strokeRoundedRect(n.x - bw / 2, n.y - 9, bw, 18, 8.5);
       const zone = this.add.zone(0, 0, size + 4, size + 4);
       const c = this.add.container(bx, TRAY_Y, [g, pic, badge, n, zone]).setSize(size + 4, size + 4).setName(`bouton ${FOOD_LABELS[food]} ×${count}`);
       if (!count) {

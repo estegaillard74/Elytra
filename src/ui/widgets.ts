@@ -84,7 +84,7 @@ export function button(
   if (opts.hud) {
     // rond sombre et translucide, liseré clair : lisible sur n'importe quel décor
     g.fillStyle(color, 0.78).fillRoundedRect(-w / 2, -h / 2, w, h, r);
-    g.lineStyle(2, 0xffffff, 0.3).strokeRoundedRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, r);
+    g.lineStyle(2, 0xffffff, 0.3).strokeRoundedRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, Math.min(r - 1, (h - 2) / 2 - 0.5));
   } else {
     // relief (ou ombre douce) sous le bouton, puis le bouton
     g.fillStyle(st.relief.color, opts.disabled ? st.relief.alpha * 0.4 : st.relief.alpha);
@@ -98,8 +98,11 @@ export function button(
     }
     if (outline > 0) {
       g.lineStyle(outline, COLORS.line, opts.disabled ? 0.5 : 1);
-      // rayon réduit de la moitié du trait : sinon la couleur du bouton dépasse du contour dans les coins
-      g.strokeRoundedRect(-w / 2 + outline / 2, -h / 2 + outline / 2, w - outline, h - outline, Math.max(1, r - outline / 2));
+      // Rayon réduit de la moitié du trait (sinon la couleur du bouton dépasse du contour dans les coins),
+      // et jamais plus de la moitié de la hauteur du contour : au-delà, Phaser ne trace plus le bord du haut
+      // (onglets « tranchés à plat » sur iPhone).
+      const sr = Math.max(1, Math.min(r - outline / 2, (h - outline) / 2 - 0.5, (w - outline) / 2 - 0.5));
+      g.strokeRoundedRect(-w / 2 + outline / 2, -h / 2 + outline / 2, w - outline, h - outline, sr);
     }
   }
   const parts: Phaser.GameObjects.GameObject[] = [g];
@@ -333,7 +336,7 @@ export function topBar(scene: Phaser.Scene, current: string, opts: TopBarOpts = 
     for (const [img, text, iw] of [[coin, money, 24], [sun, day, 20]] as const) {
       const w = 6 + iw + 6 + text.width + 12;
       chipBg.fillStyle(0x142d19, 0.74).fillRoundedRect(x, TOOLS.y - 16, w, 32, 16);
-      chipBg.lineStyle(2, 0xffffff, 0.25).strokeRoundedRect(x + 1, TOOLS.y - 15, w - 2, 30, 15);
+      chipBg.lineStyle(2, 0xffffff, 0.25).strokeRoundedRect(x + 1, TOOLS.y - 15, w - 2, 30, 14.5);
       img.x = x + 6 + iw / 2;
       text.x = x + 6 + iw + 6;
       x += w + 6;
