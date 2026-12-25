@@ -83,13 +83,13 @@ export class GardenScene extends Phaser.Scene {
     const y0 = TOP_BAR_HEIGHT + 40;
     TABS.forEach(([t, name], k) => {
       const active = t === this.tab;
-      c.add(button(this, 51 + k * 96, y0, name, () => {
+      c.add(button(this, 57 + k * 92, y0, name, () => {
         this.tab = t;
         this.page = 0;
         this.legends = false;
         if (this.layer) this.layer.y = 0;
         this.draw();
-      }, { w: 90, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#FFFFFF' : '#6B4218', fontSize: 13 }));
+      }, { w: 84, color: active ? COLORS.warm : COLORS.panelLight, textColor: active ? '#FFFFFF' : '#6B4218', fontSize: 13 }));
     });
     const y = y0 + 28;
     if (this.tab === 'colonies') this.drawColonies(c, y);

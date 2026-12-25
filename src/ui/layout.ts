@@ -26,7 +26,8 @@ interface EarlyScreen { forced?: number | null; envTop?: number; gapTop?: number
  * Au lancement de l'appli de l'écran d'accueil, l'iPhone peut donner une zone de l'heure à 0
  * (la page n'a pas encore sa taille) : on reprend alors la mesure faite plus tard, ou l'écart
  * entre l'écran et la page au lancement, ou à défaut une valeur sûre selon la taille de l'écran.
- * L'appli ajoute 28 pour passer sous la bande floue que l'iPhone met sous l'heure.
+ * Dans l'appli, la zone de l'heure est une bande de couleur unie (index.html, #bande-heure) :
+ * les boutons du jeu se posent juste dessous, comme dans un jeu de l'App Store.
  */
 export function topBand(m: { forced?: number | null; envNow: number; envTop?: number; gapTop?: number; standalone: boolean; screenH: number }): number {
   if (m.forced != null) return m.forced;
@@ -35,7 +36,7 @@ export function topBand(m: { forced?: number | null; envNow: number; envTop?: nu
   let zone = env;
   if (zone < 20 && (m.gapTop ?? 0) >= 20 && (m.gapTop ?? 0) <= 80) zone = m.gapTop!;
   if (zone < 20) zone = m.screenH >= 800 ? 54 : 20;
-  return zone + 28;
+  return zone;
 }
 
 function envTopNow(): number {

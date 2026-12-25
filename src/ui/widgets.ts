@@ -98,7 +98,8 @@ export function button(
     }
     if (outline > 0) {
       g.lineStyle(outline, COLORS.line, opts.disabled ? 0.5 : 1);
-      g.strokeRoundedRect(-w / 2 + outline / 2, -h / 2 + outline / 2, w - outline, h - outline, r);
+      // rayon réduit de la moitié du trait : sinon la couleur du bouton dépasse du contour dans les coins
+      g.strokeRoundedRect(-w / 2 + outline / 2, -h / 2 + outline / 2, w - outline, h - outline, Math.max(1, r - outline / 2));
     }
   }
   const parts: Phaser.GameObjects.GameObject[] = [g];
@@ -212,7 +213,7 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   const g = scene.add.graphics();
   g.fillStyle(CARD_EDGE, 1).fillRoundedRect(x, y + 3, w, h, 16);
   g.fillStyle(color === COLORS.panel ? 0xffffff : color, 1).fillRoundedRect(x, y, w, h, 16);
-  g.lineStyle(2, CARD_EDGE, 1).strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 16);
+  g.lineStyle(2, CARD_EDGE, 1).strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 15);
   return g;
 }
 
@@ -227,7 +228,7 @@ export function board(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   g.fillStyle(COLORS.panel, 1).fillRoundedRect(x, y, w, h, st.radius);
   // liseré intérieur plus clair, puis le cadre en bois
   g.lineStyle(5, 0xf3e2b3, 1).strokeRoundedRect(x + 5.5, y + 5.5, w - 11, h - 11, Math.max(4, st.radius - 5));
-  g.lineStyle(st.outline, COLORS.line, 1).strokeRoundedRect(x + st.outline / 2, y + st.outline / 2, w - st.outline, h - st.outline, st.radius);
+  g.lineStyle(st.outline, COLORS.line, 1).strokeRoundedRect(x + st.outline / 2, y + st.outline / 2, w - st.outline, h - st.outline, Math.max(1, st.radius - st.outline / 2));
   return g;
 }
 
@@ -518,7 +519,7 @@ function menuFrame(scene: Phaser.Scene, title: string): void {
   const body = scene.add.graphics().setDepth(-10);
   body.fillStyle(0x000000, 0.25).fillRoundedRect(x, top + 5, bw, bottom - top, r);
   body.fillStyle(COLORS.panel, 1).fillRoundedRect(x, top, bw, bottom - top, r);
-  body.lineStyle(3, COLORS.line, 1).strokeRoundedRect(x + 1.5, top + 1.5, bw - 3, bottom - top - 3, r);
+  body.lineStyle(3, COLORS.line, 1).strokeRoundedRect(x + 1.5, top + 1.5, bw - 3, bottom - top - 3, r - 1.5);
   const edge = scene.add.graphics().setDepth(483);
   edge.fillStyle(COLORS.panel, 1).fillRoundedRect(x, top, bw, 14, { tl: r, tr: r, bl: 0, br: 0 });
   edge.lineStyle(3, COLORS.line, 1).beginPath();

@@ -33,10 +33,18 @@
         html, body { height: 100vh; }
         /* -4px : le jeu dépasse un rien en bas, pour ne laisser aucun liseré */
         #jeu { bottom: -4px; }
+        /* Depuis iOS 26.1, l'iPhone floute le haut des applis web de l'écran d'accueil, bien plus bas que l'heure.
+           Le seul moyen connu de l'enlever : un élément fixe, en haut, d'au moins 6 px de haut et 80 % de large,
+           avec une couleur unie ; la zone de l'heure prend alors cette couleur, nette, sans flou
+           (modernwebweekly.substack.com/p/so-whats-up-with-the-ios27-blur). */
+        #bande-heure { display: block; }
       }
+      #bande-heure { display: none; position: fixed; left: 0; right: 0; top: 0; height: max(6px, env(safe-area-inset-top));
+        background: #24170B; z-index: 10; pointer-events: none; }
     </style>
   </head>
   <body>
+    <div id="bande-heure"></div>
     <div id="jeu"></div>
     <script>
       // Mesures de l'écran au lancement (envoyées avec les remarques « Note » pour régler l'affichage sur iPhone).
