@@ -336,6 +336,12 @@ export class HabitatScene extends Phaser.Scene {
 
   syncWorld(): void {
     const all = getState(this);
+    // nourriture et crottes apparues hors du sol visible (mouches libres, écran moins haut qu'avant) :
+    // on les ramène sur le sol, jamais sous la barre de nourriture
+    for (const o of [...all.foods, ...all.droppings]) {
+      o.x = Phaser.Math.Clamp(o.x, BOUNDS.x1, BOUNDS.x2);
+      o.y = Phaser.Math.Clamp(o.y, BOUNDS.y1, BOUNDS.y2);
+    }
     // seulement ce qui est dans l'enclos affiché
     const s: GameState = {
       ...all,
