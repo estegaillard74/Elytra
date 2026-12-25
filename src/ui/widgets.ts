@@ -294,9 +294,9 @@ export function formatMoney(n: number): string {
 
 /** Mesures de l'écran (envoyées avec les remarques pour régler l'affichage sur iPhone). */
 function screenInfo(): string {
-  const e = (window as unknown as { __elytraEcran?: { envTop: number; innerH: number; screenH: number; standalone: boolean; fix: boolean } }).__elytraEcran;
+  const e = (window as unknown as { __elytraEcran?: { envTop: number; innerH: number; screenH: number; standalone: boolean; fix: boolean; haut?: number } }).__elytraEcran;
   if (!e) return '';
-  return `écran ${e.screenH}, page ${e.innerH}, zone heure ${e.envTop}, appli ${e.standalone ? 'oui' : 'non'}, plein écran ${e.fix ? "oui" : "non"}`;
+  return `écran ${e.screenH}, page ${e.innerH}, zone heure ${e.envTop}, appli ${e.standalone ? 'oui' : 'non'}, plein écran ${e.fix ? "oui" : "non"}, bande du haut ${e.haut ?? '?'}`;
 }
 
 /** Boutons ronds de la bande du haut (centres et largeurs), fixes pour les tests de bout en bout. */

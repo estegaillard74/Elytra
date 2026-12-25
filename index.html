@@ -24,7 +24,7 @@
       /* Le jeu est fixé à l'écran : juste sous l'heure et la batterie de l'iPhone, jusqu'en bas.
          Fixé, il ne peut pas remonter sous l'heure même si l'iPhone fait défiler la page (clavier, etc.). */
       /* Le jeu prend tout l'écran, jusque sous l'heure : son décor y passe, ses boutons restent plus bas
-         (layout.ts, SAFE_TOP, lit la hauteur à éviter dans window.__elytraEcran.haut). */
+         (layout.ts, SAFE_TOP, calcule la hauteur à éviter avec topBand). */
       #jeu { position: fixed; left: 0; right: 0; top: 0; bottom: 0; }
       /* Appli de l'écran d'accueil : l'iPhone la lance un peu trop courte (bande vide en bas, de la hauteur de
          la zone de l'heure). Une page en 100vh le pousse à l'agrandir à tout l'écran ~1 s après le lancement
@@ -46,13 +46,11 @@
         document.body.appendChild(probe);
         var envTop = parseFloat(getComputedStyle(probe).paddingTop) || 0;
         probe.remove();
-        // hauteur sous l'heure où le jeu ne met aucun bouton (le décor y passe) : la zone de l'heure,
-        // plus la bande floue que l'iPhone ajoute dessous dans l'appli de l'écran d'accueil ;
-        // ?zoneHeure=NN dans l'adresse la simule (essais sur ordinateur)
         var standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+        // ?zoneHeure=NN dans l'adresse simule la bande de l'heure (essais sur ordinateur) ;
+        // sinon layout.ts la calcule au démarrage du jeu (ui/layout.ts, topBand)
         var forced = /[?&]zoneHeure=(\d+)/.exec(location.search);
-        var haut = forced ? +forced[1] : standalone ? envTop + 28 : envTop;
-        window.__elytraEcran = { haut: haut, envTop: envTop, innerH: window.innerHeight, screenH: Math.max(screen.height, screen.width), standalone: standalone, fix: false };
+        window.__elytraEcran = { forced: forced ? +forced[1] : null, envTop: envTop, gapTop: Math.max(screen.height, screen.width) - window.innerHeight, innerH: window.innerHeight, screenH: Math.max(screen.height, screen.width), standalone: standalone, fix: false };
       })();
     </script>
     <script type="module" src="/src/main.ts"></script>

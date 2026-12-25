@@ -18,12 +18,44 @@ export const GAME_HEIGHT = gameHeight();
 /** Rectangle qui couvre tout l'écran, bande sous l'heure comprise (fonds, voiles des fenêtres). */
 export const FULL = { y: -SAFE_TOP, h: GAME_HEIGHT + SAFE_TOP, cy: (GAME_HEIGHT - SAFE_TOP) / 2 } as const;
 
+/** Mesures de l'écran prises par index.html au tout début du chargement. */
+interface EarlyScreen { forced?: number | null; envTop?: number; gapTop?: number; standalone?: boolean; screenH?: number }
+
+/**
+ * Hauteur (en points de l'écran) de la bande sous l'heure où le jeu ne met aucun bouton.
+ * Au lancement de l'appli de l'écran d'accueil, l'iPhone peut donner une zone de l'heure à 0
+ * (la page n'a pas encore sa taille) : on reprend alors la mesure faite plus tard, ou l'écart
+ * entre l'écran et la page au lancement, ou à défaut une valeur sûre selon la taille de l'écran.
+ * L'appli ajoute 28 pour passer sous la bande floue que l'iPhone met sous l'heure.
+ */
+export function topBand(m: { forced?: number | null; envNow: number; envTop?: number; gapTop?: number; standalone: boolean; screenH: number }): number {
+  if (m.forced != null) return m.forced;
+  const env = Math.max(m.envNow, m.envTop ?? 0);
+  if (!m.standalone) return env;
+  let zone = env;
+  if (zone < 20 && (m.gapTop ?? 0) >= 20 && (m.gapTop ?? 0) <= 80) zone = m.gapTop!;
+  if (zone < 20) zone = m.screenH >= 800 ? 54 : 20;
+  return zone + 28;
+}
+
+function envTopNow(): number {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;height:0;padding-top:env(safe-area-inset-top)';
+  document.body.appendChild(probe);
+  const v = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+  probe.remove();
+  return v;
+}
+
 function safeTop(): number {
-  if (typeof document === 'undefined') return 0;
-  const e = (window as unknown as { __elytraEcran?: { haut?: number } }).__elytraEcran;
+  if (typeof document === 'undefined' || !document.body) return 0;
+  const e = ((window as unknown as { __elytraEcran?: EarlyScreen }).__elytraEcran ?? {}) as EarlyScreen & { haut?: number };
   const box = document.getElementById('jeu')?.getBoundingClientRect();
-  if (!e?.haut || !box || box.width < 100) return 0;
-  return Math.round((e.haut * GAME_WIDTH) / box.width);
+  if (!box || box.width < 100) return 0;
+  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const haut = topBand({ forced: e.forced, envNow: envTopNow(), envTop: e.envTop, gapTop: e.gapTop, standalone, screenH: Math.max(screen.height, screen.width) });
+  e.haut = haut;
+  return Math.round((haut * GAME_WIDTH) / box.width);
 }
 
 /** Hauteur utile (sous la bande de l'heure) qui remplirait l'écran tel qu'il est maintenant (sert aussi à voir s'il a changé). */
