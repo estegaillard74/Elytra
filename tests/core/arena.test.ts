@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { FAMILIES, speciesLocus } from '../../src/core/families';
-import { makeFighter, resolveTurn, withStyle, type Fighter } from '../../src/core/fight';
 import {
-  applyTeamResult, arenaOf, canChallenge, championTeam, checkTeam, fightOpponents, finalTeam, hasBeaten, isOpen, LEAGUES,
+  applyTeamResult, arenaOf, canChallenge, championFight, checkTeam, finalFight, hasBeaten, isOpen, leagueFights, LEAGUES,
   leagueWins, matchReward, raceOpponents, recordWin, WINS_FOR_CHAMPION,
 } from '../../src/core/league';
-import { Rng } from '../../src/core/rng';
 import { deserialize, newGame, serialize } from '../../src/core/state';
 import type { GameState } from '../../src/core/types';
-import { makeInsect, stats } from './helpers';
+import { makeInsect } from './helpers';
 
 const winAll = (s: GameState, league: number, n: number): GameState => {
-  const names = [...raceOpponents(s, league).map((i) => i.name), ...fightOpponents(s, league).map((o) => o.insect.name)];
+  const names = [...raceOpponents(s, league).map((i) => i.name), ...leagueFights(s, league).map((f) => f.boss.insect.name)];
   return names.slice(0, n).reduce((x, name) => recordWin(x, 'fight', league, name), s);
 };
 
@@ -22,18 +20,19 @@ describe('les ligues', () => {
     let last = 0;
     LEAGUES.forEach((l, k) => {
       expect(raceOpponents(s, k)).toHaveLength(3);
-      expect(fightOpponents(s, k)).toHaveLength(3);
-      const team = championTeam(k);
+      expect(leagueFights(s, k)).toHaveLength(3);
+      const { boss, waves: [team] } = championFight(k);
       expect(team).toHaveLength(l.team);
-      expect(team.at(-1)!.insect.name).toBe(l.champion.name);
+      expect(boss.insect.name).toBe(l.champion.name);
       expect(l.champion.level).toBeGreaterThan(last);
       last = l.champion.level;
       expect(speciesLocus(FAMILIES[l.gift.family]).alleles.map((a) => a.id)).toContain(l.gift.species);
     });
-    expect(championTeam(2)).toEqual(championTeam(2));
-    const names = LEAGUES.flatMap((_, k) => [...raceOpponents(s, k), ...fightOpponents(s, k).map((o) => o.insect), ...championTeam(k).map((o) => o.insect)].map((i) => i.name));
+    expect(championFight(2)).toEqual(championFight(2));
+    const names = LEAGUES.flatMap((_, k) => [...raceOpponents(s, k), ...[...leagueFights(s, k), championFight(k)].flatMap((f) => f.waves.flat().map((o) => o.insect))].map((i) => i.name));
     expect(new Set(names).size).toBe(names.length);
-    expect(finalTeam().map((o) => o.insect.name)).toEqual(LEAGUES.map((l) => l.champion.name));
+    const last3 = finalFight().waves.flat().map((o) => o.insect.name);
+    expect(LEAGUES.every((l) => last3.includes(l.champion.name))).toBe(true);
   });
 
   it('il faut 4 victoires pour défier le champion ; le battre ouvre la ligue suivante et donne deux œufs', () => {
@@ -105,41 +104,5 @@ describe('les équipes', () => {
     const lost = applyTeamResult(s, ids, ids, false, 1000);
     expect(lost.money).toBe(s.money);
     expect(lost.insects.map((i) => i.trophies)).toEqual([0, 0, 0]);
-  });
-});
-
-describe('le coup fort', () => {
-  const fighter = (over: Partial<Fighter> = {}): Fighter => ({ ...makeFighter(makeInsect({ inherited: stats(50) }), FAMILIES.scarabee), ...over });
-  const strongFoe = (seed: number) => ({ ...withStyle(fighter({ name: 'Foe' }), 'brutal', new Rng(seed)), strong: true });
-
-  it('est toujours annoncé un tour avant', () => {
-    const rng = new Rng(4);
-    let p = fighter({ hp: 9999, maxHp: 9999 });
-    let e = withStyle(fighter({ name: 'Foe', hp: 9999, maxHp: 9999 }), 'equilibre', rng);
-    let seen = 0;
-    for (let t = 0; t < 60; t++) {
-      const announced = e.strong === true;
-      const r = resolveTurn(p, e, 'defendre', rng);
-      expect(r.log.includes('Foe lance son coup fort !')).toBe(announced);
-      if (announced) seen++;
-      p = r.player;
-      e = r.enemy;
-    }
-    expect(seen).toBeGreaterThan(10);
-  });
-  it('esquiver l\'évite toujours et prépare une riposte qui touche à coup sûr', () => {
-    for (let seed = 1; seed <= 40; seed++) {
-      const r = resolveTurn(fighter(), strongFoe(seed), 'esquiver', new Rng(seed));
-      expect(r.player.hp).toBe(r.player.maxHp);
-      expect(r.player.opening).toBe(true);
-      const next = resolveTurn(r.player, { ...r.enemy, strong: false }, 'attaquer', new Rng(seed));
-      expect(next.enemy.hp).toBeLessThan(r.enemy.hp);
-      expect(next.player.opening).toBe(false);
-    }
-  });
-  it('assommer ou entoiler l\'adversaire lui fait perdre son coup fort', () => {
-    const r = resolveTurn(fighter(), { ...strongFoe(1), stunned: 1 }, 'defendre', new Rng(1));
-    expect(r.player.hp).toBe(r.player.maxHp);
-    expect(r.enemy.strong).toBe(false);
   });
 });

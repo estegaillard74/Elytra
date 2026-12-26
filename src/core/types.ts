@@ -1,4 +1,5 @@
 import type { Anthill } from './anthill';
+import type { CardBook } from './cards';
 import type { PersonalityId } from './personality';
 
 export type FamilyId = 'scarabee' | 'mante' | 'araignee' | 'scorpion' | 'sauteur';
@@ -76,6 +77,20 @@ export interface Family {
 
 export type TalentId = 'charge' | 'eclair' | 'toile' | 'dard' | 'bond' | 'jet';
 
+/** Emplacement d'une carte de combat : défense, talent ou attaque. */
+export type CardSlot = 'd' | 't' | 'a';
+
+/** Cartes de combat (voir core/cards.ts). */
+export type CardId =
+  | 'reflexe' | 'carapace' | 'garde' | 'rosee' | 'repli' | 'parade' | 'epines' | 'bouclier' | 'soigneur' | 'mue' | 'ancrage'
+  | 'sursaut' | 'camouflage' | 'cercle'
+  | 'furie' | 'contre' | 'balaie' | 'froid' | 'bascule' | 'venin' | 'echo' | 'sangsue' | 'glu' | 'depart' | 'relais' | 'tonnerre' | 'patience'
+  | 'embuscade' | 'meute' | 'grace' | 'bousculade' | 'serie' | 'colosse' | 'croc' | 'morsure' | 'harcele' | 'critique' | 'eclabousse'
+  | 'rage' | 'brise' | 'premier' | 'festin';
+
+/** Les cartes portées par un insecte : une par emplacement. */
+export type Hand = Partial<Record<CardSlot, CardId>>;
+
 /** Coup spécial appris d'un champion (voir core/techniques.ts). */
 export type TechniqueId = 'carapace' | 'fil' | 'contre' | 'lames' | 'venin';
 
@@ -112,6 +127,8 @@ export interface Insect {
   enclosureId?: string;
   /** Technique apprise d'un champion. */
   technique?: TechniqueId;
+  /** Cartes de combat qu'il porte. */
+  cards?: Hand;
   /** En expédition jusqu'à cette heure (vraie heure, en ms). */
   awayUntilMs?: number;
 }
@@ -266,6 +283,8 @@ export interface GameState {
   visits?: Visits;
   /** Arène : épreuves gagnées, champions battus et tournois finaux remportés. */
   arena?: ArenaProgress;
+  /** Cartes de combat gagnées (voir core/cards.ts). */
+  cards?: CardBook;
   /** Commandes de clients affichées au marché, et nombre livré. */
   orders?: Order[];
   ordersDone?: number;

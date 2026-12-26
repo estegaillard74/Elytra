@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { breed } from '../../src/core/genetics';
 import { advanceInsect, train } from '../../src/core/lifecycle';
-import { damage, makeFighter } from '../../src/core/fight';
-import { FAMILIES } from '../../src/core/families';
+import { makeSpec, Unit } from '../../src/core/melee';
 import { inheritPersonality, personalityFromId, personalityOf, PERSONALITY_IDS } from '../../src/core/personality';
 import { Rng } from '../../src/core/rng';
 import { makeInsect } from './helpers';
@@ -54,8 +53,7 @@ describe('effets du caractère', () => {
     }
   });
   it('un courageux frappe plus fort qu\'un peureux', () => {
-    const brave = makeFighter(makeInsect({ personality: 'courageux' }), FAMILIES.scarabee);
-    const shy = makeFighter(makeInsect({ personality: 'peureux' }), FAMILIES.scarabee);
-    expect(damage(brave)).toBeGreaterThan(damage(shy));
+    const force = (personality: 'courageux' | 'peureux') => new Unit(makeSpec(makeInsect({ personality }), {}), 0, 0, 0, 0, new Rng(1)).force;
+    expect(force('courageux')).toBeGreaterThan(force('peureux'));
   });
 });

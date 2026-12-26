@@ -4,12 +4,11 @@ import { buyEnclosure } from '../../src/core/enclosure';
 import { rollVendor, shopInsects, unlockedFamilies, insectValue } from '../../src/core/economy';
 import { FAMILIES, FAMILY_IDS, speciesLocus } from '../../src/core/families';
 import { canBreed, expressed, randomGenome, speciesName } from '../../src/core/genetics';
-import { makeFighter, resolveTurn, startFight } from '../../src/core/fight';
 import { feed } from '../../src/core/lifecycle';
 import { Rng } from '../../src/core/rng';
 import { deserialize, newGame, serialize } from '../../src/core/state';
 import { dailyPowers } from '../../src/core/time';
-import { genomeOf, makeInsect, stats } from './helpers';
+import { genomeOf, makeInsect } from './helpers';
 
 const sp = (family: Parameters<typeof genomeOf>[0], id: string) => genomeOf(family, { espece: [id, id] });
 
@@ -122,39 +121,6 @@ describe('pouvoirs', () => {
     const before = s.money;
     dailyPowers(s, s.insects, new Rng(1));
     expect(s.money).toBe(before + 10);
-  });
-  it('la toile fait perdre un tour à l\'adversaire', () => {
-    const spider = makeFighter(makeInsect({ family: 'araignee', inherited: stats(80), genome: sp('araignee', 'epeire') }), FAMILIES.araignee);
-    const foe = makeFighter(makeInsect({ inherited: stats(40), genome: sp('scarabee', 'commun') }), FAMILIES.scarabee);
-    let caught = false;
-    for (let seed = 1; seed < 30 && !caught; seed++) {
-      const r = resolveTurn(spider, foe, 'talent', new Rng(seed));
-      caught = (r.enemy.stunned ?? 0) > 0;
-    }
-    expect(caught).toBe(true);
-  });
-  it('le dard empoisonne pendant 3 tours', () => {
-    const sc = makeFighter(makeInsect({ family: 'scorpion', inherited: stats(90), genome: sp('scorpion', 'pierres') }), FAMILIES.scorpion);
-    const foe = makeFighter(makeInsect({ inherited: stats(20), genome: sp('scarabee', 'commun') }), FAMILIES.scarabee);
-    let poisoned = 0;
-    for (let seed = 1; seed < 30 && !poisoned; seed++) {
-      const r = resolveTurn(sc, foe, 'talent', new Rng(seed));
-      poisoned = r.enemy.poison ?? 0;
-    }
-    expect(poisoned).toBe(2);
-  });
-  it('la peur : l\'adversaire perd son premier tour', () => {
-    const m = makeFighter(makeInsect({ family: 'mante', genome: sp('mante', 'ocelles') }), FAMILIES.mante);
-    const foe = makeFighter(makeInsect({ genome: sp('scarabee', 'commun') }), FAMILIES.scarabee);
-    const start = startFight(m, foe);
-    expect(start.enemy.stunned).toBe(1);
-    const r = resolveTurn(start.player, start.enemy, 'esquiver', new Rng(1));
-    expect(r.player.hp).toBe(r.player.maxHp);
-    expect(r.enemy.stunned).toBe(0);
-  });
-  it('un scarabée à mandibules a la charge, même sans corne', () => {
-    const f = makeFighter(makeInsect({ genome: sp('scarabee', 'cerfVolant') }), FAMILIES.scarabee);
-    expect(f.talent).toBe('charge');
   });
   it('la luciole vit la nuit', async () => {
     const { isNocturnal } = await import('../../src/core/daynight');

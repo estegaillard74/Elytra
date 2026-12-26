@@ -163,6 +163,17 @@ export const CUES: Record<Cue, (ctx: BaseAudioContext, out: AudioNode, t: number
     tone(c, o, t, { dur: 0.2, f: [140, 55], vol: 0.6 });
     noise(c, o, t, { dur: 0.1, f: 600, q: 0.8, vol: 0.4 });
   },
+  gros: (c, o, t) => {
+    tone(c, o, t, { dur: 0.3, f: [170, 45], vol: 0.75 });
+    noise(c, o, t, { dur: 0.16, f: [1800, 500], q: 0.7, vol: 0.55 });
+  },
+  alerte: (c, o, t) => [0, 0.13].forEach((at) => tone(c, o, t, { at, dur: 0.1, f: A5, type: 'triangle', vol: 0.22 })),
+  talent: (c, o, t) => {
+    tone(c, o, t, { dur: 0.22, f: [320, 980], type: 'triangle', vol: 0.3 });
+    noise(c, o, t, { at: 0.04, dur: 0.2, f: [900, 3600], q: 1, vol: 0.25 });
+  },
+  chute: (c, o, t) => tone(c, o, t, { dur: 0.5, f: [620, 120], type: 'triangle', vol: 0.3 }),
+  vague: (c, o, t) => marimba(c, o, t, [G4, C5, G5], 0.12, 0.3, 0.4),
   esquive: (c, o, t) => noise(c, o, t, { dur: 0.2, f: [2800, 700], q: 1.2, vol: 0.7 }),
   victoire: (c, o, t) => {
     marimba(c, o, t, [C5, E5, G5, C6], 0.11, 0.3, 0.4);

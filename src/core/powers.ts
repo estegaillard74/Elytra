@@ -37,15 +37,6 @@ export function talentOf(insect: Pick<Insect, 'family' | 'genome'>): TalentId | 
   return family.talent;
 }
 
-export const TALENT_LABELS: Record<TalentId, string> = {
-  charge: 'Charge : dégâts ×1,8',
-  eclair: 'Éclair : deux attaques',
-  toile: 'Toile : l\'adversaire perd son prochain tour',
-  dard: 'Dard : poison pendant 3 tours',
-  bond: 'Bond : ni esquive ni protection possible',
-  jet: 'Jet brûlant : traverse la protection',
-};
-
 /** Les insectes présents (vivants, sortis de l'œuf, pas en expédition) d'un enclos qui ont ce pouvoir. */
 export function withPowerIn(s: GameState, enclosureId: string, power: PowerId): Insect[] {
   const first = s.enclosures[0]?.id;

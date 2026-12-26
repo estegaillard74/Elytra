@@ -237,17 +237,17 @@ export function board(scene: Phaser.Scene, x: number, y: number, w: number, h: n
 
 /**
  * Rend un conteneur déroulable au doigt (et à la molette) quand son contenu dépasse le bas de l'écran.
- * `bottom` = bas du contenu (coordonnées sans défilement). Renvoie le décalage de départ appliqué.
+ * `bottom` = bas du contenu (coordonnées sans défilement) ; `view` = zone visible (écrans sans barre de navigation).
  */
-export function scrollable(scene: Phaser.Scene, c: Phaser.GameObjects.Container, bottom: number, startOffset = 0): void {
-  const max = Math.max(0, bottom - (CONTENT_BOTTOM - 14));
+export function scrollable(scene: Phaser.Scene, c: Phaser.GameObjects.Container, bottom: number, startOffset = 0, view = { top: TOP_BAR_HEIGHT as number, bottom: CONTENT_BOTTOM as number }): void {
+  const max = Math.max(0, bottom - (view.bottom - 14));
   c.y = Math.max(-max, Math.min(0, startOffset));
   if (max <= 0) return;
   let startY = 0;
   let startC = 0;
   let down = false;
   const onDown = (p: Phaser.Input.Pointer) => {
-    down = p.worldY > TOP_BAR_HEIGHT && p.worldY < CONTENT_BOTTOM;
+    down = p.worldY > view.top && p.worldY < view.bottom;
     scrolling = false;
     startY = p.worldY;
     startC = c.y;
@@ -593,7 +593,7 @@ export function portrait(
   }
 }
 
-const STAT_ICON_COLORS: Record<string, number> = { force: 0xe2412f, vitesse: 0xf2a922, endurance: 0xe85a8a, agilite: 0x3e86c0 };
+export const STAT_ICON_COLORS: Record<string, number> = { force: 0xe2412f, vitesse: 0xf2a922, endurance: 0xe85a8a, agilite: 0x3e86c0 };
 
 /** Les quatre forces d'un insecte en petites barres avec icônes (deux colonnes), ou « Forces inconnues ». */
 export function statBars(scene: Phaser.Scene, into: Phaser.GameObjects.Container, insect: Insect, x: number, y: number, w: number, color: string = COLORS.muted): void {

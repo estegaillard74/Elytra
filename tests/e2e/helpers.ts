@@ -46,11 +46,12 @@ export const strongTeam = (page: Page, champions: number, wins: string[]) =>
     const gift = s.vendor?.gift ?? [];
     const base = s.insects[0];
     const genomes: Record<string, unknown> = {
+      scarabee: { ...base.genome, espece: ['rhino', 'rhino'] },
       mante: { espece: ['pres', 'pres'], couleur: ['vert', 'vert'], pattes: ['normales', 'normales'], taille: ['moyenne', 'moyenne'], ailes: ['courtes', 'courtes'] },
       scorpion: { espece: ['pierres', 'pierres'], couleur: ['noir', 'noir'], pinces: ['larges', 'larges'], queue: ['normale', 'normale'], taille: ['moyenne', 'moyenne'] },
     };
     const strong = (id: string, name: string, family: string) => ({
-      ...structuredClone(base), id, name, family, genome: genomes[family] ?? base.genome, inherited: { force: 100, vitesse: 100, endurance: 100, agilite: 100 }, lastMatchDay: undefined,
+      ...structuredClone(base), id, name, family, genome: genomes[family] ?? base.genome, personality: 'calme', inherited: { force: 100, vitesse: 100, endurance: 100, agilite: 100 }, lastMatchDay: undefined, cards: undefined,
     });
     s.insects = [strong('x1', 'Gros Bill', 'scarabee'), strong('x2', 'Sabrina', 'mante'), strong('x3', 'Piquant', 'scorpion'), strong('x4', 'Remplaçant', 'scarabee'), ...gift];
     s.arena = { champions: champs, finals: 0, wins: won };
@@ -59,26 +60,32 @@ export const strongTeam = (page: Page, champions: number, wins: string[]) =>
 
 export const arena = (page: Page) => page.evaluate(() => (window as unknown as { __elytra: Arena }).__elytra.registry.get('state').arena);
 
-/** Joue le combat en cours comme quelqu'un qui lit l'écran : esquive les coups forts, sinon talent ou attaque. */
-export async function fightToEnd(page: Page, onStrong?: () => Promise<unknown>): Promise<void> {
-  let shown = false;
-  for (let k = 0; k < 400; k++) {
-    const st = await page.evaluate(() => {
-      const f = (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Fight');
-      if (f.over) return 'fini';
-      if (f.pause) return 'attente';
-      const a = f.enemy.strong && !f.enemy.stunned ? 'esquiver' : f.player.talentCooldown === 0 && f.player.talent ? 'talent' : 'attaquer';
-      return a;
-    });
-    if (st === 'fini') return;
-    if (st === 'esquiver' && onStrong && !shown) {
-      shown = true;
-      await onStrong();
+/** Prend une carte si on en propose, pour pouvoir revenir à l'arène. */
+export async function takeCard(page: Page): Promise<void> {
+  const pending = await page.evaluate(() => (window as unknown as { __elytra: Arena }).__elytra.registry.get('state').cards.pending?.length ?? 0);
+  if (!pending) return;
+  await page.waitForTimeout(700); // les cartes arrivent une par une
+  const name = await page.evaluate(() => {
+    const g = (window as unknown as { __elytra: Arena }).__elytra;
+    return g.registry.get('state').cards.pending[0] as string;
+  });
+  expect(name).toBeTruthy();
+  await page.mouse.click(195 - 118, (await buttons(page)).filter((b) => b.h === 172).at(-1)!.y);
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => (window as unknown as { __elytra: Arena }).__elytra.registry.get('state').cards.pending)).toBeUndefined();
+}
+
+/** Fait passer vite le combat en cours, en mode auto, jusqu'à la fenêtre de fin. */
+export async function fightToEnd(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const f = (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Fight');
+    f.melee.setAuto(true);
+    for (let k = 0; k < 60000 && !f.melee.over; k++) {
+      f.melee.step(1 / 40);
+      f.melee.events = [];
     }
-    if (st !== 'attente') await page.evaluate((a) => (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Fight').turn(a), st);
-    await page.waitForTimeout(st === 'attente' ? 200 : 15);
-  }
-  throw new Error('le combat ne finit pas');
+  });
+  await expect.poll(async () => (await buttons(page)).some((b) => b.h === 172 || b.name.startsWith('Retour')), { timeout: 15_000 }).toBe(true);
 }
 
 export const NAV_X = { Habitat: 42, Market: 118, Garden: 195, Arena: 272, Codex: 348 };
@@ -88,3 +95,10 @@ export async function navTap(page: Page, key: keyof typeof NAV_X): Promise<void>
   const height = page.viewportSize()?.height ?? 844;
   await page.mouse.click(NAV_X[key], height - 40);
 }
+
+/** Rend l'équipe du joueur presque invincible : l'essai porte sur les écrans, pas sur la chance au combat. */
+export const toughen = (page: Page) =>
+  page.evaluate(() => {
+    const f = (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Fight');
+    for (const u of f.melee.team(0)) u.hp = u.max = 50_000;
+  });
