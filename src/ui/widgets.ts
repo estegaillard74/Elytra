@@ -11,6 +11,7 @@ import { icon } from '../render/uiIcons';
 import { THEME } from './theme';
 import { BOARD, COLORS, CONTENT_BOTTOM, FONT, FULL, GAME_HEIGHT, GAME_WIDTH, HUD_HEIGHT, NAV, NAV_HEIGHT, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
 import { deviceName, openFeedback } from './feedback';
+import { ScrollPhysics } from './scrollPhysics';
 import { playCue, soundSettings } from './sound';
 import { openSoundPanel } from './soundPanel';
 import { setTarget } from './targets';
@@ -22,6 +23,8 @@ export const TAP_LOCK_MS = 350;
 let lastTapAt = -Infinity;
 /** Vrai pendant qu'on fait glisser une liste : le doigt qui se lève ne déclenche pas de bouton. */
 let scrolling = false;
+/** Vrai pendant qu'une liste continue sur son élan. */
+let gliding = false;
 
 export interface ButtonOpts {
   /** Pas de liseré (boutons de la barre du haut). */
@@ -55,6 +58,8 @@ function textOn(color: number, opts: ButtonOpts): string {
 
 /** Vrai pendant qu'un doigt fait défiler une liste (un toucher qui finit ne compte pas). */
 export const isScrolling = () => scrolling;
+/** Vrai pendant qu'une liste file encore sur son élan (ne pas la redessiner à ce moment-là). */
+export const isGliding = () => gliding;
 
 /** À appeler quand un toucher se termine : faux si on faisait défiler ou si un autre toucher vient d'avoir lieu. */
 export function tapAllowed(): boolean {
@@ -241,40 +246,64 @@ export function board(scene: Phaser.Scene, x: number, y: number, w: number, h: n
  */
 export function scrollable(scene: Phaser.Scene, c: Phaser.GameObjects.Container, bottom: number, startOffset = 0, view = { top: TOP_BAR_HEIGHT as number, bottom: CONTENT_BOTTOM as number }): void {
   const max = Math.max(0, bottom - (view.bottom - 14));
-  c.y = Math.max(-max, Math.min(0, startOffset));
+  const list = new ScrollPhysics(max, startOffset);
+  // calé sur les pixels réels de l'écran : les textes restent nets pendant le mouvement
+  const place = () => (c.y = Math.round(list.offset * RES) / RES);
+  place();
   if (max <= 0) return;
-  let startY = 0;
-  let startC = 0;
-  let down = false;
+  let finger: Phaser.Input.Pointer | null = null;
   const onDown = (p: Phaser.Input.Pointer) => {
-    down = p.worldY > view.top && p.worldY < view.bottom;
+    if (finger) return; // un deuxième doigt ne compte pas
     scrolling = false;
-    startY = p.worldY;
-    startC = c.y;
+    if (p.worldY <= view.top || p.worldY >= view.bottom) return;
+    finger = p;
+    // toucher une liste lancée l'arrête, sans appuyer sur le bouton qui passe dessous
+    scrolling = list.press(p.worldY, p.event.timeStamp);
   };
   const onMove = (p: Phaser.Input.Pointer) => {
-    if (!down || !p.isDown) return;
-    const dy = p.worldY - startY;
-    if (Math.abs(dy) > 10) scrolling = true;
-    if (scrolling) c.y = Math.max(-max, Math.min(0, startC + dy));
+    if (p !== finger || !p.isDown) return;
+    list.move(p.worldY, p.event.timeStamp);
+    if (list.dragging) scrolling = true;
+    place();
   };
-  const onUp = () => {
-    down = false;
+  // heure du geste lui-même : le jeu peut le recevoir en retard, et croirait que le doigt s'était arrêté
+  const letGo = (at: number) => {
+    finger = null;
+    list.release(at);
+    gliding = list.moving;
     // le bouton sous le doigt reçoit son « pointerup » avant la scène : on peut remettre à zéro juste après
     scene.time.delayedCall(0, () => (scrolling = false));
   };
+  const onUp = (p: Phaser.Input.Pointer) => {
+    if (p === finger) letGo(p.event.timeStamp);
+  };
   const onWheel = (_p: unknown, _o: unknown, _dx: number, dy: number) => {
-    c.y = Math.max(-max, Math.min(0, c.y - dy));
+    list.jump(-dy);
+    place();
+  };
+  const onUpdate = (_t: number, delta: number) => {
+    // doigt levé sans que le jeu l'apprenne (appel, geste de l'iPhone…)
+    if (finger && !finger.isDown) letGo(performance.now());
+    if (list.moving) {
+      list.step(Math.min(delta, 50));
+      place();
+    }
+    gliding = list.moving;
   };
   scene.input.on('pointerdown', onDown);
   scene.input.on('pointermove', onMove);
   scene.input.on('pointerup', onUp);
+  scene.input.on('pointerupoutside', onUp);
   scene.input.on('wheel', onWheel);
+  scene.events.on('update', onUpdate);
   c.once('destroy', () => {
+    scrolling = gliding = false;
     scene.input.off('pointerdown', onDown);
     scene.input.off('pointermove', onMove);
     scene.input.off('pointerup', onUp);
+    scene.input.off('pointerupoutside', onUp);
     scene.input.off('wheel', onWheel);
+    scene.events.off('update', onUpdate);
   });
 }
 
