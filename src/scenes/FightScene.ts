@@ -15,7 +15,7 @@ import { TECHNIQUES } from '../core/techniques';
 import type { GameState, Insect } from '../core/types';
 import { cardDotKey, ensureCardArt } from '../render/cardArt';
 import { ensureWalker, WALKER_SIZE } from '../render/walkers';
-import { cardRow, CARD_H } from '../ui/cards';
+import { cardRow, CARD_H, fightChoices } from '../ui/cards';
 import { COLORS, FULL, GAME_HEIGHT, GAME_WIDTH, RES } from '../ui/layout';
 import { playCue } from '../ui/sound';
 import { act, getState, setState } from '../ui/store';
@@ -579,7 +579,7 @@ export class FightScene extends Phaser.Scene {
     c.add(label(this, GAME_WIDTH / 2, y + 10, 'Prends une carte !', { serif: true, size: 21, color: COLORS.warmText }).setOrigin(0.5));
     ensureCardArt(this).catch(() => undefined).then(() => {
       if (this.sys.isActive() && c.active) {
-        cardRow(this, c, y + 28 + CARD_H / 2, () => {
+        cardRow(this, c, y + 28 + CARD_H / 2, fightChoices(getState(this)), () => {
           hint.destroy();
           next();
         });

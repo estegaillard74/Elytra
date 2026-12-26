@@ -5,9 +5,9 @@ import { canCompete, checkTeam, FINAL, type Opponent } from '../core/league';
 import { effectiveStats, stage } from '../core/lifecycle';
 import { MELEE_TALENTS, STYLES } from '../core/melee';
 import { talentOf } from '../core/powers';
-import { STAT_KEYS, type CardSlot, type GameState, type Insect } from '../core/types';
+import { STAT_KEYS, type CardSlot, type GameState, type Insect, type Stats } from '../core/types';
 import { cardDotKey, ensureCardArt } from '../render/cardArt';
-import { cardBack, cardFace, CARD_H, CARD_W, cardSlot, fightBars, touchable } from '../ui/cards';
+import { cardBack, cardFace, CARD_H, CARD_W, cardSlot, fightBars, fightLook, touchable } from '../ui/cards';
 import { COLORS, FULL, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { act, getState } from '../ui/store';
 import { board, button, fitText, label, panel, personalityLabel, portrait, RARITY_TONES, rarityOf, insectPicture, scrollable, toast } from '../ui/widgets';
@@ -30,6 +30,47 @@ export function forestFloor(scene: Phaser.Scene, dark = 0): void {
     img.setScale(Math.max(GAME_WIDTH / img.width, FULL.h / img.height));
   }
   if (dark) scene.add.rectangle(GAME_WIDTH / 2, FULL.cy, GAME_WIDTH, FULL.h, 0x0a1206, dark).setDepth(-28);
+}
+
+/** Fond crème, liste qui défile, et en-tête fixe par-dessus. Renvoie la liste et l'en-tête. */
+export function sheetPage(scene: Phaser.Scene, c: Phaser.GameObjects.Container, title: string, headH: number, close: () => void): { list: Phaser.GameObjects.Container; head: Phaser.GameObjects.Container } {
+  const back = scene.add.graphics().fillStyle(COLORS.panel, 1).fillRect(0, FULL.y, GAME_WIDTH, FULL.h);
+  const list = scene.add.container(0, 0);
+  const head = scene.add.container(0, 0);
+  const g = scene.add.graphics();
+  g.fillStyle(COLORS.panel, 1).fillRect(0, FULL.y, GAME_WIDTH, headH - FULL.y);
+  g.fillStyle(COLORS.line, 0.25).fillRect(0, headH, GAME_WIDTH, 3);
+  head.add([g, fitText(label(scene, 16, 34, title, { serif: true, size: 25 }).setOrigin(0, 0.5), 250)]);
+  head.add(button(scene, GAME_WIDTH - 60, 34, 'Fermer', () => close(), { w: 100, color: COLORS.panelLight, textColor: COLORS.text }));
+  c.add([back, list, head]);
+  return { list, head };
+}
+
+export interface InsectRowOpts {
+  chosen: boolean;
+  /** Pourquoi il ne peut pas venir aujourd'hui. */
+  reason?: string;
+  talent: string;
+  /** Images rondes de ses cartes. */
+  dots?: string[];
+  /** Ce que ses cartes ajoutent (sinon : ses cartes de combat). */
+  plus?: Stats;
+  onTap: () => void;
+}
+
+/** Une ligne pour choisir un insecte : portrait, talent, cartes et qualités. */
+export function insectRow(scene: Phaser.Scene, i: Insect, y: number, opts: InsectRowOpts): Phaser.GameObjects.Container {
+  const ok = !opts.reason;
+  const row = scene.add.container(GAME_WIDTH / 2, y + 46, [panel(scene, 12 - GAME_WIDTH / 2, -46, GAME_WIDTH - 24, 92, opts.chosen ? 0xe4f5d4 : 0xffffff)]);
+  portrait(scene, row, i, -142, 0, 74);
+  row.add(fitText(label(scene, -96, -38, `${i.name} ${i.sex === 'M' ? '♂' : '♀'}`, { size: 15, bold: true }), 120));
+  row.add(label(scene, -96, -14, opts.reason ?? opts.talent, { size: 13, width: 112, color: ok ? COLORS.accentText : COLORS.dangerText }));
+  if (ok) row.add(label(scene, -96, 3, personalityLabel(i), { size: 12, color: COLORS.muted }));
+  opts.dots?.forEach((key, k) => {
+    if (scene.textures.exists(key)) row.add(scene.add.image(-86 + k * 25, 32, key).setDisplaySize(22, 22));
+  });
+  fightBars(scene, row, i, 26, -36, 142, 19, false, opts.plus);
+  return ok ? touchable(scene, row, GAME_WIDTH - 24, 92, `choix ${i.name}`, opts.onTap) : row.setAlpha(0.6);
 }
 
 /** Avant un combat : qui se bat, et avec quelles cartes. */
@@ -205,20 +246,6 @@ export class PrepScene extends Phaser.Scene {
     this.draw();
   }
 
-  /** Fond crème, liste qui défile, et en-tête fixe par-dessus. Renvoie la liste et l'en-tête. */
-  private page(c: Phaser.GameObjects.Container, title: string, headH: number): { list: Phaser.GameObjects.Container; head: Phaser.GameObjects.Container } {
-    const back = this.add.graphics().fillStyle(COLORS.panel, 1).fillRect(0, FULL.y, GAME_WIDTH, FULL.h);
-    const list = this.add.container(0, 0);
-    const head = this.add.container(0, 0);
-    const g = this.add.graphics();
-    g.fillStyle(COLORS.panel, 1).fillRect(0, FULL.y, GAME_WIDTH, headH - FULL.y);
-    g.fillStyle(COLORS.line, 0.25).fillRect(0, headH, GAME_WIDTH, 3);
-    head.add([g, fitText(label(this, 16, 34, title, { serif: true, size: 25 }).setOrigin(0, 0.5), 250)]);
-    head.add(button(this, GAME_WIDTH - 60, 34, 'Fermer', () => this.close(), { w: 100, color: COLORS.panelLight, textColor: COLORS.text }));
-    c.add([back, list, head]);
-    return { list, head };
-  }
-
   private drawSheet(c: Phaser.GameObjects.Container, offset: number): void {
     const s = getState(this);
     const sheet = this.sheet!;
@@ -227,7 +254,7 @@ export class PrepScene extends Phaser.Scene {
     if (!me) return this.close();
     const { slot } = sheet;
     const headH = 142;
-    const { list, head } = this.page(c, SLOTS[slot].label, headH);
+    const { list, head } = sheetPage(this, c, SLOTS[slot].label, headH, () => this.close());
     portrait(this, head, me, 48, 97, 68);
     fightBars(this, head, me, 96, 64, 180, 18, true);
     const talent = MELEE_TALENTS[talentOf(me) ?? 'tete'];
@@ -239,10 +266,10 @@ export class PrepScene extends Phaser.Scene {
       const x = GAME_WIDTH / 2 + ((k % 3) - 1) * (CARD_W + 13);
       const y = headH + 14 + CARD_H / 2 + Math.floor(k / 3) * (CARD_H + 13);
       const level = cardLevel(s, card.id);
-      if (!level) return void list.add(cardBack(this, x, y, slot));
+      if (!level) return void list.add(cardBack(this, x, y, SLOTS[slot].color));
       const by = bearer(s, card.id);
       const mine = by?.id === me.id;
-      list.add(cardFace(this, x, y, card.id, level, {
+      list.add(cardFace(this, x, y, fightLook(card.id), level, {
         mine,
         worn: by,
         onTap: () => {
@@ -258,7 +285,7 @@ export class PrepScene extends Phaser.Scene {
   private drawInsects(c: Phaser.GameObjects.Container, place: number, offset: number): void {
     const s = getState(this);
     const headH = 66;
-    const { list } = this.page(c, 'Qui se bat ?', headH);
+    const { list } = sheetPage(this, c, 'Qui se bat ?', headH, () => this.close());
     const now = this.places[place];
     let y = headH + 14;
     const all = this.candidates().sort((a, b) => Number(canCompete(s, b.id).ok) - Number(canCompete(s, a.id).ok) || strength(b) - strength(a));
@@ -273,26 +300,13 @@ export class PrepScene extends Phaser.Scene {
     for (const i of all) {
       const can = canCompete(s, i.id);
       const at = this.places.indexOf(i.id);
-      const g = panel(this, 12 - GAME_WIDTH / 2, -46, GAME_WIDTH - 24, 92, at >= 0 ? 0xe4f5d4 : 0xffffff);
-      const row = this.add.container(GAME_WIDTH / 2, y + 46, [g]);
-      portrait(this, row, i, -142, 0, 74);
-      row.add(fitText(label(this, -96, -38, `${i.name} ${i.sex === 'M' ? '♂' : '♀'}`, { size: 15, bold: true }), 120));
-      row.add(label(this, -96, -14, can.ok ? MELEE_TALENTS[talentOf(i) ?? 'tete'].name : can.reason, { size: 13, width: 112, color: can.ok ? COLORS.accentText : COLORS.dangerText }));
-      if (can.ok) row.add(label(this, -96, 3, personalityLabel(i), { size: 12, color: COLORS.muted }));
-      SLOT_IDS.forEach((slot, k) => {
-        const id = i.cards?.[slot];
-        if (id && this.textures.exists(cardDotKey(id))) row.add(this.add.image(-86 + k * 25, 32, cardDotKey(id)).setDisplaySize(22, 22));
-      });
-      fightBars(this, row, i, 26, -36, 142, 19);
-      if (can.ok) {
-        touchable(this, row, GAME_WIDTH - 24, 92, `choix ${i.name}`, () => {
-          // déjà dans l'équipe : ils échangent leurs places
-          if (at >= 0) this.places[at] = now;
-          this.places[place] = i.id;
-          this.close();
-        });
-      } else row.setAlpha(0.6);
-      list.add(row);
+      const dots = SLOT_IDS.flatMap((slot) => (i.cards?.[slot] ? [cardDotKey(i.cards[slot])] : []));
+      list.add(insectRow(this, i, y, { chosen: at >= 0, reason: can.ok ? undefined : can.reason, talent: MELEE_TALENTS[talentOf(i) ?? 'tete'].name, dots, onTap: () => {
+        // déjà dans l'équipe : ils échangent leurs places
+        if (at >= 0) this.places[at] = now;
+        this.places[place] = i.id;
+        this.close();
+      } }));
       y += 102;
     }
     scrollable(this, list, y + 14, offset, { top: headH, bottom: GAME_HEIGHT });

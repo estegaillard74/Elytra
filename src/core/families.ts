@@ -218,7 +218,7 @@ const araigneeLoci: Locus[] = [
     sp('epeire', 'Épeire des jardins', 'commune', 'Sa toile attrape des mouches gratuites dans son enclos.', {
       power: 'mouches', beauty: 4, look: { motif: 'croix', couleur: 'brun' },
     }),
-    sp('sauteuse', 'Sauteuse rayée', 'commune', 'Grand bond : sprint plus puissant en course.', {
+    sp('sauteuse', 'Sauteuse rayée', 'commune', 'Grand bond : son talent dure plus longtemps en course.', {
       power: 'grandBond', stats: { vitesse: 8, endurance: -4 }, beauty: 4, look: { motif: 'rayures', couleur: 'noir', taille: 'petite' }, extras: ['grosYeux'],
     }),
     sp('loup', 'Araignée-loup', 'commune', 'Porte ses petits : souvent deux œufs.', {
@@ -356,7 +356,7 @@ const sauteurLoci: Locus[] = [
     sp('grillonBois', 'Grillon des bois', 'commune', 'Se reproduit vite : la femelle se repose un seul jour.', {
       power: 'reproRapide', stats: { force: -4, vitesse: 4 }, beauty: 2, look: { couleur: 'brun', taille: 'petite' }, extras: ['grillon'],
     }),
-    sp('verte', 'Sauterelle verte', 'commune', 'Le plus long bond : sprint plus puissant en course.', {
+    sp('verte', 'Sauterelle verte', 'commune', 'Le plus long bond en course.', {
       power: 'grandBond', stats: { agilite: 6 }, beauty: 4, look: { couleur: 'vert' }, extras: ['longuesAntennes'],
     }),
     sp('voyageur', 'Criquet voyageur', 'peu-commune', 'Expéditions plus courtes et mieux payées.', {

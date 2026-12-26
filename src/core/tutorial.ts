@@ -93,7 +93,7 @@ const HINTS: Partial<Record<TutorialStep, TutorialHint[]>> = {
     home('Reviens dans l\'Habitat voir tes scarabées.'),
   ],
   course: [
-    { target: 'race-couloir', text: 'Prends ce couloir : on court plus vite sur la pierre.', top: true },
+    { target: 'race-partir', text: 'Voilà ton coureur et ses cartes. Touche « À vos marques ! ».' },
     { target: 'arena-courir', text: 'Voici ton premier adversaire, le plus facile. Touche « Courir ».' },
     CLOSE,
     { target: 'nav-Arena', text: 'Un œuf ! Pendant qu\'il se prépare, va faire une course à l\'Arène.' },
@@ -107,7 +107,6 @@ const HINTS: Partial<Record<TutorialStep, TutorialHint[]>> = {
 
 /** Pendant une course, quelle que soit l'étape. */
 const RACE_HINTS: TutorialHint[] = [
-  { target: 'race-sprint', text: 'Attends que la jauge soit pleine, puis touche « SPRINT ».', top: true, step: 'course' },
   { target: 'race-retour', text: 'Course finie ! Gagner rapporte des pièces, perdre ne coûte rien.', step: 'course' },
 ];
 

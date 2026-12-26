@@ -2,24 +2,27 @@ import Phaser from 'phaser';
 import { FAMILIES } from '../core/families';
 import {
   arenaOf, canChallenge, canCompete, championFight, ENDLESS, endlessOpen, endlessWave, FINAL, finalFight, hasBeaten, isOpen, leagueFights, LEAGUES,
-  leagueWins, matchReward, raceOpponents, REMATCH, teamRule, WINS_FOR_CHAMPION, type Fight, type MatchKind,
+  leagueWins, matchReward, raceOpponents, REMATCH, teamRule, WINS_FOR_CHAMPION, type Fight, type MatchKind, type RaceEntry,
 } from '../core/league';
 import { stage } from '../core/lifecycle';
 import { STYLES } from '../core/melee';
 import { bookOf } from '../core/cards';
+import { raceBookOf } from '../core/raceCards';
 import type { Insect } from '../core/types';
 import { COLORS, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { getState } from '../ui/store';
-import { button, fitText, label, panel, personalityLabel, portrait, scrollable, statBars, titlePlate, toast, topBar } from '../ui/widgets';
+import { button, fitText, label, panel, personalityLabel, portrait, scrollable, statBars, titlePlate, topBar } from '../ui/widgets';
 import { openCardChoice } from '../ui/cards';
 import { icon } from '../render/uiIcons';
 
 export interface RaceMatch {
   insectId: string;
-  opponent: Insect;
-  others: Insect[];
   league: number;
+  /** Numéro de la course dans la ligue, de 0 à 2. */
+  n: number;
   reward: number;
+  /** Inscription choisie (aucune : la course est gratuite). */
+  entry?: RaceEntry;
 }
 
 export interface FightMatch extends Fight {
@@ -60,8 +63,14 @@ export class ArenaScene extends Phaser.Scene {
     if (champions + Math.min(1, finals) > this.known) this.page = null;
     this.known = champions + Math.min(1, finals);
     this.draw();
-    // carte gagnée mais pas encore choisie (jeu fermé juste après la victoire)
-    if (bookOf(getState(this)).pending?.length) openCardChoice(this, 'Prends une carte !', () => this.draw());
+    this.pendingCards();
+  }
+
+  /** Carte gagnée mais pas encore choisie (jeu fermé juste après la victoire). */
+  private pendingCards(): void {
+    const s = getState(this);
+    if (bookOf(s).pending?.length) openCardChoice(this, 'combat', () => this.pendingCards());
+    else if (raceBookOf(s).pending?.length) openCardChoice(this, 'course', () => this.draw());
   }
 
   private candidates(): Insect[] {
@@ -145,14 +154,12 @@ export class ArenaScene extends Phaser.Scene {
       y += 26;
     };
     heading('Courses', 'race');
-    const racers = raceOpponents(s, page);
-    racers.forEach((foe, k) => {
-      row('race', foe, 'Courir', check.ok, (reward) => {
-        const ok = canCompete(getState(this), me.id);
-        if (!ok.ok) return toast(this, ok.reason, 760);
+    const runner = check.ok ? me : list.find((i) => canCompete(s, i.id).ok);
+    raceOpponents(s, page).forEach((foe, k) => {
+      row('race', foe, 'Courir', !!runner, (reward) => {
         this.page = page;
-        this.registry.set('match', { insectId: me.id, opponent: foe, others: racers.filter((f) => f !== foe), league: page, reward } satisfies RaceMatch);
-        this.scene.start('Race');
+        this.registry.set('match', { insectId: runner!.id, league: page, n: k, reward } satisfies RaceMatch);
+        this.scene.start('RacePrep');
       }, k === 0 ? 'arena-courir' : undefined);
       for (let n = 0; n < 3; n++) c.add(icon(this, 'etoile', 101 + n * 16, y + 36, 14).setAlpha(n <= k ? 1 : 0.25));
       statBars(this, c, foe, 94, y + 46, 168);
