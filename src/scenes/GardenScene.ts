@@ -16,7 +16,7 @@ import { STAT_KEYS, type ColonyId, type GameState, type Insect, type Trophy } fr
 import { ensureInsectTexture, insectImage } from '../render/textures';
 import { COLORS, FULL, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { act, getState } from '../ui/store';
-import { button, fitText, insectPicture, label, board, panel, scrollable, toast, topBar } from '../ui/widgets';
+import { button, fitText, insectPicture, isGliding, label, board, panel, scrollable, toast, topBar } from '../ui/widgets';
 
 type Tab = 'colonies' | 'expeditions' | 'trophees' | 'visiteurs';
 const TABS: [Tab, string][] = [
@@ -63,7 +63,7 @@ export class GardenScene extends Phaser.Scene {
   update(_t: number, delta: number): void {
     // le temps des expéditions défile
     this.sinceDraw += delta;
-    if (this.tab === 'expeditions' && this.sinceDraw > 5000 && !this.input.activePointer.isDown) this.draw();
+    if (this.tab === 'expeditions' && this.sinceDraw > 5000 && !this.input.activePointer.isDown && !isGliding()) this.draw();
   }
 
   private run(f: (s: GameState) => GameState, ok?: string): void {
