@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { arena, buttons, fightToEnd, navTap, strongTeam, tap, watchErrors, type Arena } from './helpers';
+import { arena, buttons, fightToEnd, navTap, strongTeam, takeCard, toughen, tap, watchErrors, type Arena } from './helpers';
 
 
 test('le jeu démarre, sans erreur, et sauvegarde', async ({ page }) => {
@@ -63,10 +63,15 @@ test('une course et un combat se jouent jusqu\'au bout', async ({ page }) => {
   await tap(page, 'Changer'); // changer d'insecte
   await tap(page, 'Combattre', 0);
   await page.waitForTimeout(1000);
-  for (let k = 0; k < 40; k++) {
-    await page.mouse.click(52, 770);
-    await page.waitForTimeout(60);
-  }
+  // préparation : ses cartes, puis le vrai combat en direct
+  await tap(page, 'Remplir');
+  await tap(page, 'Attaque', 0).catch(() => undefined);
+  if ((await buttons(page)).some((b) => b.name === 'Fermer')) await tap(page, 'Fermer');
+  await tap(page, 'Au combat');
+  await page.waitForTimeout(1500);
+  await tap(page, 'Vitesse');
+  await tap(page, 'Auto');
+  await fightToEnd(page);
   expect(errors).toEqual([]);
 });
 
@@ -130,7 +135,7 @@ test('toucher deux fois « Acheter » n\'achète qu\'une fois', async ({ page })
   expect(await count()).toBe(n + 1);
 });
 
-type H = { __elytra: { registry: { get: (k: string) => { foods: { x: number; y: number }[]; inventory: Record<string, number> } }; scene: { getScene: (k: string) => { drawTray: () => void } } } };
+type H = { __elytra: { registry: { get: (k: string) => { insects: unknown[]; foods: { x: number; y: number }[]; inventory: Record<string, number> } }; scene: { getScene: (k: string) => { scene: { restart: () => void } } } } };
 
 test.describe('écran Retina (iPhone, 3 pixels par point)', () => {
   test.use({ deviceScaleFactor: 3 });
@@ -140,9 +145,12 @@ test.describe('écran Retina (iPhone, 3 pixels par point)', () => {
     const foods = () => page.evaluate(() => (window as unknown as H).__elytra.registry.get('state').foods);
     await page.evaluate(() => {
       const game = (window as unknown as H).__elytra;
-      game.registry.get('state').inventory.pomme = 3;
-      game.scene.getScene('Habitat').drawTray();
+      const state = game.registry.get('state');
+      state.inventory.pomme = 3;
+      state.insects = []; // un insecte qui passe sous le doigt ouvrirait sa fiche
+      game.scene.getScene('Habitat').scene.restart();
     });
+    await page.waitForTimeout(500);
     const n = (await foods()).length;
     const pomme = (await buttons(page)).find((b) => b.name.startsWith('Pomme'))!;
     await page.mouse.click(pomme.x, pomme.y); // bouton « Pomme »
@@ -423,15 +431,25 @@ for (const height of [700, 844]) {
     await shot('5-champion');
     await tap(page, 'Défier');
     await shot('6-equipe');
-    // retirer un insecte : on ne peut plus partir ; le remettre : c'est bon
-    await tap(page, 'N° 1');
-    expect((await buttons(page)).some((b) => b.name === 'N° 3')).toBe(false);
-    await tap(page, 'Choisir', 0);
+    // retirer un insecte, en remettre un autre, puis donner une carte
+    await tap(page, 'insecte 1');
+    await tap(page, 'Laisser');
+    expect((await buttons(page)).filter((b) => b.name === 'Choisir')).toHaveLength(1);
+    await tap(page, 'Choisir');
+    await tap(page, 'choix Gros Bill');
+    await tap(page, 'Défense', 0);
+    await shot('6b-cartes');
+    await tap(page, 'Carapace');
+    expect((await buttons(page)).some((b) => b.name === 'Carapace')).toBe(true);
+    await tap(page, 'Remplir');
     await tap(page, 'Au combat');
+    await page.waitForTimeout(2500);
     await shot('7-combat');
-    await fightToEnd(page, () => shot('8-coup-fort'));
+    await toughen(page);
+    await fightToEnd(page);
     await shot('9-gagne');
     expect((await arena(page)).champions).toBe(3);
+    await takeCard(page);
     await tap(page, 'Retour');
     await shot('10-ligue4');
 
@@ -444,13 +462,10 @@ for (const height of [700, 844]) {
     await shot('11-final');
     await tap(page, 'Défier');
     await tap(page, 'Au combat');
-    await page.evaluate(() => {
-      const f = (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Fight');
-      f.player.hp = f.player.maxHp = 5000;
-      f.draw();
-    });
+    await toughen(page);
     await fightToEnd(page);
     await shot('12-fin');
+    await takeCard(page);
     expect((await arena(page)).finals).toBe(1);
     expect(errors).toEqual([]);
   });

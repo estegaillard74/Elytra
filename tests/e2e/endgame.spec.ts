@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { arena, buttons, fightToEnd, NAV_X, navTap, strongTeam, tap, watchErrors, type Arena } from './helpers';
+import { arena, buttons, fightToEnd, NAV_X, navTap, strongTeam, takeCard, tap, watchErrors, type Arena } from './helpers';
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as { __elytra: Arena }).__elytra.registry.get('state'));
 const patch = (page: Page, f: string) =>
@@ -152,15 +152,13 @@ for (const height of [700, 844]) {
       await page.screenshot({ path: info.outputPath('1-page.png') });
       await tap(page, 'Commencer');
       await tap(page, 'Au combat');
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(3000);
       await page.screenshot({ path: info.outputPath('2-combat.png') });
-      await tap(page, 'Venin');
-      await page.waitForTimeout(300);
-      await page.screenshot({ path: info.outputPath('3-technique.png') });
       await fightToEnd(page);
       await page.waitForTimeout(500);
       await page.screenshot({ path: info.outputPath('4-fin.png') });
       expect((await arena(page)).best).toBeGreaterThan(2);
+      await takeCard(page);
       await tap(page, 'Retour');
       await page.waitForTimeout(400);
       await page.screenshot({ path: info.outputPath('5-record.png') });

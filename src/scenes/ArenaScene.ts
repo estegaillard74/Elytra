@@ -1,15 +1,17 @@
 import Phaser from 'phaser';
 import { FAMILIES } from '../core/families';
-import { STYLES } from '../core/fight';
 import {
-  arenaOf, canChallenge, canCompete, championTeam, checkTeam, ENDLESS, endlessFoe, endlessOpen, FINAL, fightOpponents, finalTeam, hasBeaten, isOpen, LEAGUES,
-  leagueWins, matchReward, raceOpponents, REMATCH, teamRule, WINS_FOR_CHAMPION, type MatchKind, type Opponent,
+  arenaOf, canChallenge, canCompete, championFight, ENDLESS, endlessOpen, endlessWave, FINAL, finalFight, hasBeaten, isOpen, leagueFights, LEAGUES,
+  leagueWins, matchReward, raceOpponents, REMATCH, teamRule, WINS_FOR_CHAMPION, type Fight, type MatchKind,
 } from '../core/league';
-import { effectiveStats, stage } from '../core/lifecycle';
-import { STAT_KEYS, type Insect } from '../core/types';
+import { stage } from '../core/lifecycle';
+import { STYLES } from '../core/melee';
+import { bookOf } from '../core/cards';
+import type { Insect } from '../core/types';
 import { COLORS, GAME_WIDTH, TOP_BAR_HEIGHT } from '../ui/layout';
 import { getState } from '../ui/store';
 import { button, fitText, label, panel, personalityLabel, portrait, scrollable, statBars, titlePlate, toast, topBar } from '../ui/widgets';
+import { openCardChoice } from '../ui/cards';
 import { icon } from '../render/uiIcons';
 
 export interface RaceMatch {
@@ -20,28 +22,27 @@ export interface RaceMatch {
   reward: number;
 }
 
-export interface FightMatch {
+export interface FightMatch extends Fight {
   kind: Exclude<MatchKind, 'race'>;
-  /** Insectes du joueur, dans l'ordre où ils se battent. */
-  team: string[];
-  foes: Opponent[];
   league: number;
   reward: number;
+  rule: { size: number; families: number };
   /** Tournoi sans fin : tirage des adversaires. */
   seed?: number;
+  /** Insectes choisis dans l'écran de préparation. */
+  team?: string[];
 }
 
 /** Page du tournoi final, après les ligues. */
 const FINAL_PAGE = LEAGUES.length;
 const ENDLESS_PAGE = FINAL_PAGE + 1;
-const strength = (i: Insect) => STAT_KEYS.reduce((n, k) => n + effectiveStats(i, FAMILIES[i.family])[k], 0);
 
 export class ArenaScene extends Phaser.Scene {
   private pick = 0;
   /** Ligue affichée (null : la plus haute ouverte) ; gardée d'un match à l'autre. */
   private page: number | null = null;
-  /** Combat de champion en préparation : on choisit son équipe. */
-  private squad: { kind: 'champion' | 'final' | 'endless'; ids: string[] } | null = null;
+  /** Champions battus la dernière fois qu'on est venu. */
+  private known = 0;
   private layer: Phaser.GameObjects.Container | null = null;
   /** Plaque du titre et flèches des ligues (fixes, ne défilent pas). */
   private header: Phaser.GameObjects.Container | null = null;
@@ -53,9 +54,14 @@ export class ArenaScene extends Phaser.Scene {
   create(): void {
     this.layer = null;
     this.header = null;
-    this.squad = null;
     topBar(this, 'Arena', { title: '' });
+    // une nouvelle ligue vient de s'ouvrir : on la montre
+    const { champions, finals } = arenaOf(getState(this));
+    if (champions + Math.min(1, finals) > this.known) this.page = null;
+    this.known = champions + Math.min(1, finals);
     this.draw();
+    // carte gagnée mais pas encore choisie (jeu fermé juste après la victoire)
+    if (bookOf(getState(this)).pending?.length) openCardChoice(this, 'Prends une carte !', () => this.draw());
   }
 
   private candidates(): Insect[] {
@@ -67,7 +73,6 @@ export class ArenaScene extends Phaser.Scene {
     this.layer?.destroy();
     const c = this.add.container(0, 0);
     this.layer = c;
-    if (this.squad) return this.drawSquad(c, offset);
     const s = getState(this);
     const page = Math.min(this.page ?? (endlessOpen(s) ? ENDLESS_PAGE : arenaOf(s).champions), ENDLESS_PAGE);
     const list = this.candidates();
@@ -116,7 +121,7 @@ export class ArenaScene extends Phaser.Scene {
       this.pick += 1;
       this.draw(c.y);
     }, { w: 84, h: 30, fontSize: 13, color: COLORS.panel, textColor: COLORS.text }));
-    const boss = championTeam(page).at(-1)!.insect;
+    const boss = championFight(page).boss.insect;
     c.add(label(this, 276, y + 54, 'VS', { serif: true, size: 30, color: '#FFFFFF' }).setOrigin(0.5).setShadow(0, 3, '#1F3B14', 0));
     portrait(this, c, boss, 334, y + 50, 68);
     c.add(fitText(label(this, 334, y + 96, boss.name, { size: 12, bold: true, color: '#FFFFFF' }).setOrigin(0.5, 0), 90));
@@ -126,35 +131,45 @@ export class ArenaScene extends Phaser.Scene {
     c.add(meStats);
     y += bh + 16;
 
-    const section = (title: string, kind: 'race' | 'fight', foes: Opponent[]) => {
-      const full = matchReward(s, kind, page);
-      const again = Math.round(full * REMATCH);
-      c.add(label(this, 18, y, `${title} · gain ${full} (${again} si déjà battu)`, { size: 15, bold: true, color: '#6B4218' }));
-      y += 26;
-      foes.forEach((o, k) => {
-        const foe = o.insect;
-        const beaten = hasBeaten(s, page, foe.name);
-        const reward = matchReward(s, kind, page, foe.name);
-        c.add(panel(this, 14, y, GAME_WIDTH - 28, 82));
-        portrait(this, c, foe, 54, y + 41, 62);
-        c.add(fitText(label(this, 94, y + 9, `${beaten ? '✓ ' : ''}${foe.name}`, { size: 15, bold: true, color: beaten ? COLORS.accentText : COLORS.text }), 170));
-        if (kind === 'fight') c.add(label(this, 94, y + 29, STYLES[o.style].label, { size: 12, color: COLORS.muted }));
-        else for (let n = 0; n < 3; n++) c.add(icon(this, 'etoile', 101 + n * 16, y + 36, 14).setAlpha(n <= k ? 1 : 0.25));
-        statBars(this, c, foe, 94, y + 46, 168);
-        c.add(button(this, 322, y + 41, kind === 'race' ? 'Courir' : 'Combattre', () => {
-          const ok = canCompete(getState(this), me.id);
-          if (!ok.ok) return toast(this, ok.reason, 760);
-          if (kind === 'race') {
-            const others = foes.filter((f) => f !== o).map((f) => f.insect);
-            this.play('Race', { insectId: me.id, opponent: foe, others, league: page, reward } satisfies RaceMatch);
-          } else this.play('Fight', { kind, team: [me.id], foes: [o], league: page, reward } satisfies FightMatch);
-        }, { w: 94, h: 56, fontSize: 14, price: reward, disabled: !check.ok, color: COLORS.warm, target: kind === 'race' && k === 0 ? 'arena-courir' : undefined }));
-        y += 90;
-      });
-      y += 4;
+    const row = (kind: 'race' | 'fight', foe: Insect, action: string, on: boolean, onTap: (reward: number) => void, target?: string) => {
+      const beaten = hasBeaten(s, page, foe.name);
+      const reward = matchReward(s, kind, page, foe.name);
+      c.add(panel(this, 14, y, GAME_WIDTH - 28, 82));
+      portrait(this, c, foe, 54, y + 41, 62);
+      c.add(fitText(label(this, 94, y + 9, `${beaten ? '✓ ' : ''}${foe.name}`, { size: 15, bold: true, color: beaten ? COLORS.accentText : COLORS.text }), 170));
+      c.add(button(this, 322, y + 41, action, () => onTap(reward), { w: 94, h: 56, fontSize: 14, price: reward, disabled: !on, color: COLORS.warm, target }));
     };
-    section('Courses', 'race', raceOpponents(s, page).map((insect) => ({ insect, style: 'equilibre', hp: 1 })));
-    section('Combats', 'fight', fightOpponents(s, page));
+    const heading = (title: string, kind: 'race' | 'fight') => {
+      const full = matchReward(s, kind, page);
+      c.add(label(this, 18, y, `${title} · gain ${full} (${Math.round(full * REMATCH)} si déjà battu)`, { size: 15, bold: true, color: '#6B4218' }));
+      y += 26;
+    };
+    heading('Courses', 'race');
+    const racers = raceOpponents(s, page);
+    racers.forEach((foe, k) => {
+      row('race', foe, 'Courir', check.ok, (reward) => {
+        const ok = canCompete(getState(this), me.id);
+        if (!ok.ok) return toast(this, ok.reason, 760);
+        this.page = page;
+        this.registry.set('match', { insectId: me.id, opponent: foe, others: racers.filter((f) => f !== foe), league: page, reward } satisfies RaceMatch);
+        this.scene.start('Race');
+      }, k === 0 ? 'arena-courir' : undefined);
+      for (let n = 0; n < 3; n++) c.add(icon(this, 'etoile', 101 + n * 16, y + 36, 14).setAlpha(n <= k ? 1 : 0.25));
+      statBars(this, c, foe, 94, y + 46, 168);
+      y += 90;
+    });
+    y += 4;
+    heading('Combats', 'fight');
+    for (const f of leagueFights(s, page)) {
+      const foes = f.waves[0];
+      const rule = teamRule('fight', page, foes.length);
+      row('fight', f.boss.insect, 'Combattre', true, (reward) => this.prepare({ ...f, kind: 'fight', league: page, reward, rule }));
+      const mates = foes.filter((o) => o !== f.boss);
+      c.add(label(this, 94, y + 46, mates.length ? `${foes.length} contre ${foes.length}` : 'Un contre un', { size: 14, color: COLORS.muted }).setOrigin(0, 0));
+      mates.forEach((o, k) => portrait(this, c, o.insect, 205 + k * 42, y + 53, 38));
+      y += 90;
+    }
+    y += 4;
     y = this.drawChampion(c, y, 'champion', page);
     scrollable(this, c, y, offset);
   }
@@ -165,18 +180,19 @@ export class ArenaScene extends Phaser.Scene {
     this.header = this.add.container(0, 0, [titlePlate(this, title), ...extra]).setDepth(490);
   }
 
-  private play(scene: 'Race' | 'Fight', match: RaceMatch | FightMatch): void {
-    // on revient sur la même ligue, sauf si une nouvelle vient de s'ouvrir
-    this.page = scene === 'Fight' && 'kind' in match && match.kind !== 'fight' && match.kind !== 'endless' ? null : match.league;
+  /** Ouvre l'écran où l'on choisit ses insectes et leurs cartes ; on reviendra sur la même ligue. */
+  private prepare(match: FightMatch): void {
+    this.page = match.kind === 'endless' ? ENDLESS_PAGE : match.kind === 'final' ? FINAL_PAGE : match.league;
     this.registry.set('match', match);
-    this.scene.start(scene);
+    this.scene.start('Prep');
   }
 
   /** Le champion de la ligue (ou les cinq du tournoi final) et ce qu'il faut pour le défier. */
   private drawChampion(c: Phaser.GameObjects.Container, y: number, kind: 'champion' | 'final', page: number): number {
     const s = getState(this);
-    const foes = kind === 'final' ? finalTeam() : championTeam(page);
-    const boss = foes.at(-1)!;
+    const fight = kind === 'final' ? finalFight() : championFight(page);
+    const { boss } = fight;
+    const foes = kind === 'final' ? fight.waves.flat().filter((o) => LEAGUES.some((l) => l.champion.name === o.insect.name)) : fight.waves[0];
     const rule = teamRule(kind, page);
     const beaten = kind === 'final' ? arenaOf(s).finals > 0 : page < arenaOf(s).champions;
     const ready = kind === 'final' || canChallenge(s, page);
@@ -190,14 +206,12 @@ export class ArenaScene extends Phaser.Scene {
     line(kind === 'final' ? 'Les cinq champions' : `${beaten ? '✓ ' : ''}Champion : ${boss.insect.name}`, { serif: true, size: 20 });
     foes.forEach((o, k) => portrait(this, box, o.insect, GAME_WIDTH / 2 + (k - (foes.length - 1) / 2) * 66, yy + 34, o === boss ? 62 : 52));
     yy += 72;
-    line(kind === 'final' ? 'Les cinq à la suite, sans repos, et bien mieux entraînés qu\'avant.' : `${STYLES[boss.style].label} : ${STYLES[boss.style].text}`, { size: 13 });
-    line(rule.size === 1 ? 'Combat : un contre un.' : `Ton équipe : ${rule.size} insectes, d'au moins ${rule.families} familles.`, { size: 13 });
+    line(kind === 'final' ? 'En trois vagues, et bien mieux entraînés qu\'avant.' : `${STYLES[boss.style].label} : ${STYLES[boss.style].text}`, { size: 13 });
+    line(`Ton équipe : ${rule.size} insectes${rule.families > 1 ? `, d'au moins ${rule.families} familles` : ''}.`, { size: 13 });
     line(`Gain : ${matchReward(s, kind, page)} pièces${beaten || kind === 'final' ? '' : ' et deux œufs'}`, { size: 13, bold: true, color: COLORS.accentText });
     if (!ready) line(`Gagne ${WINS_FOR_CHAMPION} épreuves de cette ligue pour le défier : ${leagueWins(s, page)} sur ${WINS_FOR_CHAMPION}.`, { size: 13, color: COLORS.muted });
     box.add(button(this, GAME_WIDTH / 2, yy + 30, 'Défier', () => {
-      this.squad = { kind, ids: this.suggest(rule) };
-      this.page = page;
-      this.draw();
+      this.prepare({ ...fight, kind, league: page, reward: matchReward(getState(this), kind, page), rule });
     }, { w: 200, disabled: !ready, color: COLORS.warm }));
     const h = yy + 66 - y;
     c.add([panel(this, 14, y, GAME_WIDTH - 28, h), box]);
@@ -216,75 +230,15 @@ export class ArenaScene extends Phaser.Scene {
     c.add(label(this, 28, y + 14, best ? `Ton record : ${best} adversaire${best > 1 ? 's' : ''}` : 'Pas encore de record', { serif: true, size: 20 }));
     const rule = teamRule('endless', ENDLESS_PAGE);
     c.add(label(this, 28, y + 48, [
-      'Des adversaires de plus en plus forts, l\'un après l\'autre, jusqu\'à ce que ton équipe tombe. Entre deux, ton insecte reprend un peu de vie.',
+      'Des équipes de trois, de plus en plus fortes, jusqu\'à ce que la tienne tombe. Entre deux vagues, tes insectes reprennent des forces.',
       `Ton équipe : ${rule.size} insectes de ${rule.families} familles.`,
       'Personne n\'est blessé.',
     ].join('\n'), { size: 13, width: 334 }));
     c.add(label(this, 28, y + 148, `Gain : ${ENDLESS.reward} pièces par adversaire battu`, { size: 13, bold: true, color: COLORS.accentText }));
     c.add(button(this, GAME_WIDTH / 2, y + 200, 'Commencer', () => {
-      this.squad = { kind: 'endless', ids: this.suggest(rule) };
-      this.page = ENDLESS_PAGE;
-      this.draw();
-    }, { w: 200, color: COLORS.warm }));
-  }
-
-  /** Équipe proposée : les plus forts qui respectent la règle des familles. */
-  private suggest(rule: { size: number; families: number }): string[] {
-    const s = getState(this);
-    const ready = this.candidates().filter((i) => canCompete(s, i.id).ok).sort((a, b) => strength(b) - strength(a));
-    const team: Insect[] = [];
-    for (const i of ready) {
-      const families = new Set([...team, i].map((x) => x.family)).size;
-      // il doit rester assez de places pour les familles qui manquent
-      if (team.length < rule.size && rule.families - families <= rule.size - team.length - 1) team.push(i);
-    }
-    return team.reverse().map((i) => i.id);
-  }
-
-  private drawSquad(c: Phaser.GameObjects.Container, offset: number): void {
-    const { kind, ids } = this.squad!;
-    const s = getState(this);
-    const page = this.page ?? arenaOf(s).champions;
-    const rule = teamRule(kind, page);
-    let y = TOP_BAR_HEIGHT + 4;
-    this.setHeader(rule.size > 1 ? 'Ton équipe' : 'Ton insecte');
-    c.add(button(this, 320, y + 30, 'Retour', () => {
-      this.squad = null;
-      this.draw();
-    }, { w: 104, color: COLORS.panelLight, textColor: '#6B4218' }));
-    y += 42;
-    const check = checkTeam(s, ids, rule);
-    c.add(label(this, 18, y - 34, rule.size > 1 ? `Le n° 1 commence ; les autres entrent s'il tombe. ${check.ok ? 'Équipe prête !' : `${check.reason}.`}` : check.ok ? 'Prêt !' : `${check.reason}.`, { size: 13, width: 240, color: check.ok ? COLORS.mutedOnBg : COLORS.titleOnBg }));
-    y += 44;
-    c.add(button(this, GAME_WIDTH / 2, y + 24, 'Au combat !', () => {
-      const now = getState(this);
-      const ok = checkTeam(now, ids, rule);
-      if (!ok.ok) return toast(this, ok.reason, 760);
       const seed = Math.floor(Math.random() * 1e9);
-      this.play('Fight', kind === 'endless' ? { kind, team: ids, foes: [endlessFoe(0, seed)], league: page, reward: ENDLESS.reward, seed } : { kind, team: ids, foes: kind === 'final' ? finalTeam() : championTeam(page), league: page, reward: matchReward(now, kind, page) });
-    }, { w: 220, h: 48, disabled: !check.ok, color: COLORS.warm }));
-    y += 64;
-    const list = this.candidates().sort((a, b) => strength(b) - strength(a));
-    if (!list.length) c.add(label(this, 16, y, 'Aucun adulte pour concourir. Fais grandir tes larves !', { size: 15, width: 358 }));
-    for (const i of list) {
-      const rank = ids.indexOf(i.id);
-      const can = canCompete(s, i.id);
-      c.add(panel(this, 14, y, GAME_WIDTH - 28, 76, rank >= 0 ? 0xe4f5d4 : 0xffffff));
-      portrait(this, c, i, 50, y + 38, 58);
-      c.add(fitText(label(this, 90, y + 9, `${i.name} ${i.sex === 'M' ? '♂' : '♀'}`, { size: 14, bold: true }), 180));
-      if (can.ok) statBars(this, c, i, 90, y + 34, 172);
-      else c.add(label(this, 90, y + 34, can.reason, { size: 12, color: COLORS.dangerText, width: 180 }));
-      c.add(button(this, 326, y + 37, rank >= 0 ? `N° ${rank + 1}` : 'Choisir', () => {
-        if (rank >= 0) ids.splice(rank, 1);
-        else {
-          // équipe pleine : le nouveau prend la dernière place
-          if (ids.length >= rule.size) ids.pop();
-          ids.push(i.id);
-        }
-        this.draw(c.y);
-      }, { w: 92, fontSize: 14, disabled: !can.ok, color: rank >= 0 ? COLORS.warm : COLORS.accent }));
-      y += 80;
-    }
-    scrollable(this, c, y, offset);
+      const first = endlessWave(0, seed);
+      this.prepare({ boss: first[0], waves: [first], kind: 'endless', league: LEAGUES.length - 1, reward: ENDLESS.reward, rule, seed });
+    }, { w: 200, color: COLORS.warm }));
   }
 }

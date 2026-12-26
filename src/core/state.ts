@@ -1,4 +1,5 @@
 import { migrateAnthill } from './anthill';
+import { CARDS, starterBook } from './cards';
 import { recordInsect } from './codex';
 import { baseSpecies, FAMILIES, FAMILY_IDS } from './families';
 import { newEnclosure } from './enclosure';
@@ -100,6 +101,10 @@ export function newGame(seed: number, nowMs: number): GameState {
   const rng = Rng.fromState(seed);
   s.insects.push(makeRandomInsect(s, rng, 'scarabee', { sex: 'M' }));
   s.insects.push(makeRandomInsect(s, rng, 'scarabee', { sex: 'F' }));
+  // chacun commence avec une carte de combat ; les autres attendent dans l'écran de préparation
+  s.cards = starterBook(s);
+  s.insects[0].cards = { t: 'furie' };
+  s.insects[1].cards = { d: 'reflexe' };
   for (let k = 0; k < 2; k++) s.foods.push({ id: nextId(s, 'f'), food: 'pomme', ...randomSpot(rng) });
   for (const insect of s.insects) s.codex = recordInsect(s.codex, insect, FAMILIES[insect.family]).codex;
   s.rngState = rng.state;
@@ -167,6 +172,10 @@ export function migrate(s: GameState): GameState {
   renameFood(s.visits?.gifts);
   for (const food of s.foods) if ((food.food as string) === 'grillon') food.food = 'ver';
   migrateAnthill(s);
+  // les cartes de combat : une partie d'avant reçoit de quoi suivre ses victoires
+  s.cards ??= starterBook(s);
+  const known = new Set<string>(CARDS.map((c) => c.id));
+  for (const id of Object.keys(s.cards.levels)) if (!known.has(id)) delete (s.cards.levels as Record<string, number>)[id];
   return s;
 }
 

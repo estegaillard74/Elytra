@@ -71,19 +71,19 @@ const scarabeeLoci: Locus[] = [
     sp('rhino', 'Rhino des souches', 'peu-commune', 'Sa charge frappe encore plus fort.', {
       power: 'chargeForte', stats: { force: 10, vitesse: -6 }, beauty: 6, look: { cornes: 'longue', couleur: 'brun' },
     }),
-    sp('cerfVolant', 'Cerf-volant des chênes', 'peu-commune', 'Pince : l\'adversaire ne peut pas esquiver.', {
+    sp('cerfVolant', 'Cerf-volant des chênes', 'peu-commune', 'Pince : ses coups ralentissent l\'adversaire.', {
       power: 'pince', stats: { force: 6, agilite: 2 }, beauty: 8, look: { cornes: 'aucune', couleur: 'brun' }, extras: ['mandibules'],
     }),
     sp('lanterne', 'Lanterne des haies', 'peu-commune', 'Vit la nuit et éclaire son enclos : tout le monde y est mieux.', {
       power: 'lumiere', stats: { agilite: 6 }, beauty: 8, nocturnal: true, look: { couleur: 'brun', cornes: 'aucune', taille: 'petite' }, extras: ['lueur'],
     }),
-    sp('bombardier', 'Bombardier fumant', 'peu-commune', 'Talent « Jet brûlant » : traverse la protection de l\'adversaire.', {
+    sp('bombardier', 'Bombardier fumant', 'peu-commune', 'Talent « Jet brûlant » : brûle tous les adversaires devant lui.', {
       power: 'jet', stats: { vitesse: 6 }, beauty: 6, look: { couleur: 'bleu', cornes: 'aucune' }, extras: ['bombardier'],
     }),
-    sp('hercule', 'Hercule des forêts', 'rare', 'Sa charge assomme : l\'adversaire perd un tour.', {
+    sp('hercule', 'Hercule des forêts', 'rare', 'Sa charge assomme les adversaires un moment.', {
       power: 'assomme', stats: { force: 16, endurance: 6, vitesse: -6 }, beauty: 15, look: { cornes: 'longue', taille: 'geante', couleur: 'jaune' }, extras: ['hercule'],
     }),
-    sp('goliath', 'Goliath tigré', 'rare', 'Encaisse : prend un quart de dégâts en moins.', {
+    sp('goliath', 'Goliath tigré', 'rare', 'Encaisse : les coups lui font moins mal.', {
       power: 'encaisse', stats: { endurance: 16, force: 6, vitesse: -8 }, beauty: 12, look: { couleur: 'blanc', motif: 'rayures', taille: 'geante', cornes: 'courte' },
     }),
     sp('atlas', 'Atlas à trois cornes', 'rare', 'Ne recule jamais : frappe plus fort quand il est blessé.', {
@@ -136,7 +136,7 @@ const scarabee: Family = {
   baseStats: { force: 30, vitesse: 30, endurance: 30, agilite: 30 },
   foods: ['pomme', 'seve', 'miel'],
   talent: 'charge',
-  talentText: 'Charge : dégâts ×1,8 (cornes ou mandibules)',
+  talentText: 'Charge : fonce et projette (cornes ou mandibules)',
   nocturnal: false,
   loci: scarabeeLoci,
   species: speciesList(scarabeeLoci),
@@ -159,13 +159,13 @@ const manteLoci: Locus[] = [
     sp('licorne', 'Mante licorne', 'rare', 'Sa corne lui donne le talent « Charge » des scarabées.', {
       power: 'licorne', stats: { force: 8 }, beauty: 12, extras: ['corneTete'],
     }),
-    sp('ocelles', 'Mante à ocelles', 'rare', 'Ses ailes à yeux effraient : l\'adversaire perd son premier tour.', {
+    sp('ocelles', 'Mante à ocelles', 'rare', 'Ses ailes à yeux effraient : l\'adversaire reste figé au début.', {
       power: 'peur', stats: { vitesse: 8 }, beauty: 12, look: { ailes: 'ocellees' },
     }),
     sp('orchidee', 'Mante orchidée', 'rare', 'Attire des mouches gratuites dans son enclos, et les visiteurs.', {
       power: 'mouches', beauty: 20, look: { couleur: 'rose' }, extras: ['petales'],
     }),
-    sp('fleurDiable', 'Fleur du diable', 'legendaire', 'La meilleure mante : ses ailes font peur, l\'adversaire perd un tour.', {
+    sp('fleurDiable', 'Fleur du diable', 'legendaire', 'La meilleure mante : ses ailes font peur, l\'adversaire reste figé au début.', {
       power: 'peur', stats: ALL(12), beauty: 35, look: { couleur: 'blanc', ailes: 'ocellees' }, extras: ['petales', 'diable'],
     }),
   ]),
@@ -205,7 +205,7 @@ const mante: Family = {
   baseStats: { force: 32, vitesse: 28, endurance: 24, agilite: 36 },
   foods: ['ver', 'mouche', 'proie'],
   talent: 'eclair',
-  talentText: 'Éclair : deux attaques',
+  talentText: 'Éclair : trois coups de suite',
   nocturnal: false,
   loci: manteLoci,
   species: speciesList(manteLoci),
@@ -236,7 +236,7 @@ const araigneeLoci: Locus[] = [
     sp('veuve', 'Veuve d\'ébène', 'rare', 'Venin : sa toile empoisonne aussi.', {
       power: 'venin', stats: { force: 6 }, beauty: 12, look: { couleur: 'noir', motif: 'sablier' },
     }),
-    sp('mygaleBleue', 'Mygale bleue', 'rare', 'Poils urticants : l\'adversaire perd de l\'agilité.', {
+    sp('mygaleBleue', 'Mygale bleue', 'rare', 'Poils urticants : l\'adversaire se pique en la frappant.', {
       power: 'urticant', stats: { endurance: 6 }, beauty: 18, look: { couleur: 'bleu', poils: 'velus', taille: 'grande' },
     }),
     sp('mygaleGeante', 'Mygale géante', 'rare', 'La plus grosse et la plus forte des araignées.', {
@@ -277,7 +277,7 @@ const araignee: Family = {
   baseStats: { force: 32, vitesse: 30, endurance: 26, agilite: 34 },
   foods: ['ver', 'mouche', 'proie'],
   talent: 'toile',
-  talentText: 'Toile : l\'adversaire perd son prochain tour',
+  talentText: 'Toile : englue les adversaires',
   nocturnal: true,
   loci: araigneeLoci,
   species: speciesList(araigneeLoci),
@@ -294,7 +294,7 @@ const scorpionLoci: Locus[] = [
     sp('ecorce', 'Scorpion d\'écorce', 'commune', 'Agile et grimpeur : l\'adversaire le touche moins.', {
       power: 'esquive', stats: { agilite: 8, force: -2 }, beauty: 2, look: { couleur: 'jaune', pinces: 'fines', taille: 'petite' },
     }),
-    sp('bleu', 'Scorpion bleu des forêts', 'peu-commune', 'Grosses pinces : prend un quart de dégâts en moins.', {
+    sp('bleu', 'Scorpion bleu des forêts', 'peu-commune', 'Grosses pinces : les coups lui font moins mal.', {
       power: 'encaisse', stats: { endurance: 8 }, beauty: 6, look: { couleur: 'bleu', pinces: 'larges' },
     }),
     sp('empereur', 'Scorpion empereur', 'peu-commune', 'Grand et calme : se fait des amis deux fois plus vite.', {
@@ -340,7 +340,7 @@ const scorpion: Family = {
   baseStats: { force: 34, vitesse: 26, endurance: 34, agilite: 28 },
   foods: ['ver', 'mouche', 'proie'],
   talent: 'dard',
-  talentText: 'Dard : poison pendant 3 tours',
+  talentText: 'Dard : pique et empoisonne',
   nocturnal: true,
   loci: scorpionLoci,
   species: speciesList(scorpionLoci),
@@ -371,7 +371,7 @@ const sauteurLoci: Locus[] = [
     sp('feuille', 'Sauterelle feuille', 'rare', 'Camouflée : l\'adversaire la touche moins.', {
       power: 'esquive', stats: { agilite: 8 }, beauty: 12, look: { couleur: 'vert' }, extras: ['feuille', 'longuesAntennes'],
     }),
-    sp('arcEnCiel', 'Criquet arc-en-ciel', 'rare', 'Couleurs d\'alerte : l\'adversaire n\'ose pas attaquer au premier tour.', {
+    sp('arcEnCiel', 'Criquet arc-en-ciel', 'rare', 'Couleurs d\'alerte : l\'adversaire reste figé au début du combat.', {
       power: 'peur', stats: { endurance: 6 }, beauty: 18, extras: ['arcenciel'],
     }),
     sp('weta', 'Wéta géant', 'legendaire', 'Fort comme un scarabée : charge en combat, bondit en course.', {
@@ -410,7 +410,7 @@ const sauteur: Family = {
   baseStats: { force: 24, vitesse: 38, endurance: 28, agilite: 34 },
   foods: ['salade', 'pomme'],
   talent: 'bond',
-  talentText: 'Bond : un coup qu\'on ne peut ni esquiver ni bloquer',
+  talentText: 'Bond : retombe sur les adversaires et les sonne',
   nocturnal: false,
   loci: sauteurLoci,
   species: speciesList(sauteurLoci),

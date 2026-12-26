@@ -3,7 +3,7 @@ import { arenaOf } from './league';
 import { stage } from './lifecycle';
 import type { GameState, TechniqueId } from './types';
 
-/** Un coup spécial appris d'un champion : une seule fois par combat. */
+/** Un coup spécial appris d'un champion : une seule fois par combat, tout seul, au bon moment. */
 export interface Technique {
   id: TechniqueId;
   label: string;
@@ -12,11 +12,11 @@ export interface Technique {
 
 /** Dans l'ordre des ligues : chaque champion battu apprend la sienne. */
 export const TECHNIQUES: Technique[] = [
-  { id: 'carapace', label: 'Carapace', text: 'Se protège et reprend 25 % de ses points de vie.' },
-  { id: 'fil', label: 'Fil de soie', text: 'L\'adversaire perd deux tours, même son coup fort.' },
-  { id: 'contre', label: 'Contre-bond', text: 'Évite tous les coups du tour, puis riposte deux fois plus fort.' },
-  { id: 'lames', label: 'Double lame', text: 'Deux coups qui touchent à tous les coups.' },
-  { id: 'venin', label: 'Venin des cimes', text: 'Un coup sûr, puis un gros poison pendant 4 tours.' },
+  { id: 'carapace', label: 'Carapace', text: 'Presque à terre, il reprend 25 % de sa vie.' },
+  { id: 'fil', label: 'Fil de soie', text: 'Ligote un ennemi juste avant son coup fort.' },
+  { id: 'contre', label: 'Contre-bond', text: 'Interrompt un coup fort et frappe plus de deux fois plus fort.' },
+  { id: 'lames', label: 'Double lame', text: 'Deux gros coups d\'un seul geste.' },
+  { id: 'venin', label: 'Venin des cimes', text: 'Un coup, puis un gros poison qui dure.' },
 ];
 
 export function techniqueOf(id: TechniqueId): Technique {

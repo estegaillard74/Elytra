@@ -4,9 +4,8 @@ import { newEnclosure } from '../../src/core/enclosure';
 import { salePrice, vendorRarity } from '../../src/core/economy';
 import { finishExpedition, startLegend } from '../../src/core/expedition';
 import { FAMILIES } from '../../src/core/families';
-import { availableActions, makeFighter, resolveTurn, withStyle } from '../../src/core/fight';
 import { expressed, speciesOf } from '../../src/core/genetics';
-import { applyEndless, arenaOf, ENDLESS, endlessFoe, endlessOpen, LEAGUES, matchReward } from '../../src/core/league';
+import { applyEndless, arenaOf, ENDLESS, endlessOpen, endlessWave, LEAGUES, matchReward } from '../../src/core/league';
 import { clueKnown, LEGEND_MINUTES, legendFound, LEGENDS, legendSpecies, matchesLegend } from '../../src/core/legends';
 import { deliver, fitsOrder, ORDER_COUNT, orderPay, rollOrder, skipOrder } from '../../src/core/orders';
 import { Rng } from '../../src/core/rng';
@@ -100,28 +99,6 @@ describe('les techniques des champions', () => {
     expect(() => doTrain(after, me.id, 'force')).toThrow();
     expect(deserialize(serialize(after))!.insects[0].technique).toBe('carapace');
   });
-
-  const duel = (technique: Insect['technique'], strong = true) => {
-    const p = { ...makeFighter(makeInsect({ technique }), FAMILIES.scarabee), hp: 40 };
-    const e = { ...withStyle(makeFighter(makeInsect(), FAMILIES.scarabee), 'brutal', new Rng(1)), strong };
-    return { p, e, r: resolveTurn(p, e, 'technique', new Rng(2)) };
-  };
-
-  it('chacune fait son effet, une seule fois par combat', () => {
-    for (const t of TECHNIQUES) {
-      const { p, r } = duel(t.id);
-      expect(availableActions(p)).toContain('technique');
-      expect(availableActions(r.player)).not.toContain('technique');
-    }
-    expect(duel('fil').r.player.hp).toBe(40);
-    expect(duel('fil').r.enemy.strong).toBe(false);
-    expect(duel('contre').r.player).toMatchObject({ hp: 40, opening: true });
-    const shell = duel('carapace', false);
-    expect(shell.r.player.hp).toBeGreaterThan(40);
-    const blades = duel('lames', false);
-    expect(blades.r.log.filter((l) => l.startsWith('Test touche')).length).toBeGreaterThanOrEqual(2);
-    expect(duel('venin').r.enemy.poison).toBe(3);
-  });
 });
 
 describe('les commandes de clients', () => {
@@ -186,10 +163,10 @@ describe('le tournoi sans fin', () => {
     expect(endlessOpen(champion(5))).toBe(false);
     const s = champion(5, 1);
     expect(endlessOpen(s)).toBe(true);
-    const power = (n: number) => Object.values(endlessFoe(n, 9).insect.inherited).reduce((a, b) => a + b, 0) * endlessFoe(n, 9).hp;
+    const power = (n: number) => endlessWave(n, 9).reduce((p, o) => p + Object.values(o.insect.inherited).reduce((a, b) => a + b, 0) * o.power, 0);
     expect(power(10)).toBeGreaterThan(power(0));
     expect(power(30)).toBeGreaterThan(power(10));
-    expect(endlessFoe(4, 9)).toEqual(endlessFoe(4, 9));
+    expect(endlessWave(4, 9)).toEqual(endlessWave(4, 9));
     const ids = [s.insects[0].id];
     const after = applyEndless(s, ids, 6);
     expect(after.money).toBe(s.money + 6 * ENDLESS.reward);
