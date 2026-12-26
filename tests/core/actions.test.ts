@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buryDead, cleanDropping, doBreed, doBuy, doClaimGift, doSell, doTrain, eatNearbyFood, feedInsect, placeFood, rename, rescueIfStuck,
+  buryDead, cleanDropping, doBreed, pickUpFood, doBuy, doClaimGift, doSell, doTrain, eatNearbyFood, feedInsect, placeFood, rename, rescueIfStuck,
 } from '../../src/core/actions';
 import { shopInsects } from '../../src/core/economy';
 import { newGame } from '../../src/core/state';
@@ -113,5 +113,21 @@ describe('jamais bloqué', () => {
   it('pas de cadeau si on peut encore se débrouiller', () => {
     const s = newGame(1, 0);
     expect(rescueIfStuck(s)).toBe(s);
+  });
+});
+
+describe('ramasser la nourriture posée', () => {
+  it('remet l\'aliment dans la réserve et le retire de l\'enclos', () => {
+    const s = newGame(5, 0);
+    const food = s.foods[0];
+    const before = s.inventory[food.food] ?? 0;
+    const after = pickUpFood(s, food.id);
+    expect(after.foods.find((f) => f.id === food.id)).toBeUndefined();
+    expect(after.inventory[food.food]).toBe(before + 1);
+  });
+
+  it('un aliment déjà mangé ne change rien', () => {
+    const s = newGame(5, 0);
+    expect(pickUpFood(s, 'inconnu')).toEqual(s);
   });
 });
