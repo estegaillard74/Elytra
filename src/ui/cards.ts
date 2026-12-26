@@ -114,7 +114,7 @@ export function cardBack(scene: Phaser.Scene, x: number, y: number, tone: number
   const g = scene.add.graphics();
   g.fillStyle(0xead9ae, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 13);
   g.lineStyle(4, tone, 0.5).strokeRoundedRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 11);
-  return scene.add.container(x, y, [g, label(scene, 0, 0, '?', { size: 44, serif: true, color: '#B99B62' }).setOrigin(0.5)]);
+  return scene.add.container(x, y, [g, label(scene, 0, 0, '?', { size: 44, serif: true, color: '#B99B62' }).setOrigin(0.5)]).setSize(w, h);
 }
 
 /** Une place vide, en pointillés. */
