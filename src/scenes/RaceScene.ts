@@ -49,7 +49,6 @@ export class RaceScene extends Phaser.Scene {
   private race: Race | null = null;
   private track!: Track;
   private ground!: Ground;
-  private speed = 1;
   /** Vraie dès que la fenêtre de fin est là. */
   private over = false;
   private after = 0;
@@ -107,11 +106,11 @@ export class RaceScene extends Phaser.Scene {
     const me = s.insects.find((i) => i.id === insectId);
     if (!me || !act(this, (x) => startRace(x, insectId, entryFee(entry, reward)), () => undefined)) return void this.scene.start('Arena');
     const book = raceBookOf(s);
-    this.speed = book.speed ?? 1;
     this.beginner = !book.races;
-    this.keep({ races: (book.races ?? 0) + 1 });
+    const started = getState(this);
+    setState(this, { ...started, raceCards: { ...raceBookOf(started), races: (book.races ?? 0) + 1 } });
     const mine = makeRacer(me, raceHandOf(s, me.id), book.levels, { pace: hasFriendNearby(s, me) ? CHEER_SPEED : 1 });
-    const race = new Race(this.track, [mine, ...raceRivals(s, league, n)], new Rng((Date.now() ^ 0x5bd1e995) >>> 0), book.auto ?? false);
+    const race = new Race(this.track, [mine, ...raceRivals(s, league, n)], new Rng((Date.now() ^ 0x5bd1e995) >>> 0));
     this.cam = { d: 0, x: this.track.middle(0) };
 
     const { id } = this.track.theme;
@@ -162,17 +161,10 @@ export class RaceScene extends Phaser.Scene {
     }).catch(() => undefined);
   }
 
-  /** Garde les réglages de la course d'une fois sur l'autre. */
-  private keep(change: { auto?: boolean; speed?: number; races?: number }): void {
-    const s = getState(this);
-    setState(this, { ...s, raceCards: { ...raceBookOf(s), ...change } });
-  }
-
   // ---------- Boutons, doigt et clavier ----------
 
   private drawHud(): void {
     this.hud?.destroy();
-    const race = this.race!;
     const c = (this.hud = this.add.container(0, 0).setDepth(12));
     c.add(button(this, 56, 32, this.quitting ? 'Sûr ?' : 'Quitter', () => {
       if (this.over) return;
@@ -184,18 +176,6 @@ export class RaceScene extends Phaser.Scene {
         if (!this.over) this.drawHud();
       });
     }, { w: 92, color: this.quitting ? COLORS.danger : COLORS.panel, textColor: this.quitting ? '#FFFFFF' : COLORS.text }));
-    c.add(button(this, 166, 32, race.auto ? 'Auto' : 'À la main', () => {
-      race.setAuto(!race.auto);
-      this.finger = null;
-      this.keep({ auto: race.auto });
-      this.drawHud();
-    }, { w: 112, color: race.auto ? COLORS.warm : COLORS.panel, textColor: COLORS.text }).setName('bouton Auto'));
-    if (!race.auto) return;
-    c.add(button(this, 256, 32, `x${this.speed}`, () => {
-      this.speed = (this.speed % 3) + 1;
-      this.keep({ speed: this.speed });
-      this.drawHud();
-    }, { w: 52, color: COLORS.panel, textColor: COLORS.text }).setName('bouton Vitesse'));
   }
 
   private talent(): void {
@@ -212,13 +192,12 @@ export class RaceScene extends Phaser.Scene {
       if (!race || this.over || p.worldY < TOP) return;
       race.tapStart();
       if (Math.hypot(p.worldX - TALENT.x, p.worldY - TALENT.y) < TALENT.r + 14) return this.talent();
-      if (race.auto) return;
       steering = p.id;
       this.finger = { x: p.worldX, u: race.me.u };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const { race, finger } = this;
-      if (!race || !finger || p.id !== steering || race.auto) return;
+      if (!race || !finger || p.id !== steering) return;
       const wanted = finger.u + (p.worldX - finger.x) * 1.45;
       const got = race.steer(wanted);
       // au bord, le doigt repart de là : on ne traîne pas dans le vide
@@ -244,10 +223,10 @@ export class RaceScene extends Phaser.Scene {
     if (this.over) return;
     const { me } = race;
     const k = this.keysDown;
-    if (k && !race.auto && k.left.isDown !== k.right.isDown) race.steer(me.aim + (k.right.isDown ? 330 : -330) * dt);
+    if (k && k.left.isDown !== k.right.isDown) race.steer(me.aim + (k.right.isDown ? 330 : -330) * dt);
     // arrivée serrée : tout ralentit un instant
     const tight = !me.finish && me.d > this.track.length - 130 && race.runners.some((r) => r !== me && !r.finish && Math.abs(r.d - me.d) < 70);
-    let left = dt * (race.auto ? this.speed : 1) * (tight ? 0.45 : 1);
+    let left = dt * (tight ? 0.45 : 1);
     while (left > 0) {
       race.step(Math.min(left, 1 / 60));
       left -= 1 / 60;
@@ -532,9 +511,8 @@ export class RaceScene extends Phaser.Scene {
 
     let help = '';
     if (!race.started) {
-      if (!race.auto) help = this.beginner ? 'Glisse ton doigt à gauche et à droite pour te diriger' : race.countdown < COUNTDOWN ? 'Touche l\'écran juste avant « Partez ! »' : '';
-    } else if (race.auto) help = this.beginner && race.time < 4 ? `${me.spec.name} court tout seul, avec ses cartes` : '';
-    else if (this.beginner && !me.finish) help = me.gauge >= 1 ? 'Touche le bouton de ton talent !' : race.time > 2 && race.time < 6 ? 'Bois la rosée : elle remplit ton talent' : '';
+      help = this.beginner ? 'Glisse ton doigt à gauche et à droite pour te diriger' : race.countdown < COUNTDOWN ? 'Touche l\'écran juste avant « Partez ! »' : '';
+    } else if (this.beginner && !me.finish) help = me.gauge >= 1 ? 'Touche le bouton de ton talent !' : race.time > 2 && race.time < 6 ? 'Bois la rosée : elle remplit ton talent' : '';
     if ((this.help?.text ?? '') !== help) {
       this.help?.box.destroy();
       this.help = help ? { text: help, box: this.helpBox(help) } : null;

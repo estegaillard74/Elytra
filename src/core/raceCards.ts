@@ -51,9 +51,6 @@ export interface RaceBook {
   lastDay?: number;
   /** Cartes proposées après une victoire, pas encore choisies. */
   pending?: RaceCardId[];
-  /** Réglages de la course, gardés d'une fois à l'autre. */
-  auto?: boolean;
-  speed?: number;
   /** Courses commencées (la première montre une aide). */
   races?: number;
 }
