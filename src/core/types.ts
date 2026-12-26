@@ -1,5 +1,6 @@
 import type { Anthill } from './anthill';
 import type { CardBook } from './cards';
+import type { RaceBook } from './raceCards';
 import type { PersonalityId } from './personality';
 
 export type FamilyId = 'scarabee' | 'mante' | 'araignee' | 'scorpion' | 'sauteur';
@@ -77,6 +78,9 @@ export interface Family {
 
 export type TalentId = 'charge' | 'eclair' | 'toile' | 'dard' | 'bond' | 'jet';
 
+/** Talent en course : comme en combat, ou un coup de collier pour qui n'en a pas. */
+export type RaceTalentId = TalentId | 'collier';
+
 /** Emplacement d'une carte de combat : défense, talent ou attaque. */
 export type CardSlot = 'd' | 't' | 'a';
 
@@ -87,6 +91,15 @@ export type CardId =
   | 'furie' | 'contre' | 'balaie' | 'froid' | 'bascule' | 'venin' | 'echo' | 'sangsue' | 'glu' | 'depart' | 'relais' | 'tonnerre' | 'patience'
   | 'embuscade' | 'meute' | 'grace' | 'bousculade' | 'serie' | 'colosse' | 'croc' | 'morsure' | 'harcele' | 'critique' | 'eclabousse'
   | 'rage' | 'brise' | 'premier' | 'festin';
+
+/** Emplacement d'une carte de course : départ, piste ou arrivée. */
+export type RaceSlot = 'd' | 'p' | 'a';
+
+/** Cartes de course (voir core/raceCards.ts). */
+export type RaceCardId =
+  | 'fusee' | 'bourru' | 'crampons' | 'teteDure' | 'gourmand' | 'sillage' | 'ressort' | 'glisse' | 'souffle' | 'revanche' | 'echappee' | 'encore';
+
+export type RaceHand = Partial<Record<RaceSlot, RaceCardId>>;
 
 /** Les cartes portées par un insecte : une par emplacement. */
 export type Hand = Partial<Record<CardSlot, CardId>>;
@@ -129,6 +142,8 @@ export interface Insect {
   technique?: TechniqueId;
   /** Cartes de combat qu'il porte. */
   cards?: Hand;
+  /** Cartes de course choisies pour lui (sinon les meilleures du joueur). */
+  raceCards?: RaceHand;
   /** En expédition jusqu'à cette heure (vraie heure, en ms). */
   awayUntilMs?: number;
 }
@@ -285,6 +300,8 @@ export interface GameState {
   arena?: ArenaProgress;
   /** Cartes de combat gagnées (voir core/cards.ts). */
   cards?: CardBook;
+  /** Cartes de course gagnées (voir core/raceCards.ts). */
+  raceCards?: RaceBook;
   /** Commandes de clients affichées au marché, et nombre livré. */
   orders?: Order[];
   ordersDone?: number;

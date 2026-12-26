@@ -115,6 +115,9 @@ function marimba(ctx: BaseAudioContext, out: AudioNode, t: number, notes: number
 // notes (Hz)
 const C5 = 523.25, D5 = 587.33, E5 = 659.25, G5 = 783.99, A5 = 880, C6 = 1046.5, E6 = 1318.5, G4 = 392, E4 = 329.63, C4 = 261.63;
 
+let dropRun = 0;
+let lastDrop = -9;
+
 /** La recette de chaque son. */
 export const CUES: Record<Cue, (ctx: BaseAudioContext, out: AudioNode, t: number) => void> = {
   tap: (c, o, t) => tone(c, o, t, { dur: 0.06, f: [620, 420], vol: 0.18 }),
@@ -180,6 +183,18 @@ export const CUES: Record<Cue, (ctx: BaseAudioContext, out: AudioNode, t: number
     [C5, E5, G5, C6].forEach((f) => tone(c, o, t, { at: 0.5, dur: 0.9, f, type: 'triangle', vol: 0.1, attack: 0.02 }));
   },
   defaite: (c, o, t) => [G4, E4, C4].forEach((f, k) => tone(c, o, t, { at: k * 0.17, dur: 0.4, f, type: 'triangle', vol: 0.26, attack: 0.01 })),
+  bip: (c, o, t) => tone(c, o, t, { dur: 0.14, f: 440, type: 'triangle', vol: 0.3 }),
+  partez: (c, o, t) => tone(c, o, t, { dur: 0.4, f: 880, type: 'triangle', vol: 0.34 }),
+  goutte: (c, o, t) => {
+    // des gouttes bues à la suite montent la gamme
+    dropRun = t - lastDrop < 0.7 ? Math.min(9, dropRun + 1) : 0;
+    lastDrop = t;
+    const f = 620 * 2 ** (dropRun / 9);
+    tone(c, o, t, { dur: 0.12, f: [f, f * 1.4], vol: 0.2 });
+  },
+  saut: (c, o, t) => tone(c, o, t, { dur: 0.25, f: [240, 820], vol: 0.32 }),
+  langue: (c, o, t) => tone(c, o, t, { dur: 0.2, f: [900, 180], type: 'sawtooth', vol: 0.18 }),
+  depasse: (c, o, t) => tone(c, o, t, { dur: 0.13, f: [520, 780], vol: 0.2 }),
 };
 
 // ---------- Moteur ----------

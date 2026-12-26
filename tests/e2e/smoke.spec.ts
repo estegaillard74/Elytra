@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { arena, buttons, fightToEnd, navTap, strongTeam, takeCard, toughen, tap, watchErrors, type Arena } from './helpers';
+import { arena, buttons, fightToEnd, navTap, raceToEnd, strongTeam, takeCard, toughen, tap, watchErrors, type Arena } from './helpers';
 
 
 test('le jeu démarre, sans erreur, et sauvegarde', async ({ page }) => {
@@ -51,13 +51,27 @@ test('une course et un combat se jouent jusqu\'au bout', async ({ page }) => {
   // premier bouton « Courir » (niveau 1)
   await tap(page, 'Courir', 0);
   await page.waitForTimeout(800);
-  await page.mouse.click(195, 690 + 66); // couloir du milieu
-  await page.waitForTimeout(1500);
-  await page.mouse.click(195, 690 + 66); // sprint
-  await page.waitForTimeout(8000);
-  const money = await page.evaluate(() => (window as unknown as { __elytra: { registry: { get: (k: string) => { money: number } } } }).__elytra.registry.get('state').money);
-  expect(money).toBeGreaterThanOrEqual(500);
-  await page.mouse.click(195, 500); // retour à l'arène
+  // préparation : changer une carte, choisir une inscription, puis partir
+  await tap(page, 'Gourmand');
+  await tap(page, 'Fermer');
+  const money = () => page.evaluate(() => (window as unknown as { __elytra: { registry: { get: (k: string) => { money: number } } } }).__elytra.registry.get('state').money);
+  const before = await money();
+  await tap(page, 'Moyenne');
+  await tap(page, 'À vos marques');
+  await page.waitForTimeout(1200);
+  expect(await money()).toBe(before - 16);
+  // on dirige du doigt
+  await page.waitForTimeout(3500);
+  const aim = () => page.evaluate(() => (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Race').race.me.aim as number);
+  await page.mouse.move(150, 500);
+  await page.mouse.down();
+  const from = await aim();
+  await page.mouse.move(190, 500, { steps: 4 });
+  expect(await aim()).toBeGreaterThan(from + 20);
+  await page.mouse.up();
+  await tap(page, 'À la main').catch(() => tap(page, 'Auto'));
+  await raceToEnd(page);
+  await tap(page, 'Retour');
   await page.waitForTimeout(800);
   // combat contre le niveau 1 avec l'autre insecte
   await tap(page, 'Changer'); // changer d'insecte
@@ -366,12 +380,12 @@ for (const height of [700, 844]) {
     await tap(page, 'Arène');
     await shot('11-courir');
     await tap(page, 'Courir', 0);
-    await shot('12-couloir');
-    await tap(page, 'Ici');
-    await shot('13-sprint');
-    await page.waitForTimeout(800);
-    await tap(page, 'SPRINT');
-    await page.waitForTimeout(6000);
+    await page.waitForTimeout(1200);
+    await shot('12-preparation');
+    await tap(page, 'À vos marques');
+    await page.waitForTimeout(1500);
+    await shot('13-course');
+    await raceToEnd(page);
     await shot('14-fin-course');
     await tap(page, 'Retour');
     await tap(page, 'Enclos');

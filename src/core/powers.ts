@@ -1,6 +1,6 @@
 import { FAMILIES } from './families';
 import { expressed, speciesOf } from './genetics';
-import type { GameState, Insect, PowerId, Rarity, TalentId } from './types';
+import type { GameState, Insect, PowerId, RaceTalentId, Rarity, TalentId } from './types';
 
 /** Le pouvoir de l'espèce d'un insecte. */
 export function powerOf(insect: Pick<Insect, 'family' | 'genome'>): PowerId | undefined {
@@ -55,10 +55,14 @@ export function lifespanFactor(insect: Pick<Insect, 'family' | 'genome'>): numbe
   return hasPower(insect, 'longevite') ? 1.5 : 1;
 }
 
-/** Sprint en course : les sauteurs bondissent (×1,25), les grands sauteurs encore plus (×1,4). */
-export function raceSprintBonus(insect: Pick<Insect, 'family' | 'genome'>): number {
-  if (hasPower(insect, 'grandBond')) return 1.4;
-  return insect.family === 'sauteur' ? 1.25 : 1;
+/** Le talent de course : celui de combat, mais toute la famille des sauteurs bondit. Sans talent, un simple coup de collier. */
+export function raceTalentOf(insect: Pick<Insect, 'family' | 'genome'>): RaceTalentId {
+  return insect.family === 'sauteur' ? 'bond' : (talentOf(insect) ?? 'collier');
+}
+
+/** Les espèces au grand bond gardent leur talent de course plus longtemps. */
+export function raceTalentLength(insect: Pick<Insect, 'family' | 'genome'>): number {
+  return hasPower(insect, 'grandBond') ? 1.15 : 1;
 }
 
 /** Combat : le scorpion des sables est plus fort dans un enclos chaud (28 °C et plus). */

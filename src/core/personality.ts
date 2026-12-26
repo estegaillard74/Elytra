@@ -23,7 +23,7 @@ export interface Personality {
 export const PERSONALITIES: Record<PersonalityId, Personality> = {
   courageux: { id: 'courageux', label: 'Courageux', effect: 'Frappe 15 % plus fort en combat.' },
   peureux: { id: 'peureux', label: 'Peureux', effect: 'Esquive bien mieux, mais frappe 10 % moins fort.' },
-  fonceur: { id: 'fonceur', label: 'Fonceur', effect: 'Son sprint de course est 25 % plus puissant.' },
+  fonceur: { id: 'fonceur', label: 'Fonceur', effect: 'Ses accélérations en course sont 25 % plus fortes.' },
   glouton: { id: 'glouton', label: 'Glouton', effect: 'A faim plus vite, mais chaque repas lui fait du bien.' },
   calme: { id: 'calme', label: 'Calme', effect: 'Son bien-être baisse 30 % moins vite.' },
   joueur: { id: 'joueur', label: 'Joueur', effect: 'Gagne 1 point de plus à chaque entraînement.' },

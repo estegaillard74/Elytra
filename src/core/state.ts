@@ -1,5 +1,6 @@
 import { migrateAnthill } from './anthill';
 import { CARDS, starterBook } from './cards';
+import { RACE_CARDS, starterRaceBook } from './raceCards';
 import { recordInsect } from './codex';
 import { baseSpecies, FAMILIES, FAMILY_IDS } from './families';
 import { newEnclosure } from './enclosure';
@@ -103,6 +104,7 @@ export function newGame(seed: number, nowMs: number): GameState {
   s.insects.push(makeRandomInsect(s, rng, 'scarabee', { sex: 'F' }));
   // chacun commence avec une carte de combat ; les autres attendent dans l'écran de préparation
   s.cards = starterBook(s);
+  s.raceCards = starterRaceBook(s);
   s.insects[0].cards = { t: 'furie' };
   s.insects[1].cards = { d: 'reflexe' };
   for (let k = 0; k < 2; k++) s.foods.push({ id: nextId(s, 'f'), food: 'pomme', ...randomSpot(rng) });
@@ -176,6 +178,10 @@ export function migrate(s: GameState): GameState {
   s.cards ??= starterBook(s);
   const known = new Set<string>(CARDS.map((c) => c.id));
   for (const id of Object.keys(s.cards.levels)) if (!known.has(id)) delete (s.cards.levels as Record<string, number>)[id];
+  // de même pour les cartes de course
+  s.raceCards ??= starterRaceBook(s);
+  const races = new Set<string>(RACE_CARDS.map((c) => c.id));
+  for (const id of Object.keys(s.raceCards.levels)) if (!races.has(id)) delete (s.raceCards.levels as Record<string, number>)[id];
   return s;
 }
 

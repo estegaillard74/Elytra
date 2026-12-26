@@ -26,7 +26,7 @@ describe('ligue 1', () => {
     const won = applyRaceResult(s, id, true, 60);
     expect(won.money).toBe(560);
     expect(won.insects[0].trophies).toBe(1);
-    const lost = applyRaceResult(s, id, false, 60);
+    const lost = applyRaceResult(s, id, false, 0);
     expect(lost.money).toBe(500);
     expect(lost.insects[0].needs.sante).toBe(s.insects[0].needs.sante);
   });

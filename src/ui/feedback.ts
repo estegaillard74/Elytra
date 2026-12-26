@@ -32,7 +32,9 @@ const SCREEN_NAMES: Record<string, string> = {
   Anthill: 'Fourmilière',
   Arena: 'Arène',
   Codex: 'Carnet',
+  RacePrep: 'Avant une course',
   Race: 'Course',
+  Prep: 'Avant un combat',
   Fight: 'Combat',
 };
 

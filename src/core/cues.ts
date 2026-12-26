@@ -3,7 +3,8 @@ import type { GameState } from './types';
 /** Sons du jeu (fabriqués dans ui/sound.ts). */
 export type Cue =
   | 'tap' | 'refus' | 'achat' | 'piece' | 'poser' | 'manger' | 'nettoyer' | 'ponte' | 'eclosion' | 'decouverte'
-  | 'entrainer' | 'adieu' | 'depart' | 'sprint' | 'coup' | 'touche' | 'gros' | 'alerte' | 'talent' | 'chute' | 'vague' | 'esquive' | 'victoire' | 'defaite';
+  | 'entrainer' | 'adieu' | 'depart' | 'sprint' | 'coup' | 'touche' | 'gros' | 'alerte' | 'talent' | 'chute' | 'vague' | 'esquive' | 'victoire' | 'defaite'
+  | 'bip' | 'partez' | 'goutte' | 'saut' | 'langue' | 'depasse';
 
 const total = (s: GameState, f: (i: GameState['insects'][number]) => number) => s.insects.reduce((n, i) => n + f(i), 0);
 const trained = (s: GameState) => total(s, (i) => i.training.force + i.training.vitesse + i.training.endurance + i.training.agilite);

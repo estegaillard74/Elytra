@@ -74,8 +74,6 @@ export interface League {
   championReward: number;
   /** Niveau des cartes de ses combattants (1 à 3). */
   cardLevel: number;
-  /** Sprint des adversaires de course. */
-  ai?: { chance: number; power: number };
   /** Le champion se bat le dernier, après ses équipiers. */
   champion: Foe & { style: FightStyle };
   mates: Foe[];
@@ -103,7 +101,6 @@ export const LEAGUES: League[] = [
   },
   {
     id: 'terrarium', label: 'Terrarium', raceReward: 60, fightReward: 75, championReward: 500, cardLevel: 1, power: 1.02,
-    ai: { chance: 0.8, power: 0.7 },
     champion: { name: 'Dame Soie', family: 'araignee', species: 'mygaleRose', level: 62, style: 'ruse', cards: ['parade', 'venin'] },
     mates: [foe('Ourlet', 'araignee', 'loup', 48, 'equilibre'), foe('Cocon', 'scarabee', 'rhino', 50, 'prudent')], team: 3, families: 1,
     gift: { family: 'araignee', species: 'mygaleBleue' },
@@ -116,7 +113,6 @@ export const LEAGUES: League[] = [
   },
   {
     id: 'serre', label: 'Serre', raceReward: 85, fightReward: 110, championReward: 800, cardLevel: 1, power: 1.13,
-    ai: { chance: 0.9, power: 0.8 },
     champion: { name: 'Reine Ressort', family: 'sauteur', species: 'courtiliere', level: 72, style: 'vif', cards: ['bouclier', 'echo', 'harcele'] },
     mates: [foe('Bourdine', 'araignee', 'fleur', 64, 'ruse', ['venin']), foe('Lierre', 'mante', 'feuilleMorte', 67, 'equilibre', ['embuscade'])],
     team: 3, families: 2,
@@ -130,7 +126,6 @@ export const LEAGUES: League[] = [
   },
   {
     id: 'mare', label: 'Mare', raceReward: 115, fightReward: 145, championReward: 1200, cardLevel: 2, power: 1.03,
-    ai: { chance: 1, power: 0.9 },
     champion: { name: 'Lame d\'Eau', family: 'mante', species: 'licorne', level: 82, style: 'brutal', cards: ['mue', 'glu', 'rage'] },
     mates: [foe('Roseau', 'sauteur', 'feuille', 74, 'vif', ['croc', 'depart']), foe('Vase', 'scorpion', 'empereur', 77, 'prudent', ['garde', 'brise'])],
     team: 3, families: 2,
@@ -144,7 +139,6 @@ export const LEAGUES: League[] = [
   },
   {
     id: 'montagne', label: 'Montagne', raceReward: 150, fightReward: 190, championReward: 1800, cardLevel: 2, power: 1.01,
-    ai: { chance: 1, power: 1 },
     champion: { name: 'Roi des Cimes', family: 'scorpion', species: 'queueFeu', level: 94, style: 'ruse', cards: ['sursaut', 'venin', 'festin'] },
     mates: [foe('Avalanche', 'scarabee', 'hercule', 86, 'brutal', ['carapace', 'bousculade']), foe('Brume', 'araignee', 'veuve', 88, 'ruse', ['soigneur', 'relais'])],
     team: 3, families: 3,
@@ -208,6 +202,26 @@ export interface Fight {
 export function raceOpponents(s: GameState, league: number): Insect[] {
   if (league === 0) return leagueOpponents(s).race;
   return LEAGUES[league].race.map((f, k) => build(f, league * 100 + k));
+}
+
+/** Le quatrième concurrent des courses, un par ligue. */
+const EXTRA_RACERS: Foe[] = [
+  foe('Gravelot', 'araignee', 'loup', 30), foe('Copal', 'scarabee', 'rhino', 50), foe('Pollen', 'araignee', 'fleur', 62),
+  foe('Clapotis', 'scorpion', 'bleu', 73), foe('Névé', 'scarabee', 'cerfVolant', 84),
+];
+
+/** Les quatre concurrents d'une course : l'adversaire du jour d'abord, puis trois autres un peu moins doués que lui. */
+export function raceField(s: GameState, league: number, n: number): Insect[] {
+  const all = raceOpponents(s, league);
+  const mean = (i: Insect) => STAT_KEYS.reduce((t, k) => t + i.inherited[k], 0) / STAT_KEYS.length;
+  const goal = mean(all[n]) - 4;
+  const others = [...all.filter((_, k) => k !== n), build(EXTRA_RACERS[league], league * 100 + 9)];
+  return [all[n], ...others.map((i) => {
+    const shift = Math.round(goal - mean(i));
+    const inherited = { ...i.inherited };
+    for (const k of STAT_KEYS) inherited[k] = Math.max(1, Math.min(100, inherited[k] + shift));
+    return { ...i, inherited };
+  })];
 }
 
 function rival(f: Foe, seed: number, power: number, cardLevel: number): Opponent {
@@ -366,15 +380,45 @@ export function recordWin(s: GameState, kind: MatchKind, league: number, name: s
   return out;
 }
 
-/** Fin de course : pas de blessure ; gagner donne un trophée et le gain, perdre ne coûte rien. */
-export function applyRaceResult(s: GameState, insectId: string, won: boolean, reward: number): GameState {
+/** Arrivée d'une course : `prize` compte tout ce qu'elle rapporte, un trophée seulement pour le premier. */
+export function applyRaceResult(s: GameState, insectId: string, won: boolean, prize: number): GameState {
   const out = structuredClone(s);
   const insect = out.insects.find((i) => i.id === insectId);
   if (!insect) throw new Error('Insecte introuvable');
-  if (won) {
-    insect.trophies += 1;
-    out.money += reward;
-  }
+  if (won) insect.trophies += 1;
+  out.money += prize;
+  return out;
+}
+
+/**
+ * Inscription à une course, au choix et seulement pour son propre insecte : on la paie au départ,
+ * et plus elle est chère, plus le podium rapporte. Elle suit le gain de la course (petite contre un adversaire déjà battu).
+ */
+export const RACE_ENTRIES = [
+  { id: 'petite', label: 'Petite', share: 0.2 },
+  { id: 'moyenne', label: 'Moyenne', share: 0.4 },
+  { id: 'grosse', label: 'Grosse', share: 0.6 },
+] as const;
+export type RaceEntry = (typeof RACE_ENTRIES)[number]['id'];
+
+/** Ce que l'inscription rend au premier, au deuxième et au troisième. */
+export const ENTRY_PRIZES = [2, 1, 0.5];
+
+export function entryFee(entry: RaceEntry | undefined, reward: number): number {
+  const e = RACE_ENTRIES.find((x) => x.id === entry);
+  return e ? Math.max(1, Math.round(reward * e.share)) : 0;
+}
+
+/** Pièces gagnées à cette place : le gain de la course pour le premier, plus ce que rend l'inscription. */
+export function racePrize(place: number, reward: number, fee: number): number {
+  return (place === 1 ? reward : 0) + Math.floor(fee * (ENTRY_PRIZES[place - 1] ?? 0));
+}
+
+/** Départ d'une course : l'insecte a concouru aujourd'hui, et l'inscription est payée. */
+export function startRace(s: GameState, insectId: string, fee: number): GameState {
+  if (fee > s.money) throw new Error('Pas assez de pièces pour cette inscription');
+  const out = markCompeted(s, insectId);
+  out.money -= fee;
   return out;
 }
 

@@ -18,7 +18,7 @@ describe('son joué après une action', () => {
     ['entrainer', () => doTrain(s, m.id, 'force')],
     ['victoire', () => applyRaceResult(s, m.id, true, 60)],
     [null, () => rename(s, m.id, 'Zébulon')],
-    [null, () => applyRaceResult(s, m.id, false, 60)],
+    [null, () => applyRaceResult(s, m.id, false, 0)],
   ])('%s', (cue, f) => {
     expect(cueFor(s, f())).toBe(cue);
   });

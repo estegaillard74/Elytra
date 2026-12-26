@@ -102,3 +102,22 @@ export const toughen = (page: Page) =>
     const f = (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Fight');
     for (const u of f.melee.team(0)) u.hp = u.max = 50_000;
   });
+
+/** Fait passer vite la course en cours, en mode auto, et prend une carte s'il y en a, jusqu'au bouton « Retour ». */
+export async function raceToEnd(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { race } = (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Race');
+    race.setAuto(true);
+    for (let k = 0; k < 20000 && !race.over; k++) {
+      race.step(1 / 60);
+      race.events = [];
+    }
+  });
+  await expect.poll(async () => (await buttons(page)).some((b) => b.h === 172 || b.name.startsWith('Retour')), { timeout: 15_000 }).toBe(true);
+  const pending = () => page.evaluate(() => (window as unknown as { __elytra: Arena }).__elytra.registry.get('state').raceCards.pending?.length ?? 0);
+  if (!(await pending())) return;
+  await page.waitForTimeout(700); // les cartes arrivent une par une
+  await page.mouse.click(195 - 118, (await buttons(page)).filter((b) => b.h === 172).at(-1)!.y);
+  await page.waitForTimeout(1000);
+  expect(await pending()).toBe(0);
+}
