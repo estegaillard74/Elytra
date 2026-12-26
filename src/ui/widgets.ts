@@ -11,6 +11,7 @@ import { icon } from '../render/uiIcons';
 import { THEME } from './theme';
 import { BOARD, COLORS, CONTENT_BOTTOM, FONT, FULL, GAME_HEIGHT, GAME_WIDTH, HUD_HEIGHT, NAV, NAV_HEIGHT, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
 import { deviceName, openFeedback } from './feedback';
+import { Culler, setSpan, type Row } from './cull';
 import { ScrollPhysics } from './scrollPhysics';
 import { playCue, soundSettings } from './sound';
 import { openSoundPanel } from './soundPanel';
@@ -222,7 +223,7 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   g.fillStyle(CARD_EDGE, 1).fillRoundedRect(x, y + 3, w, h, 16);
   g.fillStyle(color === COLORS.panel ? 0xffffff : color, 1).fillRoundedRect(x, y, w, h, 16);
   g.lineStyle(2, CARD_EDGE, 1).strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 15);
-  return g;
+  return setSpan(g, y, y + h + 3);
 }
 
 /** Bord beige des cartes. */
@@ -248,9 +249,22 @@ export function scrollable(scene: Phaser.Scene, c: Phaser.GameObjects.Container,
   const max = Math.max(0, bottom - (view.bottom - 14));
   const list = new ScrollPhysics(max, startOffset);
   // calé sur les pixels réels de l'écran : les textes restent nets pendant le mouvement
-  const place = () => (c.y = Math.round(list.offset * RES) / RES);
+  const cull = new Culler(view.top, view.bottom);
+  let drawnY = NaN;
+  let drawnRows = -1;
+  const place = () => {
+    c.y = Math.round(list.offset * RES) / RES;
+    // les dessins d'insectes arrivent un peu après le reste : on refait le tri quand la liste grandit
+    if (c.y === drawnY && c.list.length === drawnRows) return;
+    drawnY = c.y;
+    drawnRows = c.list.length;
+    cull.apply(c.list as unknown as Row[], c.y);
+  };
+  if (max <= 0) {
+    c.y = list.offset;
+    return;
+  }
   place();
-  if (max <= 0) return;
   let finger: Phaser.Input.Pointer | null = null;
   const onDown = (p: Phaser.Input.Pointer) => {
     if (finger) return; // un deuxième doigt ne compte pas
@@ -281,13 +295,14 @@ export function scrollable(scene: Phaser.Scene, c: Phaser.GameObjects.Container,
     list.jump(-dy);
     place();
   };
-  const onUpdate = (_t: number, delta: number) => {
+  const onUpdate = () => {
     // doigt levé sans que le jeu l'apprenne (appel, geste de l'iPhone…)
     if (finger && !finger.isDown) letGo(performance.now());
     if (list.moving) {
-      list.step(Math.min(delta, 50));
-      place();
+      // temps réel depuis l'image d'avant : celui de Phaser est une moyenne, qui ferait avancer la liste par à-coups
+      list.step(Math.min(scene.game.loop.rawDelta, 50));
     }
+    place();
     gliding = list.moving;
   };
   scene.input.on('pointerdown', onDown);
@@ -609,14 +624,14 @@ export function portrait(
   g.fillStyle(edge, 1).fillRoundedRect(x - size / 2, y - size / 2, size, size, r);
   g.fillStyle(light, 0.55).fillCircle(x, y - size * 0.06, size * 0.42);
   g.fillStyle(light, 0.6).fillCircle(x, y - size * 0.08, size * 0.28);
-  into.add(g);
+  into.add(setSpan(g, y - size / 2, y + size / 2));
   insectPicture(scene, into, insect, x, y - (opts.tag ? 5 : 0), size * (opts.tag ? 1.02 : 1.12), opts.mystery || opts.silhouette);
   if (opts.tag) {
     const text = opts.mystery ? 'Mystère' : RARITY_LABELS[rarity];
     const t = label(scene, x, y + size / 2 - 10, text, { size: 10, bold: true, color: '#FFFFFF' }).setOrigin(0.5);
     const bg = scene.add.graphics();
     bg.fillStyle(0x000000, 0.35).fillRoundedRect(x - size / 2 + 4, y + size / 2 - 17, size - 8, 14, 7);
-    into.add([bg, t]);
+    into.add([setSpan(bg, y - size / 2, y + size / 2), t]);
     // l'insecte se charge après : l'étiquette reste au-dessus
     scene.time.delayedCall(60, () => into.active && into.bringToTop(bg) && into.bringToTop(t));
   }
@@ -640,7 +655,7 @@ export function statBars(scene: Phaser.Scene, into: Phaser.GameObjects.Container
     const bw = col - 40;
     g.fillStyle(0xeee3c4, 1).fillRoundedRect(cx + 18, cy + 4, bw, 7, 3.5);
     g.fillStyle(STAT_ICON_COLORS[key], 1).fillRoundedRect(cx + 18, cy + 4, Math.max(7, (bw * st[key]) / 100), 7, 3.5);
-    into.add(g);
+    into.add(setSpan(g, cy, cy + 14));
     into.add(label(scene, cx + col, cy + 7, `${st[key]}`, { size: 11, bold: true, color }).setOrigin(1, 0.5));
   });
 }

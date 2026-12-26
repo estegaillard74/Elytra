@@ -62,6 +62,9 @@ const game = new Phaser.Game({
     width: GAME_WIDTH * RES,
     height: (GAME_HEIGHT + SAFE_TOP) * RES,
   },
+  // Sur téléphone, Phaser enverrait les images une par une (prudence pour de vieux modèles) :
+  // deux fois plus de travail à chaque image du jeu. On les regroupe, comme sur ordinateur.
+  render: { autoMobileTextures: false, maxTextures: 8 },
   // les sons sont fabriqués dans ui/sound.ts
   audio: { noAudio: true },
   plugins: { scene: [{ key: 'sharpCamera', plugin: SharpCamera }] },

@@ -70,7 +70,7 @@ export function insectRow(scene: Phaser.Scene, i: Insect, y: number, opts: Insec
     if (scene.textures.exists(key)) row.add(scene.add.image(-86 + k * 25, 32, key).setDisplaySize(22, 22));
   });
   fightBars(scene, row, i, 26, -36, 142, 19, false, opts.plus);
-  return ok ? touchable(scene, row, GAME_WIDTH - 24, 92, `choix ${i.name}`, opts.onTap) : row.setAlpha(0.6);
+  return ok ? touchable(scene, row, GAME_WIDTH - 24, 92, `choix ${i.name}`, opts.onTap) : row.setSize(GAME_WIDTH - 24, 92).setAlpha(0.6);
 }
 
 /** Avant un combat : qui se bat, et avec quelles cartes. */
