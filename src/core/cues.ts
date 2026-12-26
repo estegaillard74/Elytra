@@ -15,7 +15,7 @@ export function cueFor(before: GameState, after: GameState): Cue | null {
   if (after.money > before.money) return 'piece';
   if (after.money < before.money) return 'achat';
   if (after.droppings.length < before.droppings.length) return 'nettoyer';
-  if (after.foods.length > before.foods.length) return 'poser';
+  if (after.foods.length !== before.foods.length) return 'poser'; // poser ou ramasser
   if (trained(after) > trained(before)) return 'entrainer';
   if ((after.inventory.vitamine ?? 0) < (before.inventory.vitamine ?? 0)) return 'manger';
   return null;

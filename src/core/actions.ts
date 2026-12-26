@@ -52,6 +52,16 @@ export function placeFood(s: GameState, food: FoodId, x: number, y: number, encl
   return out;
 }
 
+/** Ramasse une nourriture posée (trop de nourriture, ou mauvais enclos) : elle retourne dans la réserve. */
+export function pickUpFood(s: GameState, id: string): GameState {
+  const out = clone(s);
+  const index = out.foods.findIndex((f) => f.id === id);
+  if (index < 0) return out;
+  const [food] = out.foods.splice(index, 1);
+  out.inventory[food.food] = (out.inventory[food.food] ?? 0) + 1;
+  return out;
+}
+
 /** Chaque insecte affamé (faim < 70) mange une nourriture de sa famille posée dans l'habitat. */
 export function eatNearbyFood(s: GameState): GameState {
   const out = clone(s);

@@ -153,6 +153,31 @@ test.describe('écran Retina (iPhone, 3 pixels par point)', () => {
     expect(after.length).toBe(n + 1);
     expect(after.some((f) => Math.abs(f.x - 150) < 5 && Math.abs(f.y - 400) < 5)).toBe(true);
   });
+
+  test('toucher un aliment posé le remet dans la réserve (idée de Lucile)', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('./?test=1');
+    await page.waitForTimeout(1500);
+    type S = { foods: { id: string; food: string; x: number; y: number }[]; inventory: Record<string, number>; insects: { needs: { faim: number } }[] };
+    const state = () => page.evaluate(() => (window as unknown as { __elytra: { registry: { get: (k: string) => S } } }).__elytra.registry.get('state'));
+    const target = await page.evaluate(() => {
+      const game = (window as unknown as { __elytra: { registry: { get: (k: string) => S }; scene: { getScene: (k: string) => unknown } } }).__elytra;
+      const st = game.registry.get('state');
+      for (const i of st.insects) i.needs.faim = 100; // personne ne mange l'aliment pendant le test
+      const scene = game.scene.getScene('Habitat') as unknown as { syncWorld: () => void; here: string };
+      const f = { id: 'f-test', food: 'pomme', x: 300, y: 600, enclosureId: scene.here };
+      st.foods.push(f);
+      scene.syncWorld();
+      return { id: f.id, food: f.food, stock: st.inventory[f.food] ?? 0 };
+    });
+    await page.waitForTimeout(500);
+    await page.mouse.click(300, 600);
+    await page.waitForTimeout(400);
+    const after = await state();
+    expect(after.foods.some((f) => f.id === target.id)).toBe(false);
+    expect(after.inventory[target.food]).toBe(target.stock + 1);
+    expect(errors).toEqual([]);
+  });
 });
 
 test('construire la fourmilière, y entrer et creuser', async ({ page }) => {

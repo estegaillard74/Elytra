@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  buryDead, cleanDropping, doBreed, doSell, doTrain, eatNearbyFood, feedInsect, placeFood, rename,
+  buryDead, cleanDropping, doBreed, doSell, doTrain, eatNearbyFood, feedInsect, pickUpFood, placeFood, rename,
 } from '../core/actions';
 import { codexProgress } from '../core/codex';
 import { reveal, salePrice } from '../core/economy';
@@ -448,7 +448,18 @@ export class HabitatScene extends Phaser.Scene {
       const g = this.add.graphics();
       g.fillStyle(0x000000, 0.25).fillEllipse(0, 11, 26, 8);
       const pic = icon(this, f.food, 0, 0, 30);
-      this.foodSprites.set(f.id, this.add.container(f.x, f.y, [g, pic]).setDepth(5));
+      // toucher un aliment posé le remet dans la réserve (sauf si on est en train d'en poser un)
+      const zone = this.add.zone(0, 0, 44, 44).setInteractive({ useHandCursor: true });
+      zone.on('pointerup', (p: Phaser.Input.Pointer) => {
+        if (this.sheet) return;
+        if (this.selectedFood) return this.tapTank(p.worldX, p.worldY);
+        if (act(this, (st) => pickUpFood(st, f.id), (m) => toast(this, m))) {
+          toast(this, `${FOOD_LABELS[f.food]} remis dans la réserve`);
+          this.drawTray();
+        }
+        this.syncWorld();
+      });
+      this.foodSprites.set(f.id, this.add.container(f.x, f.y, [g, pic, zone]).setDepth(5));
     }
   }
 
