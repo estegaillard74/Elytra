@@ -69,7 +69,8 @@ test('une course et un combat se jouent jusqu\'au bout', async ({ page }) => {
   await page.mouse.move(190, 500, { steps: 4 });
   expect(await aim()).toBeGreaterThan(from + 20);
   await page.mouse.up();
-  await tap(page, 'À la main').catch(() => tap(page, 'Auto'));
+  // pas de mode auto dans les courses
+  expect((await buttons(page)).some((b) => /Auto|À la main|Vitesse/.test(b.name))).toBe(false);
   await raceToEnd(page);
   await tap(page, 'Retour');
   await page.waitForTimeout(800);
@@ -180,12 +181,12 @@ test.describe('écran Retina (iPhone, 3 pixels par point)', () => {
     const errors = watchErrors(page);
     await page.goto('./?test=1');
     await page.waitForTimeout(1500);
-    type S = { foods: { id: string; food: string; x: number; y: number }[]; inventory: Record<string, number>; insects: { needs: { faim: number } }[] };
+    type S = { foods: { id: string; food: string; x: number; y: number }[]; inventory: Record<string, number>; insects: unknown[] };
     const state = () => page.evaluate(() => (window as unknown as { __elytra: { registry: { get: (k: string) => S } } }).__elytra.registry.get('state'));
     const target = await page.evaluate(() => {
       const game = (window as unknown as { __elytra: { registry: { get: (k: string) => S }; scene: { getScene: (k: string) => unknown } } }).__elytra;
       const st = game.registry.get('state');
-      for (const i of st.insects) i.needs.faim = 100; // personne ne mange l'aliment pendant le test
+      st.insects = []; // un insecte qui passe sous le doigt ouvrirait sa fiche, ou mangerait l'aliment
       const scene = game.scene.getScene('Habitat') as unknown as { syncWorld: () => void; here: string };
       const f = { id: 'f-test', food: 'pomme', x: 300, y: 600, enclosureId: scene.here };
       st.foods.push(f);

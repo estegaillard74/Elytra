@@ -60,7 +60,7 @@ export function makeRacer(insect: Insect, hand: RaceHand, levels: RaceBook['leve
   };
 }
 
-/** Adresse de ton insecte en mode auto. */
+/** Adresse de ton insecte quand un essai le fait courir seul. */
 export const AUTO_SKILL = 0.85;
 
 /** Allure des adversaires, course après course (réglée avec des milliers de courses automatiques, voir tests/core/race.test.ts). */
@@ -191,10 +191,11 @@ export class Race {
   private later: { at: number; run: () => void }[] = [];
 
   readonly track: Track;
+  /** L'insecte du joueur court seul : pour les essais seulement, le jeu ne le propose pas. */
   auto: boolean;
   private readonly rng: Rng;
 
-  constructor(track: Track, specs: RacerSpec[], rng: Rng, auto: boolean) {
+  constructor(track: Track, specs: RacerSpec[], rng: Rng, auto = false) {
     this.track = track;
     this.auto = auto;
     this.rng = rng;
