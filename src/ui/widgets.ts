@@ -11,8 +11,8 @@ import { icon } from '../render/uiIcons';
 import { THEME } from './theme';
 import { BOARD, COLORS, CONTENT_BOTTOM, FONT, FULL, GAME_HEIGHT, GAME_WIDTH, HUD_HEIGHT, NAV, NAV_HEIGHT, RES, SERIF, TOP_BAR_HEIGHT } from './layout';
 import { deviceName, openFeedback } from './feedback';
-import { Culler, setSpan, type Row } from './cull';
-import { ScrollPhysics } from './scrollPhysics';
+import { setSpan } from './cull';
+import { NativeList } from './nativeList';
 import { playCue, soundSettings } from './sound';
 import { openSoundPanel } from './soundPanel';
 import { setTarget } from './targets';
@@ -22,10 +22,8 @@ import { BUILD_ID } from './update';
 /** Deux touchers plus rapprochés que ça comptent pour un seul (pas de double achat ni de sprint gâché). */
 export const TAP_LOCK_MS = 350;
 let lastTapAt = -Infinity;
-/** Vrai pendant qu'on fait glisser une liste : le doigt qui se lève ne déclenche pas de bouton. */
-let scrolling = false;
-/** Vrai pendant qu'une liste continue sur son élan. */
-let gliding = false;
+/** La liste déroulante de l'écran en cours. */
+let moving: NativeList | null = null;
 
 export interface ButtonOpts {
   /** Pas de liseré (boutons de la barre du haut). */
@@ -57,14 +55,11 @@ function textOn(color: number, opts: ButtonOpts): string {
   return opts.textColor ?? COLORS.text;
 }
 
-/** Vrai pendant qu'un doigt fait défiler une liste (un toucher qui finit ne compte pas). */
-export const isScrolling = () => scrolling;
-/** Vrai pendant qu'une liste file encore sur son élan (ne pas la redessiner à ce moment-là). */
-export const isGliding = () => gliding;
+/** Vrai pendant qu'une liste défile, au doigt ou sur son élan (ne pas la redessiner à ce moment-là). */
+export const isGliding = () => moving?.moving ?? false;
 
-/** À appeler quand un toucher se termine : faux si on faisait défiler ou si un autre toucher vient d'avoir lieu. */
+/** À appeler quand un toucher se termine : faux si un autre toucher vient d'avoir lieu. */
 export function tapAllowed(): boolean {
-  if (scrolling) return false;
   const now = performance.now();
   if (now - lastTapAt < TAP_LOCK_MS) return false;
   lastTapAt = now;
@@ -159,7 +154,6 @@ export function button(
     zone.on('pointerout', () => c.setScale(1));
     zone.on('pointerup', () => {
       c.setScale(1);
-      if (scrolling) return;
       const now = performance.now();
       if (now - lastTapAt < TAP_LOCK_MS) return;
       lastTapAt = now;
@@ -247,78 +241,12 @@ export function board(scene: Phaser.Scene, x: number, y: number, w: number, h: n
  */
 export function scrollable(scene: Phaser.Scene, c: Phaser.GameObjects.Container, bottom: number, startOffset = 0, view = { top: TOP_BAR_HEIGHT as number, bottom: CONTENT_BOTTOM as number }): void {
   const max = Math.max(0, bottom - (view.bottom - 14));
-  const list = new ScrollPhysics(max, startOffset);
-  // calé sur les pixels réels de l'écran : les textes restent nets pendant le mouvement
-  const cull = new Culler(view.top, view.bottom);
-  let drawnY = NaN;
-  let drawnRows = -1;
-  const place = () => {
-    c.y = Math.round(list.offset * RES) / RES;
-    // les dessins d'insectes arrivent un peu après le reste : on refait le tri quand la liste grandit
-    if (c.y === drawnY && c.list.length === drawnRows) return;
-    drawnY = c.y;
-    drawnRows = c.list.length;
-    cull.apply(c.list as unknown as Row[], c.y);
-  };
-  if (max <= 0) {
-    c.y = list.offset;
-    return;
-  }
-  place();
-  let finger: Phaser.Input.Pointer | null = null;
-  const onDown = (p: Phaser.Input.Pointer) => {
-    if (finger) return; // un deuxième doigt ne compte pas
-    scrolling = false;
-    if (p.worldY <= view.top || p.worldY >= view.bottom) return;
-    finger = p;
-    // toucher une liste lancée l'arrête, sans appuyer sur le bouton qui passe dessous
-    scrolling = list.press(p.worldY, p.event.timeStamp);
-  };
-  const onMove = (p: Phaser.Input.Pointer) => {
-    if (p !== finger || !p.isDown) return;
-    list.move(p.worldY, p.event.timeStamp);
-    if (list.dragging) scrolling = true;
-    place();
-  };
-  // heure du geste lui-même : le jeu peut le recevoir en retard, et croirait que le doigt s'était arrêté
-  const letGo = (at: number) => {
-    finger = null;
-    list.release(at);
-    gliding = list.moving;
-    // le bouton sous le doigt reçoit son « pointerup » avant la scène : on peut remettre à zéro juste après
-    scene.time.delayedCall(0, () => (scrolling = false));
-  };
-  const onUp = (p: Phaser.Input.Pointer) => {
-    if (p === finger) letGo(p.event.timeStamp);
-  };
-  const onWheel = (_p: unknown, _o: unknown, _dx: number, dy: number) => {
-    list.jump(-dy);
-    place();
-  };
-  const onUpdate = () => {
-    // doigt levé sans que le jeu l'apprenne (appel, geste de l'iPhone…)
-    if (finger && !finger.isDown) letGo(performance.now());
-    if (list.moving) {
-      // temps réel depuis l'image d'avant : celui de Phaser est une moyenne, qui ferait avancer la liste par à-coups
-      list.step(Math.min(scene.game.loop.rawDelta, 50));
-    }
-    place();
-    gliding = list.moving;
-  };
-  scene.input.on('pointerdown', onDown);
-  scene.input.on('pointermove', onMove);
-  scene.input.on('pointerup', onUp);
-  scene.input.on('pointerupoutside', onUp);
-  scene.input.on('wheel', onWheel);
-  scene.events.on('update', onUpdate);
+  c.y = Math.max(-max, Math.min(0, startOffset));
+  if (max <= 0) return;
+  const native = new NativeList(scene, c, max, c.y, view);
+  moving = native;
   c.once('destroy', () => {
-    scrolling = gliding = false;
-    scene.input.off('pointerdown', onDown);
-    scene.input.off('pointermove', onMove);
-    scene.input.off('pointerup', onUp);
-    scene.input.off('pointerupoutside', onUp);
-    scene.input.off('wheel', onWheel);
-    scene.events.off('update', onUpdate);
+    if (moving === native) moving = null;
   });
 }
 
