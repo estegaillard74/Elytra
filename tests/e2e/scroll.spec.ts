@@ -1,51 +1,53 @@
-import { expect, test } from '@playwright/test';
-import { navTap, watchErrors, type Arena } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { buttons, navTap, watchErrors, type Arena } from './helpers';
 
 test.use({ hasTouch: true });
 
-test('les listes gardent leur élan et un toucher les arrête sans rien ouvrir', async ({ page }) => {
+/** Vrai coup de doigt : c'est le navigateur qui fait défiler, comme sur le téléphone. */
+async function swipe(page: Page, distance: number): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 195, y }] });
+  await send('touchStart', 450);
+  for (let k = 1; k <= 10; k++) {
+    await send('touchMove', 450 + (distance * k) / 10);
+    await page.waitForTimeout(12);
+  }
+  await send('touchEnd');
+}
+const scrollTop = (page: Page) => page.evaluate(() => document.querySelector('.liste > div')!.scrollTop);
+const ready = (page: Page) => expect(page.locator('.liste.prete')).toBeAttached({ timeout: 15_000 });
+
+test('les listes défilent avec le navigateur, et leurs boutons suivent', async ({ page }) => {
   const errors = watchErrors(page);
+  await page.setViewportSize({ width: 390, height: 700 }); // la boutique ne tient pas en entier : elle défile
   await page.goto('/?test=1');
   await page.waitForTimeout(3000);
-  await navTap(page, 'Codex');
-  await page.waitForTimeout(1500);
-  const y = () => page.evaluate(() => {
-    const s = (window as unknown as { __elytra: Arena }).__elytra.scene.getScene('Codex');
-    return Math.min(...s.children.list.filter((o: { type: string; depth: number }) => o.type === 'Container' && o.depth === 0).map((o: { y: number }) => o.y)) as number;
+  await navTap(page, 'Market');
+  await page.waitForTimeout(800);
+  await page.evaluate(() => {
+    const g = (window as unknown as { __elytra: Arena }).__elytra;
+    const s = structuredClone(g.registry.get('state'));
+    s.money = 5000;
+    g.registry.set('state', s);
+    g.scene.getScene('Market').tab = 'boutique';
+    g.scene.getScene('Market').draw();
   });
-  // gestes envoyés depuis la page, un relevé toutes les 12 ms à l'heure du geste (sans carte graphique, le jeu rame trop pour un vrai coup de doigt)
-  const touch = (type: 'touchstart' | 'touchend', at: number, to = at) =>
-    page.evaluate(async ([type, at, to]) => {
-      const canvas = document.querySelector('canvas')!;
-      const t0 = performance.now();
-      const send = (kind: string, y: number, after = 0) => {
-        const t = new Touch({ identifier: 1, target: canvas, clientX: 195, clientY: y, pageX: 195, pageY: y });
-        const on = kind === 'touchend' ? [] : [t];
-        const e = new TouchEvent(kind, { touches: on, targetTouches: on, changedTouches: [t], bubbles: true, cancelable: true });
-        Object.defineProperty(e, 'timeStamp', { value: t0 + after });
-        canvas.dispatchEvent(e);
-      };
-      if (type === 'touchend') return send(type, at);
-      send(type, at);
-      for (let k = 1; to !== at && k <= 10; k++) {
-        await new Promise((r) => setTimeout(r, 12));
-        send('touchmove', at + ((to - at) * k) / 10, k * 12);
-      }
-      if (to !== at) send('touchend', to, 125);
-    }, [type, at, to] as const);
-  await touch('touchstart', 650, 350);
-  const atRelease = await y();
-  expect(atRelease).toBeLessThan(-200);
-  await page.waitForTimeout(250);
-  expect(await y()).toBeLessThan(atRelease - 40); // elle continue
-  await touch('touchstart', 400);
-  await page.waitForTimeout(50);
-  const caught = await y();
-  await touch('touchend', 400);
-  await page.waitForTimeout(300);
-  expect(await y()).toBe(caught); // arrêtée net
-  // tirée au-delà du haut, elle revient au bord
-  for (let k = 0; k < 3; k++) await touch('touchstart', 200, 700);
-  await expect.poll(y, { timeout: 5000 }).toBe(0);
+  await ready(page);
+  const money = () => page.evaluate(() => (window as unknown as { __elytra: Arena }).__elytra.registry.get('state').money as number);
+  await swipe(page, -300);
+  await page.waitForTimeout(400);
+  expect(await scrollTop(page)).toBeGreaterThan(20);
+  expect(await money()).toBe(5000); // faire défiler n'achète rien
+  // le jeu a remis ses boutons sous les images : un vrai toucher achète, et la liste reste où elle est
+  const buy = (await buttons(page)).filter((b) => b.name.startsWith('Acheter') && b.y < 560).at(-1)!;
+  const before = await scrollTop(page);
+  await page.touchscreen.tap(buy.x, buy.y);
+  await expect.poll(money).toBeLessThan(5000);
+  expect(Math.abs((await scrollTop(page)) - before)).toBeLessThan(2);
+  // un message passe devant la liste : on voit celle du jeu, puis les images reviennent
+  await expect(page.locator('.liste.prete')).toHaveCount(0);
+  await ready(page);
+  await navTap(page, 'Habitat');
+  await expect(page.locator('.liste')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -46,6 +46,8 @@
       #bande-heure { display: none; position: fixed; left: 0; right: 0; top: 0; height: max(6px, env(safe-area-inset-top));
         background: #24170B; z-index: 10; pointer-events: none; }
       .appli #bande-heure { display: block; }
+      /* Listes déroulantes (ui/nativeList.ts) : pas de barre de défilement. */
+      .liste > div::-webkit-scrollbar { display: none; }
     </style>
   </head>
   <body>

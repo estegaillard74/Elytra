@@ -65,6 +65,9 @@ const game = new Phaser.Game({
   // Sur téléphone, Phaser enverrait les images une par une (prudence pour de vieux modèles) :
   // deux fois plus de travail à chaque image du jeu. On les regroupe, comme sur ordinateur.
   render: { autoMobileTextures: false, maxTextures: 8 },
+  // Seulement les touchers sur le jeu lui-même : les listes déroulantes (ui/nativeList.ts) sont posées par-dessus,
+  // et si Phaser écoutait toute la page, l'iPhone attendrait le jeu avant de commencer à défiler.
+  input: { windowEvents: false },
   // les sons sont fabriqués dans ui/sound.ts
   audio: { noAudio: true },
   plugins: { scene: [{ key: 'sharpCamera', plugin: SharpCamera }] },
